@@ -349,7 +349,7 @@ The 0.20.3 prompt builder produced this item locally. The Arabic result in the d
 
 ### What happens to a sign?
 
-Fro example in this episode 1223, character reads a letter aloud. Three subtitles sit on the page itself. Her spoken line appears at the bottom of the screen.
+for example in this episode 1223, character reads a letter aloud. Three subtitles sit on the page itself. Her spoken line appears at the bottom of the screen.
 
 **Original English track**
 
