@@ -1,0 +1,2 @@
+# Keep pinned renderer assets byte-identical on Windows checkouts.
+/nyx_ai_translator/gui/static/vendor/jassub/* -text

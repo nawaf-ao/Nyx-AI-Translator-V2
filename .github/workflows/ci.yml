@@ -44,7 +44,11 @@ jobs:
           ".[gui,ocr,agent,test]"
           ruff mypy bandit pip-audit build twine
       - name: Full Python suite
-        run: python -m pytest -q
+        # Let Windows PowerShell load its own modules in subprocesses.
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then unset PSModulePath; fi
+          python -m pytest -q
       - name: Lint and type checks
         run: |
           python -m ruff check nyx_ai_translator tests scripts
