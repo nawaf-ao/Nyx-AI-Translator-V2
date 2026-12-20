@@ -29,6 +29,23 @@ def collect(work, **kwargs):
     return removal.collect(work.id, work.plan.root, work.category, work.operation, **kwargs)
 
 
+def test_scan_accepts_plain_directory_but_refuses_mount(tmp_path, monkeypatch):
+    child = tmp_path / "child"
+    child.mkdir()
+    nested = child / "file"
+    nested.write_bytes(b"data")
+
+    def unsupported(path):
+        raise NotImplementedError
+
+    # Windows pathlib lacks mount detection on Python 3.11.
+    monkeypatch.setattr(type(tmp_path), "is_mount", unsupported)
+    assert set(ownership.scan(tmp_path).entries) == {child, nested}
+    monkeypatch.setattr(ownership.os.path, "ismount", lambda path: path == child)
+    with pytest.raises(ValueError, match="Entry changed"):
+        ownership.scan(tmp_path)
+
+
 def test_workspace_never_adopts_unexpected_playback_folders(tmp_path):
     root = tmp_path / "session"
     work = ownership.Workspace(root, "playback", "synthetic")

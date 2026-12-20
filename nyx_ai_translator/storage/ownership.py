@@ -96,7 +96,7 @@ def scan(root: Path, limit: int = LIMIT, *, hook: Hook = noop,
                 identity = stamp(path.lstat())
                 hook("enumerated", path)
                 info = path.lstat()
-                if identity != stamp(info) or (identity.directory and path.is_mount()):
+                if identity != stamp(info) or (identity.directory and os.path.ismount(path)):
                     raise ValueError("Entry changed")
                 if check:
                     check(path, info)
