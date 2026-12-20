@@ -19,7 +19,7 @@ argostranslate==1.11.0
 fastapi==0.139.0
 mcp==1.30.0
 Pillow==13.0.0
-pip==26.2.1
+pip==26.3.1
 uvicorn==0.51.0
 spylls==0.1.7
 snowballstemmer==3.1.1
