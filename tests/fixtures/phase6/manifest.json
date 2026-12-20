@@ -1,0 +1,12 @@
+{
+  "cue_count": 12,
+  "fixtures": {
+    "english.srt": {"expected_source": "en", "mixed": false},
+    "french.srt": {"expected_source": "fr", "mixed": false},
+    "german.srt": {"expected_source": "de", "mixed": false},
+    "spanish.srt": {"expected_source": "es", "mixed": false},
+    "arabic.srt": {"expected_source": "ar", "mixed": false},
+    "japanese.srt": {"expected_source": "ja", "mixed": false},
+    "mixed.srt": {"expected_source": null, "mixed": true, "languages": ["en", "fr", "ar", "ja"]}
+  }
+}

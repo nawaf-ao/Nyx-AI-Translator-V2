@@ -1,0 +1,112 @@
+[build-system]
+requires = ["setuptools>=84.1,<85", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nyx-ai-translator"
+version = "0.20.3"
+description = "Structure-preserving subtitle translation for subtitle files and embedded media tracks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Nyx-AI-Translator contributors" }]
+keywords = ["subtitles", "translation", "ass", "srt", "vtt", "mkv"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Programming Language :: Python :: 3",
+
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Text Processing :: Linguistic",
+]
+dependencies = [
+  "certifi>=2026.10.18",
+  "defusedxml>=0.7.1,<1",
+  "keyring>=25,<26",
+  "lingua-language-detector>=1.4.2,<2; python_version < '3.12'",
+  "lingua-language-detector>=2.2,<3; python_version >= '3.12'",
+]
+
+[project.optional-dependencies]
+argos = ["argostranslate>=1.9"]
+ocr = ["Pillow>=13,<14"]
+gui = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.34,<1",
+  "spylls>=0.1.7,<0.2",
+  "snowballstemmer>=3.1.1,<4",
+]
+agent = [
+  "mcp>=1.30,<2",
+]
+test = [
+
+  "spylls>=0.1.7,<0.2",
+  "snowballstemmer>=3.1.1,<4",
+  "pytest>=8",
+  "beautifulsoup4>=4.12,<5",
+  "soupsieve>=4,<5",
+  "fastapi>=0.115,<1",
+  "httpx2>=2.18,<3",
+  "jsonschema>=4.23,<5",
+  "mcp>=1.30,<2",
+  "uvicorn>=0.34,<1",
+  "Pillow>=13,<14",
+]
+
+[project.scripts]
+nyx-translator = "nyx_ai_translator.cli:main"
+nyx-translator-gui = "nyx_ai_translator.gui.launcher:main"
+nyx-translator-mcp = "nyx_ai_translator.agent.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nyx_ai_translator*"]
+exclude = ["tests*", "Media test*"]
+
+[tool.setuptools.package-data]
+"nyx_ai_translator.gui" = [
+  "static/*",
+  "static/icons/*.svg",
+  "static/locales/*.json",
+  "static/vendor/jassub/*",
+]
+"nyx_ai_translator.agent" = ["schemas/*.json"]
+
+[tool.setuptools.data-files]
+"share/doc/nyx-ai-translator" = [
+  "THIRD_PARTY_NOTICES.md",
+  "docs/AGENT_INTEGRATION.md",
+  "docs/DIAGNOSTICS_AND_SUPPORT.md",
+]
+"share/nyx-ai-translator/agent-skills/nyx-translate-subtitles" = [
+  "agent-skills/nyx-translate-subtitles/SKILL.md",
+]
+"share/nyx-ai-translator/agent-skills/nyx-translate-subtitles/agents" = [
+  "agent-skills/nyx-translate-subtitles/agents/openai.yaml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: starts child processes for durable job, recovery or concurrency checks"]
+
+[tool.ruff]
+extend-exclude = [
+  ".certification",
+  ".hermes",
+  ".interface-design",
+  ".venv",
+  "Media test",
+  "build",
+  "dist",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# core.py is intentionally a compatibility facade: these imports preserve the
+# public surface of the historical single-file script, and bundled Windows tools
+# must be placed on PATH before package imports resolve them.
+"nyx_ai_translator/core.py" = ["E402", "F401"]

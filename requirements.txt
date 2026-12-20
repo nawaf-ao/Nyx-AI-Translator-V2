@@ -1,0 +1,4 @@
+certifi>=2026.10.18
+keyring>=25,<26
+lingua-language-detector>=1.4.2,<2; python_version < "3.12"
+lingua-language-detector>=2.2,<3; python_version >= "3.12"

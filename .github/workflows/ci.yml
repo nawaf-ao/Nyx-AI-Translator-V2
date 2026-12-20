@@ -1,0 +1,122 @@
+name: Nyx quality baseline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          # One representative macOS runtime catches platform and packaging
+          # regressions without tripling every supported-Python combination.
+          - os: macos-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Upgrade the constrained package installer
+        run: python -m pip install --upgrade --constraint constraints/release.txt pip setuptools
+      - name: Install constrained certification environment
+        run: >-
+          python -m pip install
+          --constraint constraints/release.txt
+          ".[gui,ocr,agent,test]"
+          ruff mypy bandit pip-audit build twine
+      - name: Full Python suite
+        run: python -m pytest -q
+      - name: Lint and type checks
+        run: |
+          python -m ruff check nyx_ai_translator tests scripts
+          python -m mypy nyx_ai_translator
+      - name: Static security and dependency audit
+        run: |
+          python -m bandit -q -r nyx_ai_translator -lll
+          python -m pip_audit
+          python scripts/scan_release_secrets.py --source-root .
+      - name: JavaScript syntax and OCR consent
+        run: |
+          node --check nyx_ai_translator/gui/static/nyx.js
+          node --check nyx_ai_translator/gui/static/playback-review.js
+          node --test tests/phase31_ocr_consent.test.cjs tests/phase31b_cleanup.test.cjs tests/phase31b_review.test.cjs
+      - name: CLI, GUI, agent, and MCP smoke
+        run: |
+          python -m nyx_ai_translator --version
+          python -c "from fastapi.testclient import TestClient; from nyx_ai_translator.gui.app import create_app; c=TestClient(create_app()); assert c.get('/api/bootstrap').status_code == 200; assert c.get('/static/locales/ar.json').status_code == 200"
+          python -c "from nyx_ai_translator.agent.service import AgentService; assert AgentService"
+          python -c "from nyx_ai_translator.agent.mcp_server import build_server; assert build_server"
+      - name: Record Windows playback ownership context
+        if: runner.os == 'Windows'
+        run: python -m pytest -q -s tests/test_phase31b_gate6_regression.py -k current_playback_token
+      - name: Parse Windows PowerShell installers
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $failed = $false
+          Get-ChildItem -Path . -Filter *.ps1 | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $_.FullName, [ref]$tokens, [ref]$errors
+            )
+            if ($errors.Count) {
+              $errors | ForEach-Object { Write-Error "$($_.Extent.File): $($_.Message)" }
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
+
+  package:
+    name: Verify staged candidate metadata
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Stage public sources
+        run: python scripts/build_publish_staging.py --destination ../nyx-stage
+      - name: Upgrade the constrained package installer
+        run: python -m pip install --upgrade --constraint constraints/release.txt pip setuptools
+      - name: Install constrained build tools
+        run: >-
+          python -m pip install
+          --constraint constraints/release.txt
+          build twine
+      - name: Build wheel and sdist
+        env:
+          SOURCE_DATE_EPOCH: "315532800"
+        run: python -m build ../nyx-stage --outdir .candidate-dist
+      - name: Validate distributions
+        run: python -m twine check .candidate-dist/*
+      - name: Generate and verify candidate metadata
+        run: |
+          python scripts/build_release_candidate.py --source-root ../nyx-stage --dist-dir .candidate-dist --output-dir .candidate
+          python scripts/verify_release_candidate.py --candidate .candidate --source-root ../nyx-stage
+          python -m twine check .candidate/nyx_ai_translator-*
+      - name: Explain non-publication boundary
+        run: |
+          echo "Candidate verified locally inside CI."
+          echo "This workflow deliberately has no upload, release, publish, or attestation action."

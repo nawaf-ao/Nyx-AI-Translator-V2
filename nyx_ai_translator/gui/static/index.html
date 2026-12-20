@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Nyx AI Translator</title>
+  <link rel="icon" type="image/png" href="/static/nyx-logo.png">
+  <link rel="stylesheet" href="/static/nyx.css">
+  <link rel="stylesheet" href="/static/nyx-ui.css">
+  <link rel="stylesheet" href="/static/playback-review.css?v=0.15.0">
+</head>
+<body data-ui-language="en">
+  <a class="skip-link" href="#mainContent">Skip to main content</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="Nyx AI Translator home">
+        <img src="/static/nyx-logo.png" alt="Nyx AI Translator official logo">
+        <span><strong>Nyx</strong><small>AI Translator</small></span>
+      </a>
+
+      <nav class="nav-list" aria-label="Sections">
+        <button class="nav-item active" type="button" data-section="workspace" aria-label="Translate" aria-current="page">
+          <span class="nav-icon icon-captions" aria-hidden="true"></span><span>Translate</span>
+        </button>
+        <button class="nav-item" type="button" data-section="review" aria-label="Live Review">
+          <span class="nav-icon icon-scan-text" aria-hidden="true"></span><span>Live Review</span>
+        </button>
+        <button class="nav-item" type="button" data-section="projects" aria-label="Projects">
+          <span class="nav-icon icon-clapperboard" aria-hidden="true"></span><span>Projects</span>
+        </button>
+        <button class="nav-item" type="button" data-section="jobs" aria-label="Jobs">
+          <span class="nav-icon icon-list-video" aria-hidden="true"></span><span>Jobs</span><span id="navRunningCount" class="nav-count" hidden></span>
+        </button>
+        <button class="nav-item" type="button" data-section="providers" aria-label="Providers">
+          <span class="nav-icon icon-radio-tower" aria-hidden="true"></span><span>Providers</span>
+        </button>
+        <button class="nav-item" type="button" data-section="settings" aria-label="Settings">
+          <span class="nav-icon icon-settings" aria-hidden="true"></span><span>Settings</span>
+        </button>
+        <button class="nav-item" type="button" data-section="help" aria-label="Help">
+          <span class="nav-icon icon-book-open" aria-hidden="true"></span><span>Help</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <p class="privacy-note"><span class="status-dot" aria-hidden="true"></span><span>Runs on this computer. Check what each service may receive before translating.</span></p>
+        <p class="version-line"><span id="versionLabel">Nyx starting…</span></p>
+      </div>
+    </aside>
+
+    <main id="mainContent" tabindex="-1">
+      <div id="errorSummary" class="error-summary" role="alert" tabindex="-1" hidden><strong>Nyx needs attention</strong><span id="errorSummaryText"></span><button id="dismissError" type="button" aria-label="Dismiss error">×</button></div>
+      <div id="startupError" class="error-summary" role="alert" hidden>
+        <strong>Settings</strong><span id="startupMessage">Unavailable</span>
+        <button id="retryStartup" type="button">Retry</button>
+      </div>
+      <p id="settingsWarning" class="call-warning" role="alert" hidden></p>
+      <div id="workspaceView">
+      <header class="topbar">
+        <div><h1>Translate</h1><p class="page-lead">Translate a subtitle into another language. Timing, styling and positions stay exactly as they are.</p></div>
+        <div class="topbar-actions">
+          <button id="systemStateButton" class="status-chip" type="button"><span id="systemState" class="state-badge loading">Checking</span></button>
+          <select id="uiLanguageToggle" aria-label="Interface language" title="Interface language">
+            <option value="en" lang="en" translate="no" selected>English</option>
+          </select>
+        </div>
+      </header>
+      <input id="activeProjectPath" type="hidden">
+      <section id="activeProjectBanner" class="active-project-banner" hidden aria-live="polite">
+        <div><span class="banner-label">Project</span><strong id="activeProjectName" translate="no">Project</strong><small id="activeProjectDefaults"></small></div>
+        <div><button id="openProjectWorkspace" class="secondary-button compact-button" type="button">Open project</button><button id="clearActiveProject" class="ghost-button compact-button" type="button">Translate without a project</button></div>
+      </section>
+
+      <section id="jobPanel" class="job-panel" aria-labelledby="jobHeading" aria-live="polite" hidden>
+        <div class="job-topline"><h2 id="jobHeading">Translation progress</h2><span id="jobState" class="state-badge loading">Queued</span></div>
+        <div class="progress-track" role="progressbar" aria-label="Translation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill"></span></div>
+        <p id="jobMessage" class="job-message">Preparing translation…</p>
+        <p id="jobDomainWarning" class="job-message" translate="no" hidden></p>
+        <div id="jobSupportActions" class="support-actions" hidden>
+          <span>Support ID: <code id="jobSupportId"></code></span>
+          <button id="copyJobSupportId" class="secondary-button compact-button" type="button">Copy support ID</button>
+          <button id="exportJobSupportBundle" class="secondary-button compact-button" type="button">Export support file for this job</button>
+        </div>
+        <div id="agentHandoff" class="agent-handoff" hidden>
+          <strong>Waiting for your connected agent</strong>
+          <p id="agentHandoffHelp"></p>
+          <code id="agentJobId"></code>
+          <button type="button" id="copyAgentInstruction" class="secondary-button compact-button">Copy instruction</button>
+          <textarea id="manualAgentInstruction" dir="ltr" aria-label="Agent instruction" readonly hidden></textarea>
+        </div>
+        <div id="jobArtifacts" class="artifact-row" hidden>
+          <a id="outputArtifact" class="primary-button artifact-link" href="#">Open translated subtitle</a>
+          <button id="reviewTranslationArtifact" class="secondary-button" type="button" hidden>Open in Live Review</button>
+          <a id="reportArtifact" class="secondary-button artifact-link" href="#">Open report</a>
+          <a id="sourceArtifact" class="secondary-button artifact-link" href="#" hidden>Open extracted source</a>
+          <code id="outputPath" dir="ltr"></code>
+          <div id="batchOutputList" class="batch-output-list" hidden></div>
+        </div>
+        <div class="job-controls">
+          <button id="pauseJob" class="secondary-button compact-button" type="button">Pause</button>
+          <button id="continueJob" inert data-startup class="secondary-button compact-button" type="button">Continue</button>
+          <button id="stopJob" class="danger-button compact-button" type="button">Stop after this request</button>
+        </div>
+        <details id="jobEventsPanel" class="job-events"><summary>Activity log</summary><ol id="jobEvents" class="event-list"></ol></details>
+        <details id="draftPreviewPanel" hidden><summary>Live draft of the latest lines</summary><p>Updates after each batch. Final checks may still change these lines. Closing this page does not stop the translation.</p><p id="draftPreviewStatus" translate="no" dir="auto"></p><div id="draftPreviewRows" translate="no" class="bulk-changes"></div></details>
+      </section>
+
+      <div class="translate-layout">
+      <div class="translate-main">
+      <section class="panel translate-card" aria-labelledby="inputHeading">
+        <div class="panel-heading"><h2 id="inputHeading"><span class="step-number" aria-hidden="true">1</span>What do you want to translate?</h2></div>
+        <div class="source-types" role="radiogroup" aria-label="Input type">
+          <button class="source-type selected" type="button" role="radio" aria-checked="true" data-mode="subtitle">
+            <span class="radio-dot" aria-hidden="true"></span><span><strong>Subtitle file</strong><small>SRT, ASS, SSA, VTT or SUP</small></span>
+          </button>
+          <button class="source-type" type="button" role="radio" aria-checked="false" data-mode="media">
+            <span class="radio-dot" aria-hidden="true"></span><span><strong>Subtitle inside a video</strong><small>MKV, MP4 and more</small></span>
+          </button>
+          <button class="source-type" type="button" role="radio" aria-checked="false" data-mode="folder">
+            <span class="radio-dot" aria-hidden="true"></span><span><strong>Folder of files</strong><small>Translate many at once</small></span>
+          </button>
+        </div>
+
+        <label class="path-label" for="pathInput">File or folder</label>
+        <div class="path-row">
+          <input id="pathInput" type="text" spellcheck="false" autocomplete="off" placeholder="Choose a subtitle file, video or folder">
+          <button id="browseButton" class="secondary-button" type="button">Browse…</button>
+          <button id="inspectButton" disabled data-startup class="secondary-button" type="button">Check</button>
+        </div>
+        <div id="pathStatus" class="path-status" role="status" aria-live="polite">Choose a file to begin.</div>
+
+        <div id="trackPanel" class="embedded-panel" hidden>
+          <label><span>Subtitle track</span><select id="trackSelect"><option value="auto">Auto: Nyx picks the best track</option></select><small id="trackExplanation">Check the video to see its subtitle tracks.</small></label>
+          <details id="trackScoring" hidden><summary>Track scoring details</summary><p dir="auto" translate="no" id="trackTrace"></p></details>
+        </div>
+
+        <div id="ocrPanel" class="ocr-panel" hidden>
+          <div class="ocr-heading"><strong>Picture subtitles</strong><small>These subtitles are images. Nyx reads them on this computer first, then translates only the text.</small></div>
+          <label class="check-line"><input id="ocrEnabled" type="checkbox"><span>Read the picture subtitles</span></label>
+          <label><span>Language shown in the pictures</span><select id="ocrLanguage"><option value="auto">Auto: use the track's language tag</option><option value="Arabic">Arabic</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="French">French</option><option value="German">German</option><option value="Italian">Italian</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Portuguese">Portuguese</option><option value="Russian">Russian</option><option value="Spanish">Spanish</option><option value="Turkish">Turkish</option></select><small>Auto works only when the video track has a language tag. For a separate SUP file, choose the language.</small></label>
+          <label><span>Reader</span><select id="ocrEngine"><option value="auto">Auto: standard Nyx reader</option><option value="tesseract">Tesseract-compatible reader</option></select></label>
+          <label><span>Reader files folder <em>optional</em></span><input id="ocrComponentsDir" type="text" spellcheck="false" placeholder="Use the Nyx folder"></label>
+          <label class="check-line"><input id="ocrConsent" type="checkbox" aria-describedby="ocrRuntimeStatus"><span>Download missing OCR components and language files</span></label>
+          <button id="ocrInstallationSettings" type="button" class="secondary-button">OCR installation settings</button>
+          <p id="ocrRuntimeStatus" role="status" class="ocr-runtime-status">Checking the picture-subtitle reader…</p>
+          <label class="check-line"><input id="keepOcrIntermediate" type="checkbox" checked><span>Keep the read text and images for checking later</span></label>
+        </div>
+
+        <section id="folderPanel" class="folder-panel" hidden aria-labelledby="folderHeading">
+          <div class="folder-heading"><h3 id="folderHeading">Files in this folder</h3><span id="folderCount" class="state-badge loading">Not checked yet</span></div>
+          <div class="folder-options">
+            <label class="check-line"><input id="folderRecursive" type="checkbox"><span>Include subfolders</span></label>
+            <label><span>When a translation already exists</span><select id="folderExistingSubtitles"><option value="nyx-only" selected>Skip files Nyx already translated</option><option value="any-valid">Skip files that already have any subtitle in this language</option><option value="never-skip">Translate everything</option></select><small>Existing files are never changed. A new file gets the next free name, for example .ar.2.srt.</small></label>
+            <label><span>Files at a time</span><select id="episodeWorkers"><option value="1">1 · One by one</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select><small>Each file keeps its own context. Shared memory, OCR and some providers use one file at a time.</small></label>
+            <label><span>Overwrite</span><select id="folderOverwritePolicy"><option value="never">Never overwrite</option><option value="always">Overwrite files Nyx made before</option></select></label>
+            <label><span>Folder for progress files <em>optional</em></span><div class="path-control"><input id="folderRunDir" type="text" spellcheck="false" placeholder="Default: .nyx-runs inside the folder"><button class="mini-browse" type="button" data-picker-kind="run-directory" data-picker-target="folderRunDir">Browse…</button></div><small>Only progress and reports go here. Translations are saved next to each file.</small></label>
+            <label><span>Continue an earlier run <em>optional</em></span><input id="folderResumeRun" type="text" spellcheck="false" placeholder="Run ID from an earlier folder job"></label>
+          </div>
+          <div class="folder-toolbar">
+            <button id="discoverFolder" disabled data-startup class="secondary-button compact-button" type="button">Check folder again</button>
+            <button id="selectReady" class="secondary-button compact-button" type="button">Select files ready to translate</button>
+            <button id="clearFolderSelection" class="ghost-button compact-button" type="button">Clear selection</button>
+            <select id="folderStatusFilter" aria-label="Show files"><option value="all">All files</option></select>
+          </div>
+          <div id="folderBuckets" class="folder-buckets" aria-live="polite"></div>
+          <div id="folderItems" class="folder-items"><p class="no-settings">Choose a folder to see its files.</p></div>
+        </section>
+      </section>
+
+      <section class="panel" aria-labelledby="languageHeading">
+        <div class="panel-heading"><h2 id="languageHeading"><span class="step-number" aria-hidden="true">2</span>Languages and translator</h2></div>
+        <div id="translationSetup" inert data-startup class="translation-options">
+          <label><span>From</span><select id="sourceLanguage" disabled data-startup data-language-select="source"><option value="auto" selected>Detect automatically</option></select></label>
+          <label><span>To</span><select id="targetLanguage" disabled data-startup data-language-select="target"><option value="ar" selected>Arabic</option></select></label>
+          <label class="span-2"><span>More target languages <em>optional</em></span><input id="additionalTargets" disabled data-startup type="text" placeholder="For example: fr, de, ja" spellcheck="false"><small>Each extra language is a separate translation and adds cost.</small></label>
+          <label><span>Translator</span><select id="providerSelect" disabled data-startup>
+            <optgroup label="Automatic"><option value="auto">Automatic: your default, then fallbacks</option></optgroup>
+            <optgroup label="Agent subscription"><option value="agent_assisted">Agent-assisted: Codex or Hermes</option><option value="agent:claude">Claude Code — agent-assisted (tested on Windows)</option></optgroup>
+            <optgroup label="Free online"><option value="free">Free fallback</option><option value="google_free">Google Translate (unofficial)</option><option value="mymemory">MyMemory</option><option value="free:libretranslate">LibreTranslate</option></optgroup>
+            <optgroup label="AI / premium"><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="deepl">DeepL</option><option value="google_cloud">Google Cloud</option><option value="azure">Azure Translator</option><option value="custom_openai">Custom OpenAI-compatible</option></optgroup>
+            <optgroup label="Local"><option value="ollama">Ollama</option><option value="argos">Argos Translate</option><option value="local:libretranslate">LibreTranslate (local)</option><option value="local:openai-compatible">Local OpenAI-compatible</option></optgroup>
+          </select><small id="providerHint">Automatic uses your default translator.</small></label>
+          <label><span>Quality</span><select id="qualitySelect" disabled data-startup><option value="fast">Fast</option><option value="balanced" selected>Balanced</option><option value="refined">Refined</option><option value="best">Best quality (experimental)</option></select><small id="qualityHint" aria-live="polite">Changing quality updates batch size, context and checks unless you edited them.</small></label>
+        </div>
+      </section>
+
+      <section id="advancedControls" inert data-startup class="panel advanced-controls" aria-labelledby="advancedHeading">
+        <div class="panel-heading"><div><h2 id="advancedHeading">Advanced settings</h2><p id="advancedSummary" class="panel-lead">Optional. The defaults suit most subtitles.</p></div><button id="resetAdvanced" class="ghost-button compact-button" type="button">Reset all</button></div>
+        <div id="callWarning" class="call-warning" role="status">One target language makes one translation pass. More languages and AI glossary suggestions make extra provider calls.</div>
+        <div id="promptControlNote" class="applicability-note" role="status"></div>
+
+        <details class="adv-group" data-adv-group="style">
+          <summary><span class="adv-title">Style and wording</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label><span>Translation style</span><select id="translationStyle" data-prompt-control><option value="natural">Natural</option><option value="formal">Formal</option><option value="anime">Anime</option><option value="literal">Literal</option></select></label>
+            <label><span>Formal or informal "you"</span><select id="formality"><option value="default">Decide per scene</option><option value="more">More formal</option><option value="less">Less formal</option></select></label>
+            <label><span>Arabic he/she handling</span><select id="arabicGenderMode"><option value="off" selected>Standard: decide from context</option><option value="targeted">Smart check: verify doubtful lines</option><option value="strict">Strict: masculine when unclear</option></select><small id="arabicGenderScope">For English to Arabic with AI translators only.</small></label>
+            <label><span>Target profile</span><select id="targetProfile"><option value="auto">Auto</option><option value="universal">Universal</option><option value="arabic-media">Arabic media</option></select></label>
+            <label><span>Inline emphasis in dialogue</span>
+              <select id="rtlInlineStyleCleanup" aria-describedby="inlineStyleHint">
+                <option value="remove" selected>Remove</option>
+                <option value="keep">Keep</option>
+                <option value="automatic">Automatic</option>
+                <option value="emphasis" hidden>Remove for Arabic only (legacy)</option>
+              </select>
+              <small id="inlineStyleHint">Applies to bold, italics, underline and strikethrough. Automatic removes emphasis for right-to-left scripts and where it could split words or characters. Nyx remembers your choice.</small>
+            </label>
+            <label class="check-line span-2"><input id="bilingualOutput" type="checkbox"><span>Show the original line above the translation (no extra cost)</span></label>
+            <label class="check-line span-2"><input id="rtlAssAutoDirection" type="checkbox" checked><span>ASS files: let the player decide the line direction</span></label>
+            <label><span>Character names</span><select id="characterNameStyle"><option value="auto">Use saved default</option><option value="off">Off</option><option value="quotes">Approved names: quotes</option><option value="parentheses">Approved names: parentheses</option><option value="model-quotes">AI: recognize names and add quotes</option><option value="model-parentheses">AI: recognize names and add parentheses</option></select><small>Approved names use your cast or glossary. AI recognizes names during translation without a cast list.</small></label>
+            <label><span>Nyx credit line</span><select id="translatorNote"><option value="auto">Use my default</option><option value="off">Off</option><option value="on">On: first 3 seconds</option></select></label>
+            <label><span>Credit text</span><input id="translatorNoteText" type="text" value="Translated By Nyx Translator" spellcheck="false"></label>
+          </div>
+        </details>
+
+        <details class="adv-group" data-adv-group="context">
+          <summary><span class="adv-title">Context and memory</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label><span>Context the translator sees</span><select id="contextMemory" data-prompt-control><option value="none">None</option><option value="nearby">Nearby lines</option><option value="smart" selected>Smart</option><option value="full">Full</option></select><small>More context gives better names and tone, and uses more tokens.</small></label>
+            <label><span>Show or movie name <em>optional</em></span><input id="showName" type="text" data-prompt-control spellcheck="false"></label>
+            <label class="check-line span-2"><input id="seriesMemory" type="checkbox" data-prompt-control><span>Use series memory: reuse and update this show's cast, glossary and earlier translations</span></label>
+            <label class="span-2"><span>Notes for the translator <em>optional</em></span><textarea id="contextText" rows="3" data-prompt-control placeholder="For example: a 1990s police drama, informal speech between partners."></textarea></label>
+            <label><span>Notes file <em>optional</em></span><div class="path-control"><input id="contextFile" type="text" data-prompt-control spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="context" data-picker-target="contextFile">Browse…</button></div></label>
+            <label><span>Glossary file <em>optional</em></span><div class="path-control"><input id="glossaryPath" type="text" data-prompt-control spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="glossary" data-picker-target="glossaryPath">Browse…</button></div></label>
+            <label class="span-2"><span>Cast list <em>optional</em></span><textarea id="jobCastSheet" rows="3" data-prompt-control spellcheck="false" dir="ltr" placeholder="One person per line: name, gender, other names separated by semicolons&#10;Debra Morgan, female, Deb"></textarea><small>Names and genders (female, male, unknown) keep Arabic he/she correct. Use unknown when unsure.</small></label>
+            <label><span>Cast list file <em>optional</em></span><div class="path-control"><input id="jobCastFile" type="text" data-prompt-control spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="cast" data-picker-target="jobCastFile">Browse…</button></div></label>
+            <label><span>Known speakers in this SRT <em>optional</em></span><input id="confirmedSrtSpeakers" maxlength="2048" placeholder="Maya, Luffy"></label>
+            <label class="check-line span-2"><input id="castSceneList" type="checkbox" data-prompt-control><span>Send the cast list with every scene (helps with unusual names)</span></label>
+            <label class="check-line span-2"><input id="nfoContext" type="checkbox"><span>Read title, genre and plot from a .nfo file next to the video</span></label>
+            <label class="check-line span-2"><input id="rollingSummary" type="checkbox"><span>Running story summary (keeps long episodes consistent; adds tokens)</span></label>
+            <label class="check-line span-2"><input id="termProposals" type="checkbox"><span>Suggest glossary terms from each batch (you approve them in Live Review)</span></label>
+            <label><span>Glossary suggestions after the job</span><select id="glossaryAnalysis"><option value="off">Off</option><option value="local">On this computer</option><option value="ai">With AI (extra provider call)</option></select></label>
+            <label><span>Translation memory file <em>optional</em></span><div class="path-control"><input id="translationMemory" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="memory" data-picker-target="translationMemory">Browse…</button></div><small>Only approved lines are reused.</small></label>
+            <label><span>Context size limit (tokens)</span><input id="contextTokenBudget" type="number" min="100" max="20000" value="800"></label>
+          </div>
+        </details>
+
+        <details class="adv-group" data-adv-group="quality">
+          <summary><span class="adv-title">Quality checks</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label id="bestReviewField" class="span-2" hidden><span>OpenRouter reviewer model (optional)</span><input id="bestReviewModel" placeholder="Use configured reviewer" spellcheck="false"><small>A different model can give an independent second opinion. Review costs extra; changes require approval.</small></label>
+            <label class="check-line span-2"><input id="fullReview" type="checkbox"><span>Full review: an AI second opinion on every line (suggestions only, extra cost)</span></label>
+            <label><span>Check strictness</span><select id="qaMode"><option value="relaxed">Relaxed</option><option value="normal" selected>Normal</option><option value="pro">Professional</option></select></label>
+            <label><span>Reading speed rules</span><select id="readabilityProfile"><option value="auto" selected>Auto: based on the language</option><option value="general">General dialogue</option><option value="compact">Compact and strict</option><option value="custom">Custom limits</option></select></label>
+            <div id="readabilityCustom" class="readability-custom span-2" hidden>
+              <label><span>Characters per line</span><input id="readabilityCpl" type="number" min="20" max="80" value="42"></label>
+              <label><span>Maximum lines</span><input id="readabilityLines" type="number" min="1" max="4" value="2"></label>
+              <label><span>Characters per second</span><input id="readabilityCps" type="number" min="8" max="40" step="0.5" value="21"></label>
+              <label><span>Shortest time on screen (s)</span><input id="readabilityMinDuration" type="number" min="0.2" max="5" step="0.1" value="1"></label>
+              <label><span>Longest time on screen (s)</span><input id="readabilityMaxDuration" type="number" min="1" max="30" step="0.1" value="7"></label>
+              <label><span>Translation length limit (× source)</span><input id="readabilityExpansion" type="number" min="1.1" max="5" step="0.05" value="2.5"></label>
+              <label><span>Line balance (shortest ÷ longest)</span><input id="readabilityBalance" type="number" min="0.15" max="0.75" step="0.05" value="0.35"></label>
+            </div>
+            <label class="check-line span-2"><input id="reflowTarget" type="checkbox"><span>Balance the two lines of a subtitle when safe</span></label>
+            <label><span>Style checks</span><select id="styleProfile"><option value="off" selected>Off</option><option value="netflix-arabic">Netflix Arabic (warnings only)</option></select><small>Dialogue only. Signs, songs and titles are never changed.</small></label>
+            <label class="check-line span-2"><input id="shortenLongDialogue" type="checkbox"><span>Suggest shorter wording for lines that are too long</span></label>
+            <h3 class="adv-subhead span-2">Second-opinion reviewer</h3>
+            <label><span>Reviewer</span><select id="reviewProvider"><option value="">Same as the translator</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="custom_openai">Custom OpenAI-compatible</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select></label>
+            <label><span>Reviewer model <em>optional</em></span><input id="reviewModel" type="text" spellcheck="false" placeholder="Use this provider's model"></label>
+            <div class="path-control span-2"><button id="reviewModelsLoad" class="secondary-button compact-button" type="button">List reviewer models</button><button id="reviewModelsMore" class="secondary-button compact-button" type="button" disabled>Next 10</button></div>
+            <label><span>Choose a listed model</span><select id="reviewModelChoice"><option value="">List models first</option></select></label>
+            <small id="reviewModelsStatus" class="span-2" role="status"></small>
+            <label><span>Most lines to review (0 = no limit)</span><input id="reviewMaxCues" type="number" min="0" value="0" step="1"></label>
+            <label class="check-line"><input id="reviewerConsent" type="checkbox"><span>Allow sending text to this reviewer</span></label>
+          </div>
+        </details>
+
+        <details class="adv-group" data-adv-group="output">
+          <summary><span class="adv-title">Output files</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label class="check-line span-2"><input id="overwriteOutput" type="checkbox"><span>Overwrite an existing translation with the same name</span></label>
+            <label class="check-line span-2"><input id="reportJson" type="checkbox" checked><span>Save a report (JSON)</span></label>
+            <label class="check-line span-2"><input id="reviewCsv" type="checkbox"><span>Save a line-by-line review sheet (CSV)</span></label>
+            <label class="check-line span-2"><input id="reviewHtml" type="checkbox"><span>Save a review page (HTML) when possible</span></label>
+            <label class="span-2"><span>Folder for reports <em>optional</em></span><div class="path-control"><input id="artifactDirectory" type="text" spellcheck="false" placeholder="Default: next to the subtitle"><button class="mini-browse" type="button" data-picker-kind="output-directory" data-picker-target="artifactDirectory">Browse…</button></div><small>Only reports move. The translated subtitle stays next to the original.</small></label>
+          </div>
+        </details>
+
+        <details class="adv-group" data-adv-group="speed">
+          <summary><span class="adv-title">Translator, speed and cost</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label><span>Model <em>optional</em></span><input id="modelInput" disabled type="text" spellcheck="false" placeholder="Use the provider's model"><small>Pick models in Providers.</small></label>
+            <label><span>Reasoning effort</span><select id="reasoningEffort"><option value="none">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+            <label class="span-2"><span>Backup translators <em>optional</em></span><input id="fallbackProviders" type="text" placeholder="For example: openrouter, gemini" spellcheck="false"><small>Used only if the main translator fails. Recorded in the report.</small></label>
+            <label><span>Batches</span><select id="batchMode"><option value="scene">By scene</option><option value="packed">Packed: fewer, larger requests</option><option value="fixed">Fixed size</option></select></label>
+            <label><span>Batch size (tokens)</span><input id="batchTokens" type="number" min="100" value="900"></label>
+            <label><span>Scene break after a pause of</span><select id="sceneGapPreset"><option value="1">1 second</option><option value="2" selected>2 seconds</option><option value="4">4 seconds</option><option value="custom">Custom</option></select></label>
+            <label id="sceneGapCustom" hidden><span>Custom pause (seconds)</span><input id="sceneGapSeconds" type="number" min="0.1" max="30" step="0.1" value="2"></label>
+            <label class="worker-control"><span>Batches at the same time</span><input id="parallelWorkers" type="number" min="1" max="4" value="1"><small id="workerLimitHint">One batch at a time. Check the file to see the safe maximum.</small></label>
+            <label><span>Wait between requests (seconds)</span><input id="requestInterval" type="number" min="0" step="0.1" value="0"></label>
+            <label><span>Request size limit (tokens, 0 = off)</span><input id="requestTokenLimit" type="number" min="0" value="0" step="1024"></label>
+            <h3 class="adv-subhead span-2">OpenRouter routing</h3>
+            <label><span>Prefer</span><select id="openrouterSort"><option value="">Default</option><option value="price">Lowest price</option><option value="throughput">Fastest output</option><option value="latency">Quickest reply</option></select></label>
+            <label><span>Host order <em>optional</em></span><input id="openrouterProviderOrder" type="text" placeholder="OpenAI, Anthropic" spellcheck="false"></label>
+            <label class="check-line span-2"><input id="openrouterAllowFallbacks" type="checkbox" checked><span>Let OpenRouter switch hosts if one fails</span></label>
+            <h3 class="adv-subhead span-2">Cost estimate</h3>
+            <label class="check-line span-2"><input id="estimateCost" type="checkbox" checked><span>Estimate tokens and cost before translating</span></label>
+            <label><span>Input price per 1M tokens <em>optional</em></span><input id="priceInput" type="number" min="0" step="0.000001" placeholder="Provider default"></label>
+            <label><span>Output price per 1M tokens <em>optional</em></span><input id="priceOutput" type="number" min="0" step="0.000001" placeholder="Provider default"></label>
+          </div>
+        </details>
+
+        <details class="adv-group" data-adv-group="files">
+          <summary><span class="adv-title">Source file and recovery</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
+          <div class="adv-body">
+            <label><span>Text encoding of the source</span><select id="inputEncoding"><option value="auto" selected>Auto: detect</option><option value="utf-8">UTF-8</option><option value="utf-16">UTF-16 with BOM</option><option value="utf-16-le">UTF-16 little-endian</option><option value="utf-16-be">UTF-16 big-endian</option><option value="windows-1252">Windows-1252</option><option value="windows-1256">Windows-1256 (Arabic)</option><option value="cp1251">Windows-1251</option><option value="cp1253">Windows-1253</option><option value="cp1255">Windows-1255</option><option value="gbk">GBK</option><option value="big5">Big5</option><option value="shift_jis">Shift-JIS</option><option value="euc_kr">EUC-KR</option></select><small>Change only if Nyx says the encoding is unclear. The original is never changed.</small></label>
+            <label><span>Preferred subtitle languages in videos</span><input id="subtitleLanguages" type="text" value="eng, en, und" spellcheck="false"><small>Auto prefers tracks labelled with your source language. If none match, it considers untagged tracks.</small></label>
+            <label class="check-line span-2"><input id="resumeJob" type="checkbox"><span>Continue from where an interrupted translation stopped</span></label>
+            <label class="span-2"><span>Progress folder <em>optional</em></span><div class="path-control"><input id="checkpointDir" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="checkpoint" data-picker-target="checkpointDir">Browse…</button></div></label>
+          </div>
+        </details>
+      </section>
+      </div>
+
+      <aside class="translate-summary" aria-labelledby="summaryHeading">
+        <section class="panel summary-card">
+          <h2 id="summaryHeading">Before you start</h2>
+          <div id="sourceEncodingChoices" hidden></div>
+          <section id="usageEstimate" class="usage-estimate" aria-live="polite">
+            <div class="usage-estimate-heading"><span id="estimateState" class="estimate-state">Choose a file</span><button id="estimateEmbeddedButton" disabled data-startup class="secondary-button compact-button" type="button" hidden>Extract and estimate</button></div>
+            <dl class="usage-metrics">
+              <div><dt>Input tokens</dt><dd id="estimatedInputTokens">—</dd></div>
+              <div><dt>Output tokens</dt><dd id="estimatedOutputTokens">—</dd></div>
+              <div class="total"><dt>Total tokens</dt><dd id="estimatedTotalTokens">—</dd></div>
+              <div><dt>Requests</dt><dd id="estimatedRequests">—</dd></div>
+              <div><dt>Estimated cost</dt><dd id="estimatedPrice" class="estimated-price">—</dd></div>
+            </dl>
+            <p id="estimateExplanation" class="summary-note">Nyx estimates on this computer without contacting the provider.</p>
+            <details id="batchPlanPanel" hidden><summary>Batch plan</summary><p>Includes instructions and context. Retries can add tokens.</p><ol id="batchPlanRows"></ol></details>
+          </section>
+          <section id="privacyReceipt" class="privacy-receipt" aria-live="polite">
+            <p class="privacy-receipt-heading"><span>What is sent</span> <span id="privacyDestination" class="privacy-destination">Choose a translator</span></p>
+            <p id="privacySent">Check a file to preview what Nyx may send.</p>
+            <p id="privacyLocal">Video, file paths and timing stay local.</p>
+            <details id="privacyDetails" hidden>
+              <summary>Transfer details</summary>
+              <p id="privacyBreakdown"></p>
+            </details>
+          </section>
+          <label class="check-line estimate-only"><input id="estimateOnly" disabled data-startup type="checkbox"><span>Only estimate the cost, don't translate</span></label>
+          <p id="nameFallbackWarning" class="summary-note" role="status" hidden></p>
+          <button id="translateButton" disabled class="primary-button translate-button" type="button" aria-describedby="nameFallbackWarning">Start translation</button>
+          <p id="actionHint" class="summary-note">Choose and check a file first.</p>
+        </section>
+      </aside>
+      </div>
+
+      <div class="legacy-readiness" hidden>
+        <span id="mediaTools">Checking…</span><span id="providerCount">—</span><span id="parityCount">—</span>
+        <div id="providerPills"></div>
+      </div>
+      </div>
+
+      <div id="projectsView" hidden>
+        <header class="topbar">
+          <div><h1 tabindex="-1">Projects</h1><p class="page-lead">Keep names, terms and settings the same across every episode of a show.</p></div>
+        </header>
+
+        <section class="project-hero-grid">
+          <article class="provider-center-card">
+            <div class="provider-center-heading"><div><span class="eyebrow">CREATE LOCALLY</span><h2>New movie or series project</h2><p>Nyx stores small project data only. Movies and subtitles stay where they already are.</p></div></div>
+            <form id="projectCreateForm" inert data-startup class="project-form">
+              <label><span>Project parent folder</span><div class="path-control"><input id="projectParentPath" type="text" spellcheck="false" placeholder="Choose where the .nyx-project folder will live"><button class="mini-browse" type="button" data-picker-kind="output-directory" data-picker-target="projectParentPath">Browse</button></div></label>
+              <div class="project-form-row">
+                <label><span>Project name</span><input id="projectName" type="text" maxlength="120" placeholder="One Piece"></label>
+                <label><span>Type</span><select id="projectKind"><option value="series">Series</option><option value="season">Season</option><option value="movie">Movie</option><option value="other">Other</option></select></label>
+                <label><span>Season <em>optional</em></span><input id="projectSeason" type="text" placeholder="East Blue"></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Source language</span><input id="projectSourceLanguage" type="text" value="auto"></label>
+                <label><span>Target languages</span><input id="projectTargetLanguages" type="text" value="ar" placeholder="ar, fr"></label>
+                <label><span>Default provider</span><select id="projectProvider"><option value="auto">Automatic</option></select></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Translation style</span><select id="projectStyle"><option value="natural">Natural</option><option value="formal">Formal</option><option value="anime">Anime</option><option value="literal">Literal</option></select></label>
+                <label><span>Quality</span><select id="projectQuality"><option value="fast">Fast</option><option value="balanced" selected>Balanced</option><option value="refined">Refined</option><option value="best">Best quality (experimental)</option></select></label>
+                <label><span>Target profile</span><select id="projectTargetProfile"><option value="auto">Auto</option><option value="universal">Universal</option><option value="arabic-media">Arabic media</option></select></label>
+              </div>
+              <label><span>Project context</span><textarea id="projectContext" rows="3" placeholder="One Piece; Luffy is the captain; preserve pirate terminology and character names consistently."></textarea></label>
+              <button class="primary-button" type="submit">Create project</button>
+              <span id="projectCreateStatus" role="status"></span>
+            </form>
+          </article>
+
+          <article class="provider-center-card">
+            <div class="provider-center-heading"><div><span class="eyebrow">OPEN EXISTING</span><h2>Open a project folder</h2><p>Select the folder ending in .nyx-project. No browser upload or media copy occurs.</p></div></div>
+            <div class="project-open-row"><div class="path-control"><input id="projectOpenPath" type="text" spellcheck="false" aria-label="Existing project folder path" placeholder="C:\Projects\One Piece.nyx-project"><button class="mini-browse" type="button" data-picker-kind="output-directory" data-picker-target="projectOpenPath">Browse</button></div><button id="openProjectButton" class="primary-button" type="button">Open project</button></div>
+            <h3>Recent projects</h3>
+            <div id="recentProjects" class="project-list" aria-live="polite"><p class="no-settings">No recent projects yet.</p></div>
+          </article>
+        </section>
+
+        <section id="projectDashboard" hidden>
+          <div class="project-dashboard-heading">
+            <div><button id="allProjectsButton" class="ghost-button compact-button all-projects" type="button">All projects</button><span id="projectStatusBadge" class="state-badge ready">Active</span><h2 id="projectDashboardName" translate="no">Project</h2><p id="projectDashboardPath" translate="no" dir="ltr"></p></div>
+            <div><button id="useProjectButton" disabled data-startup class="primary-button" type="button">Use in Workspace</button><button id="projectDoctorButton" class="secondary-button" type="button">Run Project Doctor</button><button class="secondary-button" type="button" data-picker-kind="diagnostic-export" data-picker-target="projectDiagnosticPath">Choose diagnostic path</button><button id="exportProjectDiagnostics" class="secondary-button" type="button">Export diagnostics</button></div>
+          </div>
+          <nav class="project-tabs" role="tablist" aria-label="Project sections">
+            <button type="button" role="tab" data-project-tab="overview" aria-selected="true">Overview</button>
+            <button type="button" role="tab" data-project-tab="episodes" aria-selected="false">Episodes</button>
+            <button type="button" role="tab" data-project-tab="cast" aria-selected="false">Names and cast</button>
+            <button type="button" role="tab" data-project-tab="terms" aria-selected="false">Terms</button>
+            <button type="button" role="tab" data-project-tab="consistency" aria-selected="false">Consistency</button>
+            <button type="button" role="tab" data-project-tab="compare" aria-selected="false">Compare translators</button>
+            <button type="button" role="tab" data-project-tab="settings" aria-selected="false">Project settings</button>
+          </nav>
+          <div class="project-tab-grid" data-project-panel="cast" hidden>
+          <details id="castManager" class="panel" open>
+            <summary>Project cast list</summary>
+            <p>Import or edit names and aliases for this project. Hints apply only to matching cues, supported languages and AI providers.</p>
+            <label><span>Import cast JSON</span><div class="path-control"><input id="castFile" type="text" spellcheck="false"><button type="button" class="mini-browse" data-picker-kind="terminology" data-picker-target="castFile">Browse</button><button type="button" id="castLoad">Load cast file</button></div></label>
+            <label>Cast sheet <textarea id="castSheet" rows="6" spellcheck="false" dir="ltr" placeholder='[{"name":"Nami","gender":"female","aliases":[]}]'></textarea></label>
+            <button type="button" id="castPreview">Preview changes</button>
+            <button type="button" id="castSave" disabled>Apply to this project</button>
+            <pre id="castStatus" class="manager-result" role="status"></pre>
+          </details>
+          <aside class="project-side">
+            <section id="castDraftPanel" class="panel">
+              <h3>Draft the cast list from a subtitle</h3>
+              <p class="panel-lead">Nyx finds the names. With AI it also suggests genders, only when a line shows it. You check every row before it is used.</p>
+              <label><span>Subtitle file</span><div class="path-control"><input id="castDraftInput" type="text" spellcheck="false" placeholder="episode-01.en.srt"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="castDraftInput">Browse</button></div></label>
+              <label class="check-line"><input id="castDraftLocalOnly" disabled data-startup type="checkbox" checked><span>Only on this computer</span><small>No AI request. Finds names; every gender stays unknown.</small></label>
+              <div id="castDraftAiOptions" class="cast-draft-ai" hidden>
+                <label><span>OpenRouter model</span><input id="castDraftModel" type="text" spellcheck="false" value="openai/gpt-6-luna"></label>
+                <label><span>Spending limit (USD)</span><input id="castDraftMaxUsd" type="number" min="0.01" max="1" step="0.01" value="0.05"><small>Nyx checks route prices and limits the reply before sending. If the budget cannot be verified, no paid request is made.</small></label>
+                <label class="check-line"><input id="castDraftConfirm" type="checkbox"><span>Send the matching subtitle lines to OpenRouter</span></label>
+              </div>
+              <button id="castDraftButton" class="secondary-button" type="button">Draft cast list</button>
+              <div id="castDraftResult" class="manager-result" role="status" aria-live="polite"></div>
+            </section>
+            <section id="seriesMemoryPanel" class="panel">
+              <h3>Series memory</h3>
+              <p class="panel-lead">Names and approved terms shared by every project and job of the same show.</p>
+              <label><span>Show name</span><input id="seriesShowName" type="text" maxlength="120" spellcheck="false"></label>
+              <div class="series-actions"><button id="seriesShowButton" class="secondary-button compact-button" type="button">Show</button><button id="seriesSaveCast" class="secondary-button compact-button" type="button">Save cast list to series</button></div>
+              <div id="seriesMemorySummary" class="manager-result" role="status" aria-live="polite"></div>
+              <details class="series-transfer">
+                <summary>Import or export</summary>
+                <label><span>Cast file to import (JSON or CSV)</span><div class="path-control"><input id="seriesCastImportPath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="cast" data-picker-target="seriesCastImportPath">Browse</button></div></label>
+                <button id="seriesImportCast" class="secondary-button compact-button" type="button">Import cast</button>
+                <label><span>Export cast to (new .json or .csv file)</span><input id="seriesCastExportPath" type="text" spellcheck="false"></label>
+                <button id="seriesExportCast" class="secondary-button compact-button" type="button">Export cast</button>
+              </details>
+            </section>
+          </aside>
+          </div>
+          <div data-project-panel="overview">
+          <label><span>Diagnostic export path</span><input id="projectDiagnosticPath" type="text" spellcheck="false" placeholder="Sanitized project diagnostics .json path"></label>
+          <div id="projectDoctorResult" class="manager-result" role="status"></div>
+          <div class="project-summary-grid">
+            <article><span>Languages</span><strong id="projectLanguages">—</strong></article>
+            <article><span>Provider</span><strong id="projectDefaultProvider" translate="no">—</strong></article>
+            <article><span>Quality</span><strong id="projectDefaultQuality">—</strong></article>
+            <article><span>Recorded jobs</span><strong id="projectJobCount">0</strong></article>
+          </div>
+          </div>
+          <section class="provider-center-card" data-project-panel="settings" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">PROJECT DEFAULTS</span><h2>Edit shared translation setup</h2><p>These values initialize new project jobs. A one-job Workspace change still wins without modifying them.</p></div></div>
+            <form id="projectDefaultsForm" inert data-startup class="project-form">
+              <div class="project-form-row">
+                <label><span>Project type</span><select id="editProjectKind"><option value="series">Series</option><option value="season">Season</option><option value="movie">Movie</option><option value="other">Other</option></select></label>
+                <label><span>Season or arc</span><input id="editProjectSeason" type="text"></label>
+                <label><span>Default model <em>optional</em></span><input id="editProjectModel" type="text" spellcheck="false"></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Source language</span><input id="editProjectSourceLanguage" type="text"></label>
+                <label><span>Target languages</span><input id="editProjectTargetLanguages" type="text"></label>
+                <label><span>Provider</span><select id="editProjectProvider"><option value="auto">Automatic</option></select></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Quality</span><select id="editProjectQuality"><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="refined">Refined</option><option value="best">Best quality (experimental)</option></select></label>
+                <label><span>Translation style</span><select id="editProjectStyle"><option value="natural">Natural</option><option value="formal">Formal</option><option value="anime">Anime</option><option value="literal">Literal</option></select></label>
+                <label><span>Target profile</span><select id="editProjectTargetProfile"><option value="auto">Auto</option><option value="universal">Universal</option><option value="arabic-media">Arabic media</option></select></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>QA mode</span><select id="editProjectQaMode"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="pro">Professional</option></select></label>
+                <label><span>Context memory</span><select id="editProjectContextMemory"><option value="none">None</option><option value="nearby">Nearby</option><option value="smart">Smart</option><option value="full">Full</option></select></label>
+                <label><span>Project notes</span><input id="editProjectNotes" type="text"></label>
+              </div>
+              <label><span>Shared context</span><textarea id="editProjectContext" rows="3"></textarea></label>
+              <div class="check-grid">
+                <label class="check-line"><input id="editProjectBilingual" type="checkbox"><span>Bilingual output by default</span></label>
+                <label class="check-line"><input id="editProjectReviewCsv" type="checkbox"><span>Review CSV by default</span></label>
+                <label class="check-line"><input id="editProjectReviewHtml" type="checkbox"><span>Review HTML by default</span></label>
+                <label class="check-line"><input id="editProjectReportJson" type="checkbox"><span>JSON report by default</span></label>
+              </div>
+              <div><button class="primary-button" type="submit">Save project defaults</button><span id="projectDefaultsStatus" role="status"></span></div>
+            </form>
+          </section>
+          <section class="provider-center-card" data-project-panel="episodes" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">EPISODE HISTORY</span><h2>Project translations</h2><p>Paths, fingerprints, QA summaries, and usage are local; movie contents are not stored.</p></div></div>
+            <div id="projectHistory" class="jobs-list"><p class="no-settings">No project jobs yet.</p></div>
+          </section>
+          <section class="provider-center-card" data-project-panel="terms" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">APPROVAL REQUIRED</span><h2>Terminology manager</h2><p>Only approved entries affect later translations. Search, edit, reject, merge, import, or export locally.</p></div></div>
+            <div class="terminology-toolbar">
+              <div class="control-tabs" role="tablist" aria-label="Terminology type"><button class="active" type="button" data-terminology-kind="glossary">Glossary</button><button type="button" data-terminology-kind="memory">Translation memory</button></div>
+              <input id="terminologySearch" type="search" aria-label="Search project terminology" placeholder="Search terms, translations, or notes">
+              <select id="terminologyStatus" aria-label="Terminology status filter"><option value="">All statuses</option><option value="proposed">Proposed</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
+              <button id="addTerminology" class="primary-button" type="button">Add entry</button>
+              <button id="mergeTerminology" class="secondary-button" type="button">Merge selected</button>
+            </div>
+            <div id="terminologyEditor" class="terminology-editor" hidden>
+              <input id="terminologyEntryId" type="hidden">
+              <div class="project-form-row">
+                <label><span>Source term or phrase</span><textarea id="terminologySource" rows="2"></textarea></label>
+                <label><span>Approved target</span><textarea id="terminologyTarget" rows="2"></textarea></label>
+                <label><span>Status</span><select id="terminologyEntryStatus"><option value="proposed">Proposed</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Source language</span><input id="terminologySourceLanguage" value="auto"></label>
+                <label><span>Target language</span><input id="terminologyTargetLanguage" value="ar"></label>
+                <label><span>Category</span><input id="terminologyCategory" value="term" placeholder="character, location, attack"></label>
+              </div>
+              <div class="project-form-row">
+                <label><span>Confidence (0–1)</span><input id="terminologyConfidence" type="number" min="0" max="1" step="0.01" value="1"></label>
+                <label><span>Scope</span><select id="terminologyScope"><option value="project">Project</option><option value="global">Global</option></select></label>
+                <label><span>Notes</span><input id="terminologyNotes" placeholder="Why this form is preferred"></label>
+              </div>
+              <div><button id="saveTerminology" class="primary-button" type="button">Save entry</button><button id="cancelTerminology" class="secondary-button" type="button">Cancel</button></div>
+            </div>
+            <div id="terminologyRows" class="terminology-rows" aria-live="polite"><p class="no-settings">Open a project to load terminology.</p></div>
+            <div class="terminology-import-export">
+              <label><span>Import UTF-8 CSV, JSON, or TMX</span><div class="path-control"><input id="terminologyImportPath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="terminology" data-picker-target="terminologyImportPath">Browse</button></div></label>
+              <button id="previewTerminologyImport" class="secondary-button" type="button">Preview import</button>
+              <select id="terminologyConflict" aria-label="Terminology import conflict policy"><option value="skip">Skip conflicts</option><option value="replace">Replace conflicts</option></select>
+              <label><span>Export path (.csv, .json, .tmx)</span><div class="path-control"><input id="terminologyExportPath" type="text" spellcheck="false" placeholder="D:\Exports\one-piece-glossary.csv"><button class="mini-browse" type="button" data-picker-kind="terminology-export" data-picker-target="terminologyExportPath">Browse</button></div></label>
+              <button id="exportTerminology" class="secondary-button" type="button">Export</button>
+              <span id="terminologyTransferStatus" role="status"></span>
+            </div>
+          </section>
+          <section id="seasonTermsPanel" class="provider-center-card" data-project-panel="terms" hidden>
+            <h3>Series glossary files</h3>
+            <p class="panel-lead">Import or export approved terms shared across projects for one show and language pair.</p>
+            <div class="project-form-row">
+              <label><span>Show name</span><input id="seriesGlossaryShow" maxlength="120"></label>
+              <label><span>Source language</span><select id="seriesGlossarySource" data-language-select="glossary"><option value="">Choose a language</option></select></label>
+              <label><span>Target language</span><select id="seriesGlossaryTarget" data-language-select="glossary"><option value="">Choose a language</option></select></label>
+            </div>
+            <label><span>Series glossary JSON file</span><div class="path-control"><input id="seriesGlossaryFile" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="glossary" data-picker-target="seriesGlossaryFile">Browse</button><button class="mini-browse" type="button" data-picker-kind="preset-export" data-picker-target="seriesGlossaryFile">Save as…</button></div></label>
+            <div><button class="secondary-button" type="button" id="seriesGlossaryImport">Import series glossary</button> <button class="secondary-button" type="button" id="seriesGlossaryExport">Export series glossary</button></div>
+            <p id="seriesGlossaryStatus" role="status"></p>
+            <div class="provider-center-heading"><div><h2>Find recurring names and terms in a season</h2><p>Nyx reads every episode on this computer (no AI) and lists names and terms that keep coming back. Add a translation to the ones you want, then save them to the series memory.</p></div></div>
+            <div class="season-terms-form">
+              <label><span>Season folder or subtitle files</span><div class="path-control"><input id="seasonTermsInputs" type="text" spellcheck="false" placeholder="D:\Shows\Detective\Season 1"><button class="mini-browse" type="button" data-picker-kind="folder" data-picker-target="seasonTermsInputs">Browse</button></div><small>Separate several files with a semicolon.</small></label>
+              <label><span>Seen in at least</span><select id="seasonTermsMinEpisodes"><option value="2" selected>2 episodes</option><option value="3">3 episodes</option><option value="4">4 episodes</option></select></label>
+              <button id="seasonTermsRun" class="secondary-button" type="button">Find terms</button>
+            </div>
+            <div id="seasonTermsResult" class="season-terms-result" aria-live="polite"></div>
+            <div class="season-terms-save" hidden>
+              <label class="check-line"><input id="seasonTermsAssignLegacy" type="checkbox"><span>Also copy older terms that were saved without a language pair</span><small>Terms already approved for this pair are never replaced.</small></label>
+              <button id="seasonTermsSave" class="primary-button" type="button">Save filled terms to series memory</button>
+              <label><span>Or export the draft to (new .json file)</span><input id="seasonTermsOut" type="text" spellcheck="false"></label>
+              <button id="seasonTermsExport" class="secondary-button compact-button" type="button">Export draft</button>
+              <span id="seasonTermsStatus" role="status"></span>
+            </div>
+          </section>
+          <section class="provider-center-card" data-project-panel="consistency" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">PROVIDER-FREE LOCAL AUDIT</span><h2>Cross-episode consistency</h2><p>Compare matching source and translated subtitles for approved-term violations and obvious source leftovers. Findings are evidence, not semantic proof.</p></div></div>
+            <div class="consistency-pair-form">
+              <label><span>Source subtitle</span><div class="path-control"><input id="consistencySourcePath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="consistencySourcePath">Browse</button></div></label>
+              <label><span>Translated subtitle</span><div class="path-control"><input id="consistencyOutputPath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="consistencyOutputPath">Browse</button></div></label>
+              <button id="addConsistencyPair" class="secondary-button" type="button">Add episode pair</button>
+              <button id="runConsistencyAudit" class="primary-button" type="button">Run local audit</button>
+            </div>
+            <div id="consistencyPairs" class="consistency-pairs"><p class="no-settings">Add matching source and translated episode files.</p></div>
+            <div class="terminology-toolbar">
+              <input id="consistencySearch" type="search" aria-label="Search consistency findings" placeholder="Filter findings">
+              <select id="consistencyStatus" aria-label="Consistency finding status filter"><option value="">All findings</option><option value="open">Open</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select>
+              <button id="refreshConsistency" class="secondary-button" type="button">Refresh</button>
+              <span id="consistencyStatusText" role="status"></span>
+            </div>
+            <div id="consistencyFindings" class="consistency-findings" aria-live="polite"><p class="no-settings">No audit findings yet.</p></div>
+          </section>
+          <dialog id="consistencyActionDialog" class="nyx-dialog" aria-labelledby="consistencyActionDialogTitle">
+            <form id="consistencyActionDialogForm" method="dialog">
+              <span class="eyebrow">CONSISTENCY REVIEW</span>
+              <h2 id="consistencyActionDialogTitle">Review finding</h2>
+              <p id="consistencyActionDialogMessage"></p>
+              <label>
+                <span id="consistencyActionDialogLabel">Translation</span>
+                <textarea id="consistencyActionDialogInput" rows="4" spellcheck="false"></textarea>
+              </label>
+              <div class="nyx-dialog-actions">
+                <button id="cancelConsistencyAction" class="secondary-button" type="button">Cancel</button>
+                <button id="confirmConsistencyAction" class="primary-button" type="submit">Apply</button>
+              </div>
+            </form>
+          </dialog>
+          <section class="provider-center-card" data-project-panel="compare" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">EXPLICIT BOUNDED PROVIDER CALLS</span><h2>Provider & model comparison</h2><p>Send the same 3–20 parsed cues, project context, glossary, profile, and QA policy to two or more configured routes.</p></div></div>
+            <div class="comparison-setup">
+              <label><span>Sample subtitle</span><div class="path-control"><input id="comparisonSourcePath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="comparisonSourcePath">Browse</button></div></label>
+              <label><span>Number of cues</span><input id="comparisonCueCount" type="number" min="3" max="20" value="10"></label>
+              <label><span>Target language</span><input id="comparisonTargetLanguage" value="ar"></label>
+            </div>
+            <fieldset class="comparison-routes"><legend>Configured routes to compare</legend><div id="comparisonRoutes"><p class="no-settings">Provider routes are loading.</p></div></fieldset>
+            <div class="project-lifecycle"><button id="planComparison" disabled data-startup class="primary-button" type="button">Estimate & confirm comparison</button><button id="refreshComparisons" class="secondary-button" type="button">Refresh history</button><span id="comparisonPlanStatus" role="status"></span></div>
+            <div id="comparisonHistory" class="comparison-history" aria-live="polite"><p class="no-settings">No project comparisons yet.</p></div>
+          </section>
+          <section class="provider-center-card benchmark-card" data-project-panel="compare" hidden>
+            <div class="provider-center-heading"><div><span class="eyebrow">LOCAL JOB HISTORY</span><h2>Provider benchmark matrix</h2><p>Observed pipeline usage only—not a promise of provider quality.</p></div><button id="refreshBenchmarks" class="secondary-button" type="button">Refresh</button></div>
+            <div id="benchmarkMatrix" class="benchmark-matrix"><p class="no-settings">No completed observations yet.</p></div>
+          </section>
+          <section class="project-lifecycle" data-project-panel="overview" aria-labelledby="projectLifecycleHeading">
+            <h3 id="projectLifecycleHeading">Manage this project</h3>
+            <button id="archiveProject" class="secondary-button" type="button">Archive</button>
+            <button id="restoreProject" class="secondary-button" type="button">Restore</button>
+            <button id="duplicateProject" class="secondary-button" type="button">Duplicate</button>
+            <button id="relocateProject" class="secondary-button" type="button">Relocate</button>
+            <button id="deleteProjectMetadata" class="secondary-button danger-button" type="button">Mark project deleted</button>
+            <span id="projectLifecycleStatus" role="status"></span>
+          </section>
+          <dialog id="projectLifecycleDialog" class="nyx-dialog" aria-labelledby="projectLifecycleDialogTitle">
+            <form id="projectLifecycleDialogForm" method="dialog">
+              <span class="eyebrow">PROJECT WORKSPACE</span>
+              <h2 id="projectLifecycleDialogTitle">Confirm project action</h2>
+              <p id="projectLifecycleDialogMessage"></p>
+              <label id="projectLifecycleDialogField">
+                <span id="projectLifecycleDialogLabel">Value</span>
+                <input id="projectLifecycleDialogInput" type="text" autocomplete="off" spellcheck="false">
+              </label>
+              <div class="nyx-dialog-actions">
+                <button id="cancelProjectLifecycle" class="secondary-button" type="button">Cancel</button>
+                <button id="confirmProjectLifecycle" class="primary-button" type="submit">Continue</button>
+              </div>
+            </form>
+          </dialog>
+        </section>
+      </div>
+
+      <div id="providersView" hidden>
+        <header class="topbar">
+          <div><h1 tabindex="-1">Providers</h1><p class="page-lead">The services that translate for Nyx. Keys are kept in your system's secure vault and are never shown again.</p></div>
+        </header>
+
+        <section id="providerManager" class="provider-manager" hidden aria-labelledby="managerTitle">
+          <div class="manager-heading"><div><span id="managerCertification" class="cert-badge"></span><h2 id="managerTitle">Provider setup</h2><p id="managerNote"></p></div><button id="closeManager" class="secondary-button" type="button">Close</button></div>
+          <div class="manager-grid">
+            <form id="providerForm" class="provider-form">
+              <h3>Write-only configuration</h3>
+              <div id="providerFields"></div>
+              <label class="check-line"><input id="providerEnabled" type="checkbox" checked><span>Provider enabled</span></label>
+              <div class="manager-actions"><button class="primary-button" type="submit">Save configuration</button><button id="healthButton" class="secondary-button" type="button">Run health check</button><button id="transactionTestButton" class="secondary-button" type="button">Run real transaction test</button><button id="clearProviderCredential" class="secondary-button danger-button" type="button">Remove stored key</button></div>
+              <p class="transaction-test-note">The real test sends a tiny synthetic three-cue fixture and may consume quota, tokens, or a free-service request. It checks routing and structure, not semantic translation quality, and never changes Nyx certification.</p>
+              <div id="providerResult" class="manager-result" role="status" aria-live="polite"></div>
+            </form>
+            <div id="modelBrowser" class="model-browser" hidden>
+              <h3>Model discovery</h3>
+              <div class="model-search"><input id="modelSearch" type="search" aria-label="Search provider models" placeholder="Search model name or ID"><button id="modelSearchButton" class="secondary-button" type="button">Search</button></div>
+              <div id="modelList" class="model-list"></div>
+              <div class="model-pagination"><button id="modelPrevious" class="secondary-button" type="button">Previous</button><span id="modelPageLabel">Page 1</span><button id="modelNext" class="secondary-button" type="button">Next</button></div>
+              <label class="manual-model"><span>Manual model ID</span><div><input id="manualModel" type="text" spellcheck="false"><button id="saveManualModel" class="secondary-button" type="button">Use model</button></div></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel providers-panel" aria-labelledby="providersHeading">
+          <h2 id="providersHeading" class="visually-hidden">Provider Center</h2>
+          <div id="providerCards" inert data-startup class="provider-groups" aria-live="polite"></div>
+          <p class="provider-legend">
+            <strong>Historical test</strong> — a recorded translation from an earlier release or audit.
+            <strong>Partly tested</strong>: some checks passed; it may still fail.
+            <strong>Not tested by Nyx — may fail</strong>: kept for people who need it, but Nyx could not check it.
+          </p>
+        </section>
+
+      </div>
+
+      <div id="jobsView" hidden>
+        <header class="topbar">
+          <div><h1 tabindex="-1">Jobs</h1><p class="page-lead">Every translation you started, newest first. Open a job's details for its files, report and cost.</p></div>
+          <div class="topbar-actions"><button id="refreshJobs" class="secondary-button compact-button" type="button">Refresh</button></div>
+        </header>
+        <section class="panel jobs-panel" aria-labelledby="jobsHeading">
+          <h2 id="jobsHeading" class="visually-hidden">Translation jobs</h2>
+          <div class="history-toolbar">
+            <label><span>Search</span><input id="jobSearch" type="search" placeholder="File name or status message"></label>
+            <label><span>Status</span><select id="jobStateFilter"><option value="">All statuses</option><option value="translating">Translating</option><option value="paused">Paused</option><option value="waiting-agent">Waiting for agent</option><option value="completed">Done</option><option value="completed-with-warnings">Done with warnings</option><option value="failed">Failed</option><option value="stopped">Stopped</option></select></label>
+            <label><span>Show</span><select id="jobArchiveFilter"><option value="false">Current jobs</option><option value="true">Archived jobs</option></select></label>
+            <p id="jobsTotals" class="jobs-totals" aria-live="polite"></p>
+          </div>
+          <div id="jobsList" class="jobs-list" aria-live="polite"><p class="empty-state">No jobs yet.</p></div>
+          <div class="history-pagination"><button id="jobsPrevious" class="secondary-button compact-button" type="button">Previous</button><span id="jobsPageLabel">Page 1</span><button id="jobsNext" class="secondary-button compact-button" type="button">Next</button></div>
+        </section>
+      </div>
+
+      <div id="reviewView" hidden>
+        <header class="topbar">
+          <div><h1 tabindex="-1">Live Review</h1><p class="page-lead">Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.</p></div>
+        </header>
+
+        <section class="review-mode-bar" aria-label="Review workspace type">
+          <div class="review-mode-tabs" role="tablist" aria-label="Review workspace">
+            <button id="playbackReviewTab" class="review-mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="playbackReviewPanel">With video</button>
+            <button id="subtitleReviewTab" class="review-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="subtitleReviewPanel">Text only</button>
+          </div>
+          <p>Use Text only when you have no video file: compare the original and the translation line by line.</p>
+        </section>
+
+        <div id="playbackReviewPanel" role="tabpanel" aria-labelledby="playbackReviewTab">
+          <section class="provider-center-card playback-loader">
+            <div class="provider-center-heading">
+              <div><h2>Open a video</h2><p>Nyx finds the subtitle tracks inside it and matching subtitle files in the same folder. The video never leaves this computer.</p></div>
+            </div>
+            <div class="playback-open-grid">
+              <label><span>Video file</span><div class="path-control"><input id="playbackMediaPath" type="text" spellcheck="false" placeholder="MKV, MP4, AVI, MOV, or WebM path"><button class="mini-browse" type="button" data-picker-kind="media" data-picker-target="playbackMediaPath">Browse</button></div></label>
+              <label><span>Show these languages first <em>optional</em></span><input id="playbackPreferredLanguages" type="text" spellcheck="false" placeholder="en, ar"><small>For example: en, ar. Every track stays available.</small></label>
+            </div>
+            <div class="review-load-actions"><button id="openPlaybackReview" class="primary-button" type="button">Open video</button><span id="playbackOpenStatus" role="status" aria-live="polite"></span></div>
+          </section>
+
+          <section id="playbackWorkspace" class="playback-workspace" hidden aria-label="Playback subtitle editor">
+            <header class="playback-workspace-header">
+              <div class="playback-title"><h2 id="playbackMediaName" dir="auto">Local media</h2><p id="playbackDiscoveryNote"></p></div>
+              <div id="playbackPreparation" class="playback-preparation" role="status" aria-live="polite">
+                <span id="playbackPreparationMessage">Checking browser compatibility…</span>
+                <progress id="playbackPreparationProgress" value="0" max="1"></progress>
+              </div>
+              <div class="playback-session-actions"><button id="cancelPlaybackPreparation" class="secondary-button" type="button" hidden>Cancel preparation</button><button id="closePlaybackReview" class="secondary-button" type="button">Close video</button></div>
+            </header>
+            <div class="playback-review-grid">
+              <section class="playback-stage" aria-label="Media player">
+                <div id="playbackVideoFrame" class="playback-video-frame">
+                  <video id="playbackVideo" controls preload="metadata" playsinline></video>
+                  <div id="playbackTextOverlay" class="playback-text-overlay" dir="auto" aria-live="off"></div>
+                  <div id="playbackRendererStatus" class="playback-renderer-status"></div>
+                </div>
+                <div class="playback-now-row"><span class="playback-now-label">Now showing</span><strong id="playbackCurrentCue" dir="auto" translate="no">—</strong><time id="playbackCurrentTime" dir="ltr">00:00:00.000</time></div>
+              </section>
+
+              <section id="playbackEditor" class="playback-editor" aria-label="Subtitles and cue editor">
+                <div class="playback-pickers">
+                  <label class="playback-picker"><span>Subtitle to edit</span><select id="playbackTrackTabs" aria-label="Subtitle to edit"></select></label>
+                  <label class="playback-picker"><span>Compare with</span><select id="playbackReference"></select></label>
+                  <button id="showAddPlaybackSubtitle" class="secondary-button" type="button">Add subtitle</button>
+                </div>
+                <div id="playbackEncodingChoices" hidden></div>
+                <div id="playbackAddSubtitle" class="playback-add-subtitle" hidden>
+                  <label><span>Subtitle file</span><div class="path-control"><input id="playbackSubtitlePath" type="text" spellcheck="false" placeholder="SRT, ASS, SSA, VTT, or SUP"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="playbackSubtitlePath">Browse</button></div></label>
+                  <button id="addPlaybackSubtitle" class="primary-button" type="button">Add track</button>
+                </div>
+                <div id="playbackOcrPanel" inert data-startup class="playback-ocr-panel" hidden>
+                  <div><strong>Image-based subtitle</strong><p>Convert this PGS/SUP track to an editable local SRT using Standard Nyx OCR.</p></div>
+                  <label><span>Language visible in the images</span><select id="playbackOcrLanguage"><option value="auto">Auto from track metadata</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="Arabic">Arabic</option><option value="French">French</option><option value="German">German</option><option value="Spanish">Spanish</option><option value="Italian">Italian</option><option value="Portuguese">Portuguese</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Russian">Russian</option><option value="Turkish">Turkish</option></select></label>
+                  <label class="check-line"><input id="playbackOcrDownload" type="checkbox"><span>Allow verified OCR component and language downloads in playback</span></label>
+                  <label class="check-line"><input id="playbackOcrInstall" type="checkbox"><span>Allow pinned Standard Nyx OCR runtime installation on Windows if missing</span></label>
+                  <button id="runPlaybackOcr" class="primary-button" type="button">Run OCR</button>
+                  <span id="playbackOcrStatus" role="status" aria-live="polite"></span>
+                </div>
+                <div id="playbackTrackLoading" class="playback-track-loading" role="status" aria-live="polite" hidden><progress></progress><span id="playbackTrackLoadingText">Loading and indexing subtitle cues…</span></div>
+                <form id="playbackCueEditor" class="playback-cue-editor" hidden>
+                  <div class="cue-editor-head"><strong id="playbackEditCueNumber">Cue</strong><time id="playbackEditCueTiming" dir="ltr"></time></div>
+                  <div class="cue-editor-original"><span id="playbackEditOriginalLabel">Original</span><p id="playbackEditOriginal" dir="auto" translate="no">—</p></div>
+                  <label class="visually-hidden" for="playbackCueText">Subtitle text</label>
+                  <div id="bitmapEvidence" hidden>
+                    <span id="ocrFindings" role="status"></span>
+                    <button id="nextOcrIssue" type="button" class="secondary-button">Next OCR issue</button>
+                    <button id="inspectBitmap" type="button" class="secondary-button">Inspect original bitmap</button>
+                    <span id="bitmapStatus" role="status"></span>
+                    <img id="bitmapImage" alt="Original subtitle bitmap" hidden>
+                  </div>
+                  <div id="playbackLegacyEdit" role="status" hidden>
+                    <span></span><p dir="auto" translate="no"></p>
+                  </div>
+                  <textarea id="playbackCueText" rows="2" dir="auto" spellcheck="true"></textarea>
+                  <small class="cue-reading" id="playbackCueReading"></small>
+                  <div class="cue-editor-actions"><button class="primary-button" type="submit">Apply edit</button><button id="playbackRestoreCue" class="secondary-button" type="button">Restore original</button></div>
+                </form>
+                <section id="pbFindings" class="playback-cue-editor" hidden>
+                  <h3>Bilingual suggestions</h3>
+                  <p>Pause to decide. The draft stays on screen until you open an approved copy.</p>
+                  <p id="pbCoverage"></p>
+                  <div id="pbFindingText"></div>
+                  <div>
+                    <button id="pbAccept" type="button">Accept suggestion</button>
+                    <button id="pbReject" type="button">Reject suggestion</button>
+                    <button id="pbKeep" type="button">Keep draft</button>
+                    <button id="pbNext" type="button">Next unresolved cue</button>
+                    <button id="pbRefresh" type="button">Refresh suggestions</button>
+                    <button id="pbExport" type="button">Save approved subtitle</button>
+                    <button id="pbPreview" type="button" hidden>Open approved copy in player</button>
+                  </div>
+                  <p id="pbDecisionStatus" role="status"></p>
+                  <details><summary>Ledger path for CLI</summary><code id="pbLedgerPath"></code></details>
+                </section>
+              </section>
+
+              <section class="playback-comparison" aria-label="Subtitle cue list">
+                <div id="playbackCueTools" class="playback-list-toolbar" hidden>
+                  <div id="playbackCueNavigation" class="playback-toolbar-group" hidden>
+                    <input id="playbackCueSearch" type="search" aria-label="Search this subtitle" placeholder="Search this subtitle">
+                    <button id="playbackPreviousCue" class="secondary-button" type="button">Previous</button>
+                    <button id="playbackNextCue" class="secondary-button" type="button">Next</button>
+                    <select id="playbackIssue" aria-label="Browse cues"><option value="all">All cues</option><option value="style">Style and readability</option></select>
+                    <button id="playbackFollowCue" class="secondary-button" type="button" aria-controls="playbackCueViewport" aria-pressed="true" hidden>Auto-scroll: on</button>
+                  </div>
+                  <div class="playback-toolbar-group playback-toolbar-end">
+                    <button id="playbackUndo" class="secondary-button" type="button" disabled>Undo</button>
+                    <button id="playbackRedo" class="secondary-button" type="button" disabled>Redo</button>
+                    <button id="removePlaybackSubtitle" class="secondary-button" type="button" hidden>Remove added subtitle</button>
+                    <button id="saveAllPlaybackSubtitles" class="secondary-button" type="button">Save all edited</button>
+                    <button id="savePlaybackSubtitle" class="primary-button" type="button">Save subtitle</button>
+                  </div>
+                </div>
+                <div id="playbackDraftControls" role="status"></div>
+                <div class="playback-list-status">
+                  <span id="playbackSaveDestination" class="visually-hidden" hidden></span>
+                  <span id="playbackSearchStatus" role="status" aria-live="polite"></span>
+                  <span id="playbackSaveStatus" role="status" aria-live="polite"></span>
+                </div>
+                <div class="comparison-labels" aria-hidden="true"><span>#</span><span>Time</span><strong id="playbackOriginalHeading">Original</strong><strong id="playbackEditHeading">Subtitle to edit</strong></div>
+                <div id="playbackCueViewport" class="playback-cue-viewport" tabindex="0" aria-label="Subtitle cue list"><p class="playback-empty">Choose an editable text track.</p></div>
+              </section>
+            </div>
+          </section>
+        </div>
+
+        <div id="subtitleReviewPanel" role="tabpanel" aria-labelledby="subtitleReviewTab" hidden>
+
+        <section class="provider-center-card review-loader">
+          <div class="provider-center-heading"><div><h2>Open a translation</h2><p>Choose the original subtitle and its translation. Your edits are saved as a separate reviewed copy.</p></div></div>
+          <div class="review-paths">
+            <label><span>Original subtitle</span><div class="path-control"><input id="reviewSource" type="text" spellcheck="false" placeholder="Original SRT, ASS, SSA, or VTT path"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="reviewSource">Browse</button></div></label>
+            <label><span>Translated subtitle</span><div class="path-control"><input id="reviewOutput" type="text" spellcheck="false" placeholder="Translated subtitle path"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="reviewOutput">Browse</button></div></label>
+            <label><span>Check report (CSV) <em>optional</em></span><div class="path-control"><input id="reviewCsvPath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="review-csv" data-picker-target="reviewCsvPath">Browse</button></div></label>
+            <label><span>Translation memory file <em>optional</em></span><div class="path-control"><input id="reviewMemoryPath" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="memory" data-picker-target="reviewMemoryPath">Browse</button></div></label>
+          </div>
+          <div id="reviewEncodingChoices" hidden></div>
+          <div class="review-load-actions"><button id="loadReview" class="primary-button" type="button">Open for review</button><span id="reviewLoadStatus" role="status"></span></div>
+        </section>
+
+        <section id="reviewWorkspace" class="review-workspace" hidden>
+          <div class="review-toolbar">
+            <label><span>QA filter</span><select id="reviewSeverity"><option value="all">All cues</option><option value="warning">Warnings</option><option value="error">Errors</option><option value="ok">Passed</option><option value="style">Style and readability</option></select></label>
+            <label class="review-search"><span>Search source or translation</span><input id="reviewSearch" type="search" placeholder="Search cues"></label>
+            <button id="saveReview" class="primary-button" type="button">Save reviewed copy</button>
+            <span id="reviewSaveStatus" role="status"></span>
+          </div>
+          <details class="review-corrections">
+            <summary>Bilingual review with your agent</summary>
+            <p>Open a matching source and draft above. Copy the next packet to your reviewer, paste its JSON response, then approve or reject its suggestions. Nyx does not send a request or spend tokens here. Decisions survive reopening the same files.</p>
+            <button id="biNext" type="button">Get next 10 cues</button>
+            <button id="biStatus" type="button">Show review status</button>
+            <label>Packet for reviewer<textarea id="biPacket" rows="4" readonly></textarea></label>
+            <label>Reviewer response<textarea id="biReply" rows="4"></textarea></label>
+            <button id="biRecord" type="button">Check response</button>
+            <button id="biExport" type="button">Save approved subtitle</button>
+            <button id="biInspectPlayback" type="button">Inspect suggestions in player</button>
+            <p id="biProgress" role="status"></p>
+            <div id="biIssues"></div>
+          </details>
+          <details class="review-corrections">
+            <summary>Automatic bilingual review · OpenRouter</summary>
+            <p>Send up to 10 source and draft cues per request, with nearby source dialogue. Suggestions require your approval. Limits apply to this file pair across restarts, not to each click.</p>
+            <label><span>Review scope</span><select id="paidReviewScope"><option value="all">Every cue</option><option value="flagged">Only locally flagged cues</option><option value="range">Cue range</option></select></label>
+            <div id="paidReviewRange" hidden>
+              <label><span>First cue</span><input id="paidFirst" type="number" min="1" value="1"></label>
+              <label><span>Last cue</span><input id="paidLast" type="number" min="1"></label>
+            </div>
+            <label><span>Source language code</span><input id="paidSource" placeholder="en" dir="ltr"></label>
+            <label><span>Draft language code</span><input id="paidTarget" placeholder="ar" dir="ltr"></label>
+            <label><span>Approved scene glossary</span><div class="path-control"><input id="paidGlossary" type="text" spellcheck="false"><button type="button" class="mini-browse" data-picker-kind="glossary" data-picker-target="paidGlossary">Browse</button></div></label>
+            <label><span>Review model ID</span><input id="paidReviewModel" list="paidModels" spellcheck="false" dir="ltr"></label>
+            <datalist id="paidModels"></datalist>
+            <button id="paidModelsLoad" disabled data-startup type="button">Load 10 model choices</button>
+            <span id="paidModelsStatus" role="status"></span>
+            <label><span>Total request limit</span><input id="paidReviewRequests" type="number" min="1" max="2000" value="1"></label>
+            <label><span>Total token allowance (estimated)</span><input id="paidReviewTokens" type="number" min="1" max="10000000" value="10000"></label>
+            <p>Request count is a hard limit. Token reservations are conservative estimates, not a currency cap.</p>
+            <button id="paidReviewStart" disabled data-startup type="button">Send to OpenRouter &amp; review</button>
+            <button id="paidReviewStop" type="button" disabled>Stop after this request</button>
+            <button id="paidReviewUsage" type="button">Inspect usage without sending</button>
+            <button id="paidReviewUnlock" type="button" hidden>Clear provider rejection without resending</button>
+            <output id="paidReviewProgress" role="status" aria-live="polite"></output>
+          </details>
+          <details class="review-corrections">
+            <summary>Bulk text correction — preview before applying</summary>
+            <p>Changes affect the selected scope only. Markup and timing stay unchanged. Save a reviewed copy when finished.</p>
+            <label><span>Correction mode</span><select id="correctionMode"><option value="single">Single correction</option><option value="preset">Reusable preset</option></select></label>
+            <div id="presetEditor" hidden>
+              <label><span>Preset name</span><input id="presetName" maxlength="80" value="Subtitle corrections"></label>
+              <p>Rules run from top to bottom. Preview the combined result before applying. Load the same preset for another episode.</p>
+              <div id="presetRules"></div>
+              <label><span>Preset JSON path</span><div class="path-control"><input id="presetPath" type="text" spellcheck="false"><button type="button" class="mini-browse" data-picker-kind="glossary" data-picker-target="presetPath">Browse</button><button type="button" class="mini-browse" data-picker-kind="preset-export" data-picker-target="presetPath">Save as…</button></div></label>
+              <div class="review-load-actions"><button id="presetAdd" class="secondary-button" type="button">Add rule</button><button id="presetExport" class="secondary-button" type="button">Save preset JSON</button><button id="presetImport" class="secondary-button" type="button">Load preset JSON</button></div>
+            </div>
+            <div class="manager-fields">
+              <label data-single-correction><span>Find text</span><input id="bulkFind" type="text"></label>
+              <label data-single-correction><span>Replace with</span><input id="bulkReplacement" type="text"></label>
+              <label><span>Correction scope</span><select id="bulkScope"><option value="filtered">Visible filtered cues</option><option value="selected">Selected cues</option><option value="all">All cues</option></select></label>
+              <label class="check-line" data-single-correction><input id="bulkWholeWord" type="checkbox"><span>Whole words only</span></label>
+            </div>
+            <div class="review-load-actions"><button id="bulkPreview" class="secondary-button" type="button">Preview changes</button><button id="bulkApply" class="primary-button" type="button" disabled>Apply preview</button><button id="bulkUndo" class="secondary-button" type="button" disabled>Undo bulk correction</button></div>
+            <p id="bulkStatus" role="status"></p><div id="bulkChanges" class="bulk-changes"></div>
+            <div id="bulkPaging" class="review-load-actions" hidden><button id="bulkPrevious" class="secondary-button" type="button">Previous changes</button><span id="bulkPageStatus"></span><button id="bulkNext" class="secondary-button" type="button">Next changes</button></div>
+          </details>
+          <details class="review-corrections">
+            <summary>Find similar phrases in translation memory</summary>
+            <p>Suggestions only, never automatic reuse. Check context, names, numbers and gender before using a suggestion.</p>
+            <div class="manager-fields"><label><span>Memory source language</span><input id="fuzzySource" type="text" value="en"></label><label><span>Memory target language</span><input id="fuzzyTarget" type="text" value="ar"></label><label><span>Cue ID to compare</span><input id="fuzzyCue" type="text" value="1"></label></div>
+            <button id="fuzzySearch" class="secondary-button" type="button">Find memory suggestions</button><p id="fuzzyStatus" role="status"></p><div id="fuzzyResults"></div>
+            <button id="memoryOptimize" class="secondary-button" type="button">Build or refresh search index</button>
+            <p>Optional: adds a local search index to the attached memory. Approved translations stay unchanged. Indexed search ranks up to 1000 candidates; unindexed search checks the full eligible memory.</p>
+          </details>
+          <details class="review-corrections">
+            <summary>Local spelling and terminology assistance</summary>
+            <p>Optional checks, no AI tokens. Suggestions can be wrong. Nothing is applied automatically.</p>
+            <div class="manager-fields">
+              <label><span>Approved glossary JSON</span><div class="path-control"><input id="aidGlossary" type="text" spellcheck="false"><button type="button" class="mini-browse" data-picker-kind="glossary" data-picker-target="aidGlossary">Browse</button></div></label>
+              <label><span>Spelling language code</span><input id="spellLanguage" placeholder="ar / en-US"></label>
+              <label><span>Spelling dictionary (.aff)</span><div class="path-control"><input id="spellDictionary" type="text" spellcheck="false"><button type="button" class="mini-browse" data-picker-kind="spelling-dictionary" data-picker-target="spellDictionary">Browse</button></div></label>
+              <label class="check-line"><input id="spellConfirm" type="checkbox"><span>I confirm this dictionary matches the spelling language</span></label>
+              <label><span>Spelling exclusions</span><textarea id="spellIgnore" rows="2" placeholder="Luffy Zoro Nami"></textarea></label>
+            </div>
+            <p>English (US) is bundled with GUI dependencies. Other languages need their own matching .aff and .dic files. Checks use the correction scope above, up to 100 cues. Approved target glossary words are excluded.</p>
+            <button id="spellRun" class="secondary-button" type="button">Check spelling</button><p id="spellStatus" role="status"></p><div id="spellResults" class="bulk-changes"></div>
+            <div class="manager-fields"><label><span>Terminology source language</span><select id="termLanguage"><option value="en">English</option><option value="ar">Arabic</option><option value="de">German</option><option value="fr">French</option><option value="es">Spanish</option><option value="it">Italian</option><option value="pt">Portuguese</option><option value="nl">Dutch</option><option value="ru">Russian</option><option value="tr">Turkish</option><option value="sv">Swedish</option><option value="fi">Finnish</option></select></label><label><span>Terminology cue ID</span><input id="termCue" value="1"></label></div>
+            <button id="termRun" class="secondary-button" type="button">Find word-form suggestions</button><p id="termStatus" role="status"></p><div id="termResults" class="bulk-changes"></div>
+          </details>
+          <div id="reviewRows" class="review-rows"></div>
+          <div class="approval-grid">
+            <section><div class="approval-heading"><span class="eyebrow">TRANSLATION MEMORY</span><h2>Approve reusable phrases</h2></div><div id="reviewMemory" class="approval-list"></div></section>
+            <section><div class="approval-heading"><span class="eyebrow">GLOSSARY</span><h2>Approve names and terms</h2></div><div id="reviewGlossary" class="approval-list"></div></section>
+          </div>
+        </section>
+
+        </div>
+      </div>
+
+      <div id="settingsView" hidden>
+        <header class="topbar">
+          <div><h1>Settings</h1><p class="page-lead">Your defaults for new translations, the interface language, and the data Nyx keeps on this computer.</p></div>
+        </header>
+        <section class="panel settings-language" aria-labelledby="interfaceHeading">
+          <div class="panel-heading"><div><h2 id="interfaceHeading">Interface</h2></div></div>
+          <label class="ui-language-control" for="uiLanguage"><span>Interface language</span>
+            <select id="uiLanguage" aria-describedby="uiLanguageHint"><option value="en" lang="en" translate="no" selected>English</option></select>
+            <small id="uiLanguageHint">Changes the menus and labels only, not your subtitle languages.</small></label>
+        </section>
+        <section class="provider-center-card settings-card">
+          <div class="provider-center-heading"><div><span class="eyebrow">NON-SECRET PREFERENCES</span><h2>New-job defaults</h2><p>Provider keys remain write-only in Provider Center and never appear here.</p></div><span id="settingsStatus" class="privacy-inline" role="status"></span></div>
+          <form id="settingsForm" inert data-startup class="settings-form">
+            <fieldset><legend>Translation defaults</legend>
+              <label><span>Default provider</span><select id="settingsProvider"></select></label>
+              <label><span>Default model <em>optional</em></span><input id="settingsModel" type="text" spellcheck="false" placeholder="Use provider configuration"></label>
+              <label><span>Default source language</span><select id="settingsSourceLanguage" data-language-select="source"><option value="auto" selected>Detect automatically</option></select></label>
+              <label><span>Default target language</span><select id="settingsTargetLanguage" data-language-select="target"><option value="ar" selected>Arabic</option></select></label>
+              <label><span>Default quality</span><select id="settingsQuality"><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="refined">Refined</option><option value="best">Best quality (experimental)</option></select></label>
+              <label><span>Default character names</span><select id="settingsCharacterNames"><option value="auto">Automatic: AI writes names in parentheses (every language)</option><option value="off">Off</option><option value="quotes">Approved names: quotes</option><option value="parentheses">Approved names: parentheses</option><option value="model-quotes">AI: recognize names and add quotes</option><option value="model-parentheses">AI: recognize names and add parentheses</option></select></label>
+            </fieldset>
+            <fieldset><legend>Output and reports</legend>
+              <label class="check-line"><input id="settingsOverwrite" type="checkbox"><span>Overwrite the normal target output by default</span></label>
+              <label class="check-line"><input id="settingsRtlAssAutoDirection" data-help-key="rtlAssAutoDirection" type="checkbox" checked><span>ASS files: let the player decide the line direction</span></label>
+              <label class="check-line"><input id="settingsTranslatorNote" type="checkbox"><span>Add translator note by default</span></label>
+              <label><span>Translator note text</span><input id="settingsTranslatorNoteText" type="text" spellcheck="false"></label>
+              <label class="check-line"><input id="settingsReviewCsv" type="checkbox"><span>Write cue review CSV</span></label>
+              <label class="check-line"><input id="settingsReviewHtml" type="checkbox"><span>Write HTML review report when supported</span></label>
+              <label class="check-line"><input id="settingsReportJson" type="checkbox"><span>Write JSON report</span></label>
+              <label><span>Default reports and artifacts folder <em>optional</em></span><div class="path-control"><input id="settingsArtifactDirectory" type="text" spellcheck="false" placeholder="Default: beside each subtitle"><button class="mini-browse" type="button" data-picker-kind="output-directory" data-picker-target="settingsArtifactDirectory">Browse</button></div></label>
+            </fieldset>
+            <fieldset><legend>Batching and performance</legend>
+              <label><span>Default batching mode</span><select id="settingsBatchMode"><option value="scene">Scene-aware</option><option value="packed">Packed — fewer small requests</option><option value="fixed">Fixed</option></select></label>
+              <label><span>Default batch token budget</span><input id="settingsBatchTokens" type="number" min="100" value="900"></label>
+              <label><span>Default scene boundary gap (seconds)</span><input id="settingsSceneGapSeconds" type="number" min="0.1" max="30" step="0.1" value="2"></label>
+              <label><span>Default concurrent batches</span><input id="settingsParallel" type="number" min="1" max="32" value="1"><small>Nyx also limits this to the number of batches and the selected context mode.</small></label>
+              <label><span>Default request interval</span><input id="settingsRequestInterval" type="number" min="0" step="0.1" value="0"></label>
+            </fieldset>
+            <fieldset><legend>OCR defaults</legend>
+              <label><span>Default visible image language</span><select id="settingsOcrLanguage"><option value="auto">Auto</option><option value="Arabic">Arabic</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="French">French</option><option value="German">German</option><option value="Italian">Italian</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Portuguese">Portuguese</option><option value="Russian">Russian</option><option value="Spanish">Spanish</option><option value="Turkish">Turkish</option></select></label>
+              <label><span>Default OCR engine</span><select id="settingsOcrEngine"><option value="auto">Auto — Standard Nyx</option><option value="tesseract">Tesseract-compatible runtime</option></select></label>
+              <label class="check-line"><input id="settingsOcrDownload" type="checkbox"><span>Allow verified OCR downloads by default</span></label>
+              <label class="check-line"><input id="settingsOcrRuntime" type="checkbox"><span>Allow pinned Windows OCR runtime installation</span></label>
+              <label class="check-line"><input id="settingsOcrIntermediate" type="checkbox"><span>Keep OCR source and review artifacts</span></label>
+            </fieldset>
+            <div class="settings-actions"><button class="primary-button" type="submit">Save defaults</button><button id="applySettings" class="secondary-button" type="button">Apply to current Workspace</button></div>
+          </form>
+        </section>
+        <section class="provider-center-card data-center-card">
+          <div class="provider-center-heading"><div><h2>Your data and settings backup</h2><p>Back up or move your settings, and see what Nyx keeps on this computer. Nyx only lists folders and sizes here; it never opens your subtitles.</p></div><button id="refreshDataInventory" class="secondary-button" type="button">Refresh inventory</button></div>
+          <div class="settings-transfer">
+            <label><span>Settings export destination</span><div class="path-control"><input id="settingsExportPath" type="text" spellcheck="false" placeholder="Choose a local JSON file"><button class="mini-browse" type="button" data-picker-kind="settings-export" data-picker-target="settingsExportPath">Browse</button></div><small>Exports preferences, provider endpoints/models, and OCR defaults—never keys or vault references.</small></label>
+            <button id="exportSettings" class="secondary-button" type="button">Export settings</button>
+            <label><span>Settings import file</span><div class="path-control"><input id="settingsImportPath" type="text" spellcheck="false" placeholder="Choose a Nyx settings JSON file"><button class="mini-browse" type="button" data-picker-kind="settings-import" data-picker-target="settingsImportPath">Browse</button></div><small>Nyx checks the file version, backs up your current settings first, and keeps your saved keys.</small></label>
+            <button id="importSettings" disabled data-startup class="secondary-button" type="button">Review & import</button>
+          </div>
+          <p id="settingsTransferStatus" class="diagnostic-summary" role="status"></p>
+          <details class="data-inventory-details"><summary>What Nyx keeps on this computer</summary><div id="dataInventory" class="data-inventory" aria-live="polite"><p class="no-settings">Refresh to inspect local Nyx storage categories.</p></div></details>
+        </section>
+      </div>
+
+      <div id="helpView" hidden>
+        <header class="topbar">
+          <div><h1>Help</h1><p class="page-lead">Get started, find any feature, and fix problems.</p></div>
+        </header>
+      <nav class="project-tabs help-tabs" role="tablist" aria-label="Help sections">
+        <button type="button" role="tab" data-help-tab="start" aria-selected="true">Get started</button>
+        <button type="button" role="tab" data-help-tab="tools" aria-selected="false">Optional tools</button>
+        <button type="button" role="tab" data-help-tab="check" aria-selected="false">System check</button>
+        <button type="button" role="tab" data-help-tab="features" aria-selected="false">All features</button>
+      </nav>
+      <section id="helpStart" class="panel" data-help-panel="start" aria-labelledby="helpStartHeading">
+        <h2 id="helpStartHeading">Get started</h2>
+        <ol id="startChecklist" class="start-checklist" aria-live="polite">
+          <li data-start-step="translator"><span class="step-mark" aria-hidden="true"></span><div><strong>Choose a translator</strong><p>The free translators work without a key. For better quality, add a key for an AI service.</p><button class="secondary-button compact-button" type="button" data-goto="providers">Open Providers</button></div></li>
+          <li data-start-step="video"><span class="step-mark" aria-hidden="true"></span><div><strong>Subtitles inside videos (optional)</strong><p>To translate subtitles inside MKV or MP4 files, and for Live Review, install FFmpeg.</p><button class="secondary-button compact-button" type="button" data-help-goto="tools">Optional tools</button></div></li>
+          <li data-start-step="first"><span class="step-mark" aria-hidden="true"></span><div><strong>Translate your first subtitle</strong><p>Choose a file, pick the languages and press Start translation. The original file is never changed.</p><button class="primary-button compact-button" type="button" data-goto="workspace">Go to Translate</button></div></li>
+          <li data-start-step="series"><span class="step-mark" aria-hidden="true"></span><div><strong>Translating a whole show? (optional)</strong><p>Create a project so names and terms stay the same in every episode.</p><button class="secondary-button compact-button" type="button" data-goto="projects">Open Projects</button></div></li>
+        </ol>
+      </section>
+      <section id="toolsPanel" class="panel" data-help-panel="tools" hidden aria-labelledby="toolsHeading">
+        <div class="panel-heading"><div><h2 id="toolsHeading">Optional tools</h2><p class="panel-lead">Nyx works without these. Add them for videos and picture subtitles. Nyx asks before installing anything.</p></div><button id="refreshTools" class="secondary-button compact-button" type="button">Check again</button></div>
+        <div id="toolsList" class="tools-list" aria-live="polite"><p class="panel-lead">Checking…</p></div>
+        <h3 class="tools-subhead">Picture-subtitle languages</h3>
+        <p class="panel-lead">Download the language models now so translating picture subtitles works offline later.</p>
+        <div id="ocrModelsList" class="ocr-models"></div>
+        <button id="installOcrModels" class="secondary-button compact-button" type="button" disabled>Download selected languages</button>
+        <div id="toolsTask" class="tools-task" role="status" aria-live="polite" hidden></div>
+      </section>
+      <div id="setupView" data-help-panel="check" hidden>
+        <section class="provider-center-card">
+          <div class="provider-center-heading"><div><span class="eyebrow">SANITIZED LOCAL STATUS</span><h2>System check</h2><p>What Nyx found on this computer. Nothing here is sent anywhere.</p></div><button id="refreshDiagnostics" class="secondary-button" type="button">Run checks</button></div>
+          <div id="diagnosticChecks" class="diagnostic-checks" aria-live="polite"><p class="no-settings">Run checks to inspect the local installation.</p></div>
+          <section class="repair-guidance" aria-labelledby="supportHeading">
+            <div class="provider-center-heading">
+              <div>
+                <span class="eyebrow">PRIVACY-SAFE SUPPORT</span>
+                <h2 id="supportHeading">Logs and support bundle</h2>
+                <p>Nyx records bounded metadata and stage/error codes. Support bundles never include keys, subtitle dialogue, translations, prompts, responses, databases, or full media paths.</p>
+              </div>
+              <div class="support-actions">
+                <button id="openLogsFolder" class="secondary-button" type="button">Open logs folder</button>
+                <button class="secondary-button" type="button" data-picker-kind="support-export" data-picker-target="supportBundlePath">Choose bundle path</button>
+                <button id="exportSupportBundle" class="primary-button" type="button">Export support bundle</button>
+              </div>
+            </div>
+            <label>
+              <span>Support bundle destination</span>
+              <input id="supportBundlePath" type="text" spellcheck="false" placeholder="Choose a local .zip destination">
+              <small id="supportBundlePrivacy">Run diagnostics to preview exactly what is included and excluded.</small>
+            </label>
+            <p id="supportStatus" class="diagnostic-summary" role="status"></p>
+          </section>
+          <div class="setup-guidance">
+            <article><h3>Standard GUI</h3><p>Install <code>nyx-ai-translator[gui]</code>. It includes the web interface and uses your existing Python and FFmpeg.</p></article>
+            <article><h3>Windows Full</h3><p>Run <code>install-windows-full.ps1</code> for an isolated local environment, GUI/OCR dependencies, launcher shortcuts, and no Docker or Node requirement.</p></article>
+            <article id="agentIntegrationSetup"><h3>Agent Integration</h3><p>The Full installer includes <code>nyx-translator agent</code> and the local stdio server <code>nyx-translator-mcp</code>. Agents pass paths, never keys or whole movies. See <code>docs/AGENT_INTEGRATION.md</code>.</p></article>
+            <article><h3>Clean uninstall</h3><p>Run <code>uninstall-windows-full.ps1</code>. Translation settings/history are retained unless you explicitly request their removal.</p></article>
+          </div>
+          <section class="repair-guidance" aria-labelledby="repairHeading">
+            <div class="provider-center-heading"><div><span class="eyebrow">PLATFORM-SPECIFIC HELP</span><h2 id="repairHeading">Repair requirements</h2><p>Nyx will show the correct local command; it will never silently install system packages from this page.</p></div><button id="loadRepairGuidance" class="secondary-button" type="button">Show repair steps</button></div>
+            <div id="repairSteps" class="diagnostic-checks" aria-live="polite"><p class="no-settings">Run diagnostics first, then open repair steps if a component is missing.</p></div>
+          </section>
+          <div class="cleanup-row"><label><span>Remove terminal job history older than</span><input id="cleanupDays" type="number" min="1" value="90"><small>Active and recoverable jobs are never removed.</small></label><button id="cleanupJobs" class="secondary-button" type="button">Clean stale history</button><span id="cleanupStatus" role="status"></span></div>
+        </section>
+      </div>
+
+      <div id="featuresView" data-help-panel="features" hidden>
+        <section class="provider-center-card feature-catalog-card">
+          <div class="provider-center-heading"><div><h2>All features</h2><p>Everything Nyx can do. Press Show me to jump to it in the app.</p></div><span id="featureCount" class="privacy-inline" role="status">Loading…</span></div>
+          <div class="feature-surface-legend" aria-label="Where each feature is available" hidden>
+            <span class="surface-badge web-gui">Web GUI</span><span class="surface-badge terminal-menu">Terminal menu</span><span class="surface-badge direct-cli">Direct CLI</span><span class="surface-badge agent-api">Agent API</span><span class="surface-badge automatic">Automatic engine</span><span class="surface-badge internal">Internal policy</span>
+          </div>
+          <div class="feature-toolbar">
+            <label><span>Search features</span><input id="featureSearch" type="search" placeholder="For example: picture subtitles, glossary"></label>
+            <label><span>Available in</span><select id="featureSurface"><option value="all">Everywhere</option><option value="web-gui">This app</option><option value="terminal-menu">Terminal menu</option><option value="direct-cli">Command line</option><option value="agent-api">AI agents (MCP)</option><option value="automatic">Automatic</option><option value="internal">Built-in rule</option></select></label>
+          </div>
+          <div id="featureCatalog" class="feature-catalog" aria-live="polite"><p class="no-settings">Loading features…</p></div>
+        </section>
+      </div>
+      </div>
+
+      <noscript><p class="error-banner">JavaScript is required for the Nyx local interface. The terminal menu and CLI remain available.</p></noscript>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/nyx.js?v=0.15.0" defer></script>
+  <script src="/static/playback-review.js?v=0.15.0" type="module"></script>
+</body>
+</html>

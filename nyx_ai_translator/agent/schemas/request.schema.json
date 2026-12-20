@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nyx-ai-translator.local/schemas/agent/request-v1.json",
+  "title": "Nyx agent request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "action", "payload"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "action": {
+      "type": "string",
+      "enum": [
+        "capabilities", "requirements", "inspect", "estimate", "providers", "provider-health",
+        "models", "translate", "start", "status", "wait", "pause", "continue",
+        "cancel", "retry", "artifacts", "report", "agent-batch", "submit-agent-batch",
+        "project-inspect", "project-terminology", "project-consistency", "project-comparisons",
+        "review-edit", "memory-suggest"
+      ]
+    },
+    "payload": {"type": "object"},
+    "request_id": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "idempotency_key": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    }
+  },
+  "if": {"properties": {"action": {"enum": ["estimate", "translate", "start"]}}},
+  "then": {"properties": {"payload": {"maxProperties": 82}}},
+  "else": {"properties": {"payload": {"maxProperties": 80}}}
+}

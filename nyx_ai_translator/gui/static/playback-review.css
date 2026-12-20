@@ -1,0 +1,552 @@
+/* Live Review (playback) workspace. Phase 28 part 2: real theme tokens from nyx-ui.css (the older
+   --cut-* / --cue-* names were never loaded on this page), player + editor on top, the cue list below. */
+
+.review-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s5);
+  margin: 0 0 var(--s4);
+  padding: var(--s2) 0 var(--s4);
+  border-bottom: 1px solid var(--nyx-line-soft);
+}
+
+.review-mode-bar p {
+  max-width: 620px;
+  margin: 0;
+  color: var(--nyx-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  text-align: end;
+}
+
+.review-mode-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--nyx-line);
+  border-radius: var(--radius-sm);
+  background: var(--nyx-night);
+}
+
+.review-mode-tab {
+  min-height: var(--control-h-compact);
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 6px;
+  color: var(--nyx-muted);
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.review-mode-tab:hover { color: var(--nyx-text); }
+.review-mode-tab.active {
+  color: var(--nyx-text);
+  background: var(--ui-selected-bg);
+}
+
+.playback-open-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr);
+  gap: var(--s3);
+}
+
+#playbackReviewPanel,
+.playback-loader,
+.playback-open-grid,
+.playback-open-grid > label,
+.playback-open-grid .path-control,
+.playback-open-grid input { min-width: 0; max-width: 100%; }
+
+/* ---- workspace frame ---------------------------------------------------------------------------- */
+
+.playback-workspace {
+  /* The video takes at most this height; its column width follows the 16:9 frame. */
+  --pb-video-h: clamp(200px, 36dvh, 540px);
+  --pb-row-h: 52px;
+  overflow: hidden;
+  margin-bottom: var(--s5);
+  border: 1px solid var(--nyx-line-soft);
+  border-radius: var(--radius);
+  background: var(--nyx-panel);
+  scroll-margin-top: var(--s2);
+}
+
+.playback-workspace-header {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 52px;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--nyx-line-soft);
+}
+
+.playback-title { min-width: 0; }
+.playback-workspace-header h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playback-workspace-header p { margin: 0; color: var(--nyx-muted); font-size: var(--fs-sm); }
+.playback-workspace-header p:empty { display: none; }
+.playback-session-actions { display: flex; gap: var(--s2); }
+.playback-session-actions button { min-height: var(--control-h-compact); }
+
+.playback-preparation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  min-width: 0;
+  color: var(--nyx-muted);
+  font-size: var(--fs-xs);
+}
+
+.playback-preparation > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* One thin bar in the theme blue (the browser default was green). */
+.playback-workspace progress {
+  flex: 0 1 200px;
+  width: 200px;
+  height: 4px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--nyx-line-soft);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.playback-workspace progress::-webkit-progress-bar { border-radius: 99px; background: var(--nyx-line-soft); }
+.playback-workspace progress::-webkit-progress-value { border-radius: 99px; background: var(--nyx-blue); }
+.playback-workspace progress::-moz-progress-bar { border-radius: 99px; background: var(--nyx-blue); }
+.playback-workspace progress[hidden] { display: none; }
+
+/* ---- grid: player | editor, then the list across the full width -------------------------------- */
+
+.playback-review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, min(calc(var(--pb-video-h) * 16 / 9 + 32px), 64%)) minmax(320px, 1fr);
+}
+
+#reviewView .playback-review-grid > section { margin-top: 0; } /* nyx-ui.css spaces "section + section" */
+
+.playback-stage {
+  min-width: 0;
+  padding: var(--s3) var(--s4) 0;
+  border-inline-end: 1px solid var(--nyx-line-soft);
+  background: var(--nyx-void);
+}
+
+.playback-video-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #000;
+}
+
+.playback-video-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.playback-video-frame > .JASSUB {
+  position: absolute !important;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.playback-video-frame canvas {
+  pointer-events: none;
+}
+
+.playback-text-overlay {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 6%;
+  bottom: 8%;
+  display: none;
+  justify-content: center;
+  unicode-bidi: plaintext;
+  color: #fff;
+  font-family: "Noto Sans Arabic", "Segoe UI", sans-serif;
+  font-size: clamp(18px, 2.15vw, 34px);
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  white-space: pre-line;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.92);
+  paint-order: stroke fill;
+}
+
+.playback-text-overlay.visible { display: flex; flex-direction: column; }
+.playback-text-overlay > span { unicode-bidi: isolate; overflow-wrap: anywhere; }
+
+.playback-renderer-status {
+  position: absolute;
+  z-index: 6;
+  inset: var(--s2) var(--s2) auto auto;
+  max-width: 72%;
+  padding: 4px var(--s2);
+  border-radius: 6px;
+  background: rgba(3, 6, 23, 0.85);
+  color: var(--ui-warn-text);
+  font-size: var(--fs-xs);
+}
+
+.playback-renderer-status:empty { display: none; }
+
+.playback-now-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  color: var(--nyx-muted);
+  font-size: var(--fs-xs);
+}
+
+.playback-now-row strong {
+  overflow: hidden;
+  color: var(--nyx-text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+/* Times are the only monospace text: Arabic labels must never be set in a code font. */
+.playback-now-row time,
+.playback-cue-row time,
+.cue-editor-head time {
+  direction: ltr;
+  font-family: "Cascadia Mono", "IBM Plex Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+/* ---- side panel: pickers + cue editor ---------------------------------------------------------- */
+
+.playback-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  overflow: visible;
+  padding: var(--s3) var(--s4);
+  background: var(--nyx-panel);
+}
+
+/* One grid for both pickers so the two selects line up whatever the label length (Arabic is longer). */
+.playback-pickers {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}
+
+/* The picker hints are read by screen readers; the labels already say what the lists do. */
+#playbackEditor .playback-picker .field-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#playbackEditor label.playback-picker { display: contents; } /* beats "#playbackEditor label" in nyx-ui.css */
+.playback-picker > span { grid-column: 1; color: var(--nyx-muted); font-size: var(--fs-sm); white-space: nowrap; }
+.playback-picker select { grid-column: 2; min-width: 0; min-height: var(--control-h-compact); }
+#showAddPlaybackSubtitle { grid-column: 3; grid-row: 1; min-height: var(--control-h-compact); white-space: nowrap; }
+
+.playback-add-subtitle,
+.playback-ocr-panel {
+  padding: var(--s3);
+  border: 1px solid var(--nyx-line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--nyx-night);
+}
+
+.playback-add-subtitle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--s2);
+}
+
+.playback-ocr-panel { display: grid; gap: var(--s2); }
+.playback-ocr-panel p { margin: 4px 0 0; color: var(--nyx-muted); }
+
+.playback-track-loading {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+  color: var(--nyx-muted);
+  font-size: var(--fs-xs);
+}
+
+.playback-track-loading[hidden] { display: none; }
+.playback-track-loading progress { width: 100%; }
+
+.playback-cue-editor {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--nyx-line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--nyx-night);
+}
+
+.playback-cue-editor[hidden] { display: none; }
+
+.cue-editor-head,
+.cue-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.cue-editor-head strong { color: var(--nyx-text); font-size: var(--fs-sm); }
+.cue-editor-head time { color: var(--nyx-muted); font-size: var(--fs-xs); }
+
+.cue-editor-original {
+  display: grid;
+  gap: 2px;
+  padding: 6px var(--s3);
+  border-inline-start: 2px solid var(--nyx-line);
+  background: var(--nyx-panel);
+}
+
+.cue-editor-original[hidden] { display: none; }
+.cue-editor-original span { color: var(--nyx-muted); font-size: var(--fs-xs); }
+.cue-editor-original p {
+  margin: 0;
+  color: var(--ui-body);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  white-space: pre-line;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.playback-cue-editor label { color: var(--nyx-muted); font-size: var(--fs-xs); }
+.playback-cue-editor textarea {
+  min-height: 56px;
+  resize: vertical;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+#pbFindings > div { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--s2); }
+#pbFindings #pbFindingText { display: grid; gap: 6px; }
+#pbFindings p { margin: 0; overflow-wrap: anywhere; }
+#pbFindingText span { white-space: pre-line; unicode-bidi: isolate; }
+#pbFindings code { overflow-wrap: anywhere; }
+
+/* ---- cue list across the full width ------------------------------------------------------------ */
+
+.playback-comparison {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-top: 1px solid var(--nyx-line-soft);
+}
+
+.playback-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s4);
+  background: var(--nyx-panel-raised);
+}
+
+.playback-list-toolbar[hidden],
+.playback-toolbar-group[hidden] { display: none; }
+
+.playback-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.playback-list-toolbar button {
+  min-height: var(--control-h-compact);
+  padding: 0 var(--s3);
+  white-space: nowrap;
+}
+
+.playback-list-toolbar input[type="search"] {
+  width: 220px;
+  min-height: var(--control-h-compact);
+}
+
+/* Row focus toggles follow before click. Size the column for both localized
+   labels so the toolbar cannot wrap and move the row under the pointer. */
+#playbackFollowCue {
+  display: inline-grid;
+  grid-template-rows: auto 0;
+  gap: 0;
+}
+
+#playbackFollowCue::after {
+  content: attr(data-alternate-label);
+  visibility: hidden;
+  overflow: clip;
+}
+
+#playbackFollowCue[aria-pressed="true"] {
+  border-color: var(--ui-selected-line);
+  background: var(--ui-selected-bg);
+}
+
+#playbackDraftControls:not(:empty) { padding: var(--s2) var(--s4); overflow-wrap: anywhere; }
+#playbackDraftControls .draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+#playbackLegacyEdit p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.playback-list-status {
+  display: flex;
+  gap: var(--s4);
+  min-height: 0;
+  padding: 0 var(--s4);
+  color: var(--nyx-muted);
+  font-size: var(--fs-xs);
+}
+
+.playback-list-status > span:not(:empty) { padding-block: 4px; }
+.playback-list-status > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* The header and rows share one grid; the list always reads original (left) then the edited text. */
+.comparison-labels,
+.playback-comparison .playback-cue-row {
+  display: grid;
+  grid-template-columns: 44px 76px minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s3);
+  direction: ltr;
+}
+
+.comparison-labels {
+  align-items: center;
+  padding: 6px var(--s4);
+  border-bottom: 1px solid var(--nyx-line-soft);
+  color: var(--nyx-muted);
+  font-size: var(--fs-xs);
+}
+
+.comparison-labels > * { text-align: start; }
+.comparison-labels strong {
+  overflow: hidden;
+  color: var(--nyx-muted);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playback-cue-viewport {
+  /* The spacer stands for the whole track; only the list scrolls, and it fills the rest of the window. */
+  block-size: clamp(calc(var(--pb-row-h) * 4), calc(100dvh - var(--pb-video-h) - 196px), 780px);
+  max-block-size: 780px;
+  overflow-y: auto;
+  scroll-behavior: auto;
+  scrollbar-color: var(--nyx-line) var(--nyx-night);
+}
+
+.playback-cue-row {
+  align-items: start;
+  padding: 6px var(--s4);
+  border: 0;
+  border-bottom: 1px solid var(--nyx-line-soft);
+  border-radius: 0;
+  color: var(--nyx-text);
+  background: transparent;
+  text-align: start;
+}
+
+.playback-cue-row:hover { background: rgba(78, 125, 255, 0.06); }
+.playback-cue-row.selected { background: var(--ui-selected-bg); }
+.playback-cue-row.active { box-shadow: inset 3px 0 0 var(--nyx-teal); }
+
+.playback-cue-row .cue-number,
+.playback-cue-row time {
+  padding-top: 2px;
+  color: var(--ui-placeholder);
+  font-size: var(--fs-xs);
+}
+
+.playback-cue-row .cue-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.playback-cue-row .cue-original {
+  padding-inline-end: var(--s3);
+  border-inline-end: 1px solid var(--nyx-line-soft);
+  color: var(--ui-body);
+}
+
+.playback-empty { margin: var(--s6) var(--s5); color: var(--nyx-muted); text-align: center; }
+
+@media (max-width: 1100px) {
+  .playback-review-grid { grid-template-columns: minmax(0, 1fr); }
+  .playback-stage { border-inline-end: 0; border-bottom: 1px solid var(--nyx-line-soft); }
+  .playback-workspace-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .playback-preparation { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .review-mode-bar { align-items: stretch; flex-direction: column; }
+  .review-mode-bar p { text-align: start; }
+  .playback-loader .provider-center-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .playback-loader .privacy-inline {
+    align-self: flex-start;
+    border-radius: 7px;
+  }
+  .playback-open-grid,
+  .playback-add-subtitle { grid-template-columns: 1fr; }
+  .playback-pickers { grid-template-columns: minmax(0, 1fr); }
+  .playback-picker > span, .playback-picker select, #showAddPlaybackSubtitle { grid-column: 1; grid-row: auto; }
+  .playback-stage { padding: var(--s2); }
+  #playbackCueEditor { grid-template-columns: minmax(0, 1fr); }
+  #playbackCueReading { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+  .cue-editor-head, .cue-editor-actions { flex-wrap: wrap; }
+  .playback-session-actions { flex-wrap: wrap; }
+  .comparison-labels,
+  .playback-comparison .playback-cue-row { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); }
+  .comparison-labels > span:nth-child(2),
+  .playback-cue-row time { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playback-cue-viewport { scroll-behavior: auto; }
+}
+
+#bitmapEvidence:not([hidden]) { display: grid; gap: var(--s2); justify-items: start; }
+#bitmapImage { max-inline-size: 100%; max-block-size: 160px; object-fit: contain; background: var(--nyx-night); }
+
+.cue-editor-actions button { min-height: var(--control-h-compact); }
+.cue-editor-original p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }

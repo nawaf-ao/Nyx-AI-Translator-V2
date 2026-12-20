@@ -1,0 +1,16 @@
+[Script Info]
+Title: Nyx Phase 8 GUI SSA fixture
+ScriptType: v4.00
+PlayResX: 640
+PlayResY: 360
+
+[V4 Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding
+Style: Default,Arial,24,&HFFFFFF,&H00FFFF,&H000000,&H000000,-1,0,1,2,1,2,20,20,20,0,1
+
+[Events]
+Format: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: Marked=0,0:00:01.00,0:00:03.00,Default,Maya,0000,0000,0000,,{\a6}Hello, Maya.
+Dialogue: Marked=0,0:00:04.00,0:00:06.00,Default,,0000,0000,0000,,The storm is getting closer.
+Dialogue: Marked=0,0:00:07.00,0:00:10.00,Default,,0000,0000,0000,,Bring the medical kit.\NWe leave at dawn.
+

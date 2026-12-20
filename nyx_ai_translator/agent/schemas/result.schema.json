@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nyx-ai-translator.local/schemas/agent/result-v1.json",
+  "title": "Nyx agent result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "nyx_version", "request_id", "status", "result",
+    "error", "warnings", "artifacts", "usage"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "nyx_version": {"type": "string", "minLength": 1},
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "accepted", "running", "paused", "blocked", "failed", "cancelled"]
+    },
+    "result": {"type": ["object", "null"], "maxProperties": 200},
+    "error": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "recoverable", "required_action", "details"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid_request", "invalid_input", "unsupported_format", "output_exists",
+                "provider_not_configured", "provider_unavailable", "needs_track_selection",
+                "needs_ocr", "ocr_language_required", "ocr_component_missing",
+                "rate_limited", "translation_failed", "qa_failed", "job_not_found",
+                "job_paused", "job_cancelled", "path_not_allowed",
+                "agent_assistance_required", "internal_error"
+              ]
+            },
+            "message": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "recoverable": {"type": "boolean"},
+            "required_action": {"type": ["object", "null"]},
+            "details": {"type": "object", "maxProperties": 200}
+          }
+        }
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"type": "string", "maxLength": 2000}
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "path", "media_type", "size_bytes"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          },
+          "path": {"type": "string", "minLength": 1, "maxLength": 4096},
+          "media_type": {"type": ["string", "null"], "maxLength": 255},
+          "size_bytes": {"type": ["integer", "null"], "minimum": 0}
+        }
+      }
+    },
+    "usage": {"type": "object", "maxProperties": 200}
+  }
+}

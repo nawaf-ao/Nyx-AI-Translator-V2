@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "purpose": "Phase 8 immutable GUI certification fixtures",
+  "artifact_root": "Media test/test-runs/phase8-gate00-baseline-parity-2026-07-15/fixtures",
+  "files": [
+    {"name": "embedded-ass.mkv", "bytes": 110101, "sha256": "a9758b4d8e9bebd93e30b83eeb3ccf1396ad69d74688e6130874b7b3d38cd08f", "role": "video+audio+ASS"},
+    {"name": "embedded-multitrack.mkv", "bytes": 54156380, "sha256": "c5bc2cf915fb85ee95c4c3a94146a6946d23521bb23e0bb54f31992a83b079bf", "role": "video+audio+SRT+ASS+forced-PGS"},
+    {"name": "embedded-pgs.mkv", "bytes": 60767534, "sha256": "8c4ee8f3a4bd7f7ed521fd69eebaa83ef3ae9ed986d368d4c73db10bbe42d959", "role": "video+audio+PGS"},
+    {"name": "embedded-srt.mkv", "bytes": 111847, "sha256": "3a97f07571080492899b96b4ccd4f603f7174430808991f0259a13f1603aa1f0", "role": "video+audio+SRT"},
+    {"name": "no-subtitles.mkv", "bytes": 111484, "sha256": "e1d701a346a71c15823b2fad2b31c94e0913dfaae4ca7e82c46a355d5649fd75", "role": "negative video+audio without subtitles"},
+    {"name": "tiny.en.ass", "bytes": 817, "sha256": "f69b7e81e725e76a2df706c094acb6f721ba617bb8aa43ff58a079a791863bde", "role": "external styled ASS"},
+    {"name": "tiny.en.srt", "bytes": 182, "sha256": "ed73d9b897fc55ad59c2d3b9851625372f16ba6bba370c565f0e0c87d9184a21", "role": "external SRT"},
+    {"name": "tiny.en.ssa", "bytes": 774, "sha256": "8f1645d2fa59c2678515d30d6d8f08aee7648b6e173476611dec53fd2e0d34f1", "role": "external styled SSA"},
+    {"name": "tiny.en.vtt", "bytes": 216, "sha256": "8421792d785c1568a985b72a4630c4401f7d13bad46ab4abceadedbc115dde27", "role": "external WebVTT"},
+    {"name": "tiny-pgs.en.sup", "bytes": 299158, "sha256": "fed1b0df748dfcd97fed587043ada4c7dcd48d2b424d89cec679e98c24484bd0", "role": "external real PGS/SUP"}
+  ]
+}

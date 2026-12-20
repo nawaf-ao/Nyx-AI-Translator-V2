@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="588" viewBox="0 0 1200 588" role="img" aria-labelledby="title desc" font-family="Segoe UI, Tahoma, Arial, sans-serif" lang="ar">
+  <title id="title">خطوات ترجمة الملف</title>
+  <desc id="desc">اختيار المصدر ملف ترجمة أو مسار فيديو أو مجلد حلقات · قراءة المقاطع يفصل الحوار عن التوقيت والأنماط ومواضع النص · الترجمة على دفعات يرسل النص ومعرّفات المقاطع مع السياق الذي تختاره · فحص الإجابات يطابق المعرّفات ويعيد طلب ترجمة المقاطع الناقصة · إعادة بناء الملف يعيد النص المترجم إلى المقطع الأصلي · المراجعة والحفظ انتقل إلى السطر في الفيديو واحفظ نسخة معدّلة</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#243041" stroke-width="1" fill="none" />
+    </pattern>
+    <marker id="head" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto">
+      <path d="M0 0L6 3L0 6Z" fill="#73bdff" />
+    </marker>
+    <style>
+      @media (min-width: 700px) {
+        #compact { display: none }
+        #detailed { display: inline }
+      }
+    </style>
+  </defs>
+  <rect width="1200" height="588" rx="16" fill="#0d1117" />
+  <rect width="1200" height="588" rx="16" fill="url(#grid)" opacity=".64" />
+  <rect x="834" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#73bdff" stroke-width="2" />
+  <rect x="434" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#c4a2ff" stroke-width="2" />
+  <rect x="34" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#ffcf70" stroke-width="2" />
+  <rect x="34" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#ffcf70" stroke-width="2" />
+  <rect x="434" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#c4a2ff" stroke-width="2" />
+  <rect x="834" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#69dfa0" stroke-width="2" />
+  <path d="M833 186H771" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M767 418H829" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M433 186H371" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M367 418H429" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M200 275V325" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <g id="compact">
+    <text x="600" y="65" text-anchor="middle" direction="rtl" font-size="53" font-weight="700" fill="#f1f6ff">كيف يترجم Nyx ملفات الترجمة؟</text>
+    <text x="1000" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#73bdff" font-family="Consolas, monospace">01</text>
+    <text x="1000" y="196" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">اختيار</text>
+    <text x="1000" y="248" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">المصدر</text>
+    <text x="600" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">02</text>
+    <text x="600" y="196" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">قراءة</text>
+    <text x="600" y="248" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">المقاطع</text>
+    <text x="200" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">03</text>
+    <text x="200" y="196" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">الترجمة</text>
+    <text x="200" y="248" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">على دفعات</text>
+    <text x="200" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">04</text>
+    <text x="200" y="428" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">فحص</text>
+    <text x="200" y="480" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">الإجابات</text>
+    <text x="600" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">05</text>
+    <text x="600" y="428" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">إعادة بناء</text>
+    <text x="600" y="480" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">الملف</text>
+    <text x="1000" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#69dfa0" font-family="Consolas, monospace">06</text>
+    <text x="1000" y="428" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">المراجعة</text>
+    <text x="1000" y="480" text-anchor="middle" direction="rtl" font-size="48" font-weight="700" fill="#f1f6ff">والحفظ</text>
+    <text x="600" y="563" text-anchor="middle" direction="rtl" font-size="45" font-weight="600" fill="#69dfa0">يبقى الفيديو والتوقيت والأنماط الأساسية على جهازك.</text>
+  </g>
+  <g id="detailed" display="none">
+    <text x="600" y="57" text-anchor="middle" direction="rtl" font-size="38" font-weight="700" fill="#f1f6ff">كيف يترجم Nyx ملفات الترجمة؟</text>
+    <text x="1000" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#73bdff" font-family="Consolas, monospace">01</text>
+    <text x="1000" y="169" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">اختيار المصدر</text>
+    <text x="1000" y="211" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">ملف ترجمة أو مسار فيديو</text>
+    <text x="1000" y="242" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">أو مجلد حلقات</text>
+    <text x="600" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">02</text>
+    <text x="600" y="169" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">قراءة المقاطع</text>
+    <text x="600" y="211" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">يفصل الحوار عن التوقيت</text>
+    <text x="600" y="242" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">والأنماط ومواضع النص</text>
+    <text x="200" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">03</text>
+    <text x="200" y="169" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">الترجمة على دفعات</text>
+    <text x="200" y="211" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">يرسل النص ومعرّفات المقاطع</text>
+    <text x="200" y="242" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">مع السياق الذي تختاره</text>
+    <text x="200" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">04</text>
+    <text x="200" y="402" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">فحص الإجابات</text>
+    <text x="200" y="444" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">يطابق المعرّفات ويعيد طلب</text>
+    <text x="200" y="475" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">ترجمة المقاطع الناقصة</text>
+    <text x="600" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">05</text>
+    <text x="600" y="402" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">إعادة بناء الملف</text>
+    <text x="600" y="444" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">يعيد النص المترجم</text>
+    <text x="600" y="475" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">إلى المقطع الأصلي</text>
+    <text x="1000" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#69dfa0" font-family="Consolas, monospace">06</text>
+    <text x="1000" y="402" text-anchor="middle" direction="rtl" font-size="32" font-weight="700" fill="#f1f6ff">المراجعة والحفظ</text>
+    <text x="1000" y="444" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">انتقل إلى السطر في الفيديو</text>
+    <text x="1000" y="475" text-anchor="middle" direction="rtl" font-size="25" font-weight="400" fill="#bfcbda">واحفظ نسخة معدّلة</text>
+    <text x="600" y="556" text-anchor="middle" direction="rtl" font-size="25" font-weight="600" fill="#69dfa0">يبقى الفيديو والتوقيت والأنماط الأساسية على جهازك.</text>
+  </g>
+</svg>

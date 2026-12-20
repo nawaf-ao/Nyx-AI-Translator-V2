@@ -1,0 +1,37 @@
+name: Prepare release candidate without publishing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Stage public sources
+        run: python scripts/build_publish_staging.py --destination ../nyx-stage
+      - name: Upgrade the constrained package installer
+        run: python -m pip install --upgrade --constraint constraints/release.txt pip setuptools
+      - name: Build isolated distributions
+        env:
+          SOURCE_DATE_EPOCH: "315532800"
+        run: |
+          python -m pip install --constraint constraints/release.txt build twine
+          python -m build ../nyx-stage --outdir .candidate-dist
+          python -m twine check .candidate-dist/*
+      - name: Generate SBOM, manifest, hashes, and provenance statement
+        run: |
+          python scripts/build_release_candidate.py --source-root ../nyx-stage --dist-dir .candidate-dist --output-dir .candidate
+          python scripts/verify_release_candidate.py --candidate .candidate --source-root ../nyx-stage
+          python -m twine check .candidate/nyx_ai_translator-*
+      - name: Confirm publication is disabled
+        run: |
+          echo "No artifact is uploaded or published by this Phase 14 workflow."
+          echo "Phase 15 must explicitly review and authorize any publication or attestation."

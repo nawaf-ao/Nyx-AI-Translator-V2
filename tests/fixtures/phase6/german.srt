@@ -1,0 +1,47 @@
+1
+00:00:01,000 --> 00:00:03,000
+Guten Morgen. Hast du gut geschlafen?
+
+2
+00:00:03,200 --> 00:00:05,200
+Nicht wirklich. Der Sturm hat mich wach gehalten.
+
+3
+00:00:05,400 --> 00:00:07,400
+Wir sollten aufbrechen, bevor die Straßen überflutet werden.
+
+4
+00:00:07,600 --> 00:00:09,600
+Ich rufe Maya an und warne sie.
+
+5
+00:00:09,800 --> 00:00:11,800
+Sag ihr, sie soll den Verbandskasten mitbringen.
+
+6
+00:00:12,000 --> 00:00:14,000
+Hast du noch die Autoschlüssel?
+
+7
+00:00:14,200 --> 00:00:16,200
+Sie liegen neben dem blauen Notizbuch.
+
+8
+00:00:16,400 --> 00:00:18,400
+Bitte vergiss deine Medikamente nicht.
+
+9
+00:00:18,600 --> 00:00:20,600
+Ich habe sie zum Essen gepackt.
+
+10
+00:00:20,800 --> 00:00:22,800
+Dann können wir losfahren.
+
+11
+00:00:23,000 --> 00:00:25,000
+Warte. Jemand steht vor der Tür.
+
+12
+00:00:25,200 --> 00:00:27,200
+Es ist Maya. Sie ist früh angekommen.

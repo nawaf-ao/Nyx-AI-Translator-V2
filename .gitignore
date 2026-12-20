@@ -1,0 +1,50 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.log
+*.failed.*
+*.tmp
+.DS_Store
+.env
+.env.*
+config.json
+
+# Local test/user media and generated subtitle outputs
+*.srt
+*.ass
+*.vtt
+!tests/fixtures/**/*.srt
+!tests/fixtures/**/*.ass
+!tests/fixtures/**/*.ssa
+!tests/fixtures/**/*.vtt
+*.mkv
+*.mp4
+*.avi
+*.mov
+*.webm
+*.m4v
+._*
+Media test/
+media test/
+
+# Claude + Codex orchestration run logs
+.orchestrator/
+
+# Build output and tool caches
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Certification run output (logs, real media results); kept on disk, not in git
+.certification/
+
+# Only these original tutorial files are distributed.
+!/examples/beacon/Beacon.mp4
+!/examples/beacon/Beacon.en.srt
+!/examples/beacon/Beacon.ar.srt
+!/examples/beacon/Beacon.en.ass
+!/examples/beacon/Beacon.ar.ass

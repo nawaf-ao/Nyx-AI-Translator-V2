@@ -1,0 +1,15 @@
+.audit-dist/
+.coverage
+.git/
+.hermes/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv/
+Media test/
+__pycache__/
+build/
+dist/
+nyx_ai_translator.egg-info/
+*.pyc
+*.zip

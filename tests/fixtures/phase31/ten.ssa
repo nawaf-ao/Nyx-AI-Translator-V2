@@ -1,0 +1,22 @@
+[Script Info]
+Title: Hidden-SSA-Atlas
+ScriptType: v4.00
+
+[V4 Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding
+Style: Veil-SSA,Arial,24,16777215,255,0,0,0,0,1,2,0,2,20,20,20,0,1
+
+[Events]
+Format: Marked, Start, End, Style, Actor, MarginL, MarginR, MarginV, Effect, Text
+Comment: Marked=0,0:00:00.00,0:00:00.50,Default,,0,0,0,,Note-SSA-Mist
+Dialogue: Marked=0,0:00:00.00,0:00:00.50,Veil-SSA,DrawingActor,0,0,0,,{\p1}m 7381 9274 l 5842 1637{\p0}
+Dialogue: Marked=0,0:00:01.00,0:00:02.00,Veil-SSA,Actor1,0,0,0,,{\an8}Beacon-SSA-1 هل وصلت، Mira 42؟
+Dialogue: Marked=0,0:00:03.00,0:00:04.00,Veil-SSA,Actor2,0,0,0,,Beacon-SSA-2 {\i1}Café 7{\i0}
+Dialogue: Marked=0,0:00:05.00,0:00:06.00,Veil-SSA,Actor3,0,0,0,,Beacon-SSA-3 North\Nجنوب
+Dialogue: Marked=0,0:00:07.00,0:00:08.00,Veil-SSA,Actor4,0,0,0,,Beacon-SSA-4 Print <TAG_37> literally.
+Dialogue: Marked=0,0:00:09.00,0:00:10.00,Veil-SSA,Actor5,0,0,0,,Beacon-SSA-5 Blue {Secret-SSA-Rain}sky
+Dialogue: Marked=0,0:00:11.00,0:00:12.00,Veil-SSA,Actor6,0,0,0,,Beacon-SSA-6 {\k20}Sun{\k15}rise
+Dialogue: Marked=0,0:00:13.00,0:00:14.00,Veil-SSA,Actor7,0,0,0,,Beacon-SSA-7 Door\h12
+Dialogue: Marked=0,0:00:15.00,0:00:16.00,Veil-SSA,Actor8,0,0,0,,Beacon-SSA-8 Lina &amp; Sam
+Dialogue: Marked=0,0:00:17.00,0:00:18.00,Veil-SSA,Actor9,0,0,0,,Beacon-SSA-9 Check https://example.test/map
+Dialogue: Marked=0,0:00:19.00,0:00:20.00,Veil-SSA,Actor10,0,0,0,,Beacon-SSA-10 إلى اللقاء، <i>Noor</i>!

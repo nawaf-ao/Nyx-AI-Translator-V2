@@ -1,0 +1,40 @@
+# Nyx release-candidate constraints
+#
+# Reviewed on 2026-12-06. Apply this file with:
+#   python -m pip install -c constraints/release.txt ".[gui,ocr,agent]"
+#
+# These are resolver constraints, not a platform-blind transitive lock file.
+# The candidate SBOM lists these pins. Platform-specific transitive packages
+# are selected by the installer and audited after resolution.
+
+certifi==2026.11.20
+cryptography==50.0.1
+defusedxml==0.7.1
+keyring==25.7.0
+lingua-language-detector==1.4.2; python_version < "3.12"
+lingua-language-detector==2.2.0; python_version >= "3.12"
+
+# Optional product surfaces
+argostranslate==1.11.0
+fastapi==0.139.0
+mcp==1.30.0
+Pillow==13.0.0
+pip==26.2.1
+uvicorn==0.51.0
+spylls==0.1.7
+snowballstemmer==3.1.1
+
+# Certification and build inputs
+
+bandit==1.9.4
+setuptools==84.2.1
+beautifulsoup4==4.15.0
+soupsieve==4.1.4
+build==1.5.0
+httpx2==2.18.0
+jsonschema==4.26.0
+mypy==1.20.2
+pip-audit==2.10.1
+pytest==9.1.1
+ruff==0.15.22
+twine==6.2.0

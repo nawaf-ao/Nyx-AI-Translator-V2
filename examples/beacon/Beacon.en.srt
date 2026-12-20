@@ -1,0 +1,15 @@
+1
+00:00:00,120 --> 00:00:02,500
+The fishing boats are still out.
+
+2
+00:00:02,500 --> 00:00:06,000
+Keep the light on until dawn.
+
+3
+00:00:06,000 --> 00:00:08,800
+Can they see us through the fog?
+
+4
+00:00:08,800 --> 00:00:11,960
+They can see the beam.

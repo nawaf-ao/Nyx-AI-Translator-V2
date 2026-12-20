@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "nyx_version": "0.9.0",
+  "request_id": "fixture-request-1",
+  "status": "completed",
+  "result": {
+    "input_type": "subtitle",
+    "format": "ass",
+    "cue_count": 10
+  },
+  "error": null,
+  "warnings": [],
+  "artifacts": [],
+  "usage": {}
+}

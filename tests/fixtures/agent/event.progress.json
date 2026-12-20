@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "request_id": "fixture-request-1",
+  "sequence": 3,
+  "kind": "progress",
+  "state": "translating",
+  "message": "Translated batch 3/5",
+  "timestamp": 1784764800.0,
+  "job_id": "job-fixture-1",
+  "details": {
+    "current": 3,
+    "total": 5
+  }
+}

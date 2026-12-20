@@ -1,0 +1,16 @@
+{
+  "units": 3,
+  "characters": 80,
+  "estimated_input_tokens": 420,
+  "estimated_output_tokens": 315,
+  "estimated_cost": null,
+  "input_encoding": {
+    "encoding": "utf-8",
+    "confidence": 1.0,
+    "method": "strict-utf8",
+    "bom": false,
+    "candidates": [],
+    "preview": "1 Hello, Maya. 2 The storm is getting closer. 3 Bring the medical kit. We leave at dawn."
+  },
+  "target_count": 1
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nyx-ai-translator.local/schemas/agent/event-v1.json",
+  "title": "Nyx agent JSONL event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "request_id", "sequence", "kind", "state", "message",
+    "timestamp", "job_id", "details"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "sequence": {"type": "integer", "minimum": 0},
+    "kind": {"type": "string", "minLength": 1, "maxLength": 64},
+    "state": {"type": "string", "minLength": 1, "maxLength": 64},
+    "message": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "timestamp": {"type": "number", "minimum": 0},
+    "job_id": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "details": {"type": "object", "maxProperties": 200}
+  }
+}

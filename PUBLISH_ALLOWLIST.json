@@ -1,0 +1,44 @@
+{
+  "generated_files": [
+    "PUBLISH_ALLOWLIST.json",
+    "PUBLISH_MANIFEST.sha256"
+  ],
+  "root_directories": [
+    ".github",
+    "agent-skills",
+    "assets",
+    "constraints",
+    "docs",
+    "examples",
+    "nyx_ai_translator",
+    "packaging",
+    "scripts",
+    "tests"
+  ],
+  "root_files": [
+    ".dockerignore",
+    ".gitignore",
+    "1 - Install Nyx AI Translator.cmd",
+    "2 - Open Nyx Web GUI.cmd",
+    "3 - Open Nyx CLI Menu.cmd",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "KNOWN_LIMITATIONS.md",
+    "LICENSE",
+    "MANIFEST.in",
+    "Nyx-AI-Translator.py",
+    "README.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "WINDOWS_QUICK_START.md",
+    "install-windows-full.ps1",
+    "install-windows.ps1",
+    "pyproject.toml",
+    "requirements.txt",
+    "run-gui-windows.bat",
+    "run-windows.bat",
+    "uninstall-windows-full.ps1",
+    "windows-install-common.ps1"
+  ],
+  "schema_version": 1
+}

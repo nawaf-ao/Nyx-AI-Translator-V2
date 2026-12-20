@@ -1,0 +1,22 @@
+[Script Info]
+Title: Hidden-ASS-Atlas
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Veil-ASS,Arial,24,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Comment: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,Note-ASS-Mist
+Dialogue: 0,0:00:00.00,0:00:00.50,Veil-ASS,DrawingActor,0,0,0,,{\p1}m 7381 9274 l 5842 1637{\p0}
+Dialogue: 0,0:00:01.00,0:00:02.00,Veil-ASS,Actor1,0,0,0,,{\an8}Beacon-ASS-1 هل وصلت، Mira 42؟
+Dialogue: 0,0:00:03.00,0:00:04.00,Veil-ASS,Actor2,0,0,0,,Beacon-ASS-2 {\i1}Café 7{\i0}
+Dialogue: 0,0:00:05.00,0:00:06.00,Veil-ASS,Actor3,0,0,0,,Beacon-ASS-3 North\Nجنوب
+Dialogue: 0,0:00:07.00,0:00:08.00,Veil-ASS,Actor4,0,0,0,,Beacon-ASS-4 Print <TAG_37> literally.
+Dialogue: 0,0:00:09.00,0:00:10.00,Veil-ASS,Actor5,0,0,0,,Beacon-ASS-5 Blue {Secret-ASS-Rain}sky
+Dialogue: 0,0:00:11.00,0:00:12.00,Veil-ASS,Actor6,0,0,0,,Beacon-ASS-6 {\k20}Sun{\k15}rise
+Dialogue: 0,0:00:13.00,0:00:14.00,Veil-ASS,Actor7,0,0,0,,Beacon-ASS-7 Door\h12
+Dialogue: 0,0:00:15.00,0:00:16.00,Veil-ASS,Actor8,0,0,0,,Beacon-ASS-8 Lina &amp; Sam
+Dialogue: 0,0:00:17.00,0:00:18.00,Veil-ASS,Actor9,0,0,0,,Beacon-ASS-9 Check https://example.test/map
+Dialogue: 0,0:00:19.00,0:00:20.00,Veil-ASS,Actor10,0,0,0,,Beacon-ASS-10 إلى اللقاء، <i>Noor</i>!

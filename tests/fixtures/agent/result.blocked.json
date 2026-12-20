@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "nyx_version": "0.9.0",
+  "request_id": "fixture-request-2",
+  "status": "blocked",
+  "result": null,
+  "error": {
+    "code": "needs_ocr",
+    "message": "The selected subtitle is image-based.",
+    "recoverable": true,
+    "required_action": {
+      "enable_ocr": true,
+      "confirm_ocr_language": true
+    },
+    "details": {
+      "codec": "hdmv_pgs_subtitle"
+    }
+  },
+  "warnings": [],
+  "artifacts": [],
+  "usage": {}
+}

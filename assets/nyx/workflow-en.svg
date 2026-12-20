@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="588" viewBox="0 0 1200 588" role="img" aria-labelledby="title desc" font-family="Segoe UI, Tahoma, Arial, sans-serif" lang="en">
+  <title id="title">Subtitle workflow</title>
+  <desc id="desc">Choose a source A subtitle, video track or folder of episodes · Read each cue Separate dialogue from timing, styles and positions · Translate in batches Send text and IDs with the context you choose · Check the replies Match answers by ID and retry missing lines · Rebuild the file Put translated text back into the original events · Review and save Jump to a line in the video and save an edited copy</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#243041" stroke-width="1" fill="none" />
+    </pattern>
+    <marker id="head" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto">
+      <path d="M0 0L6 3L0 6Z" fill="#73bdff" />
+    </marker>
+    <style>
+      @media (min-width: 700px) {
+        #compact { display: none }
+        #detailed { display: inline }
+      }
+    </style>
+  </defs>
+  <rect width="1200" height="588" rx="16" fill="#0d1117" />
+  <rect width="1200" height="588" rx="16" fill="url(#grid)" opacity=".64" />
+  <rect x="34" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#73bdff" stroke-width="2" />
+  <rect x="434" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#c4a2ff" stroke-width="2" />
+  <rect x="834" y="97" width="332" height="177" rx="17" fill="#161d27" stroke="#ffcf70" stroke-width="2" />
+  <rect x="834" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#ffcf70" stroke-width="2" />
+  <rect x="434" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#c4a2ff" stroke-width="2" />
+  <rect x="34" y="330" width="332" height="177" rx="17" fill="#161d27" stroke="#69dfa0" stroke-width="2" />
+  <path d="M367 186H429" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M433 418H371" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M767 186H829" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M833 418H771" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <path d="M1000 275V325" fill="none" stroke="#73bdff" stroke-width="3.5" marker-end="url(#head)" />
+  <g id="compact">
+    <text x="600" y="65" text-anchor="middle" direction="ltr" font-size="53" font-weight="700" fill="#f1f6ff">How Nyx translates subtitles</text>
+    <text x="200" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#73bdff" font-family="Consolas, monospace">01</text>
+    <text x="200" y="196" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Choose a</text>
+    <text x="200" y="248" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">source</text>
+    <text x="600" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">02</text>
+    <text x="600" y="196" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Read</text>
+    <text x="600" y="248" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">each cue</text>
+    <text x="1000" y="144" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">03</text>
+    <text x="1000" y="196" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Translate</text>
+    <text x="1000" y="248" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">in batches</text>
+    <text x="1000" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">04</text>
+    <text x="1000" y="428" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Check</text>
+    <text x="1000" y="480" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">the replies</text>
+    <text x="600" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">05</text>
+    <text x="600" y="428" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Rebuild</text>
+    <text x="600" y="480" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">the file</text>
+    <text x="200" y="376" text-anchor="middle" direction="ltr" font-size="45" font-weight="700" fill="#69dfa0" font-family="Consolas, monospace">06</text>
+    <text x="200" y="428" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">Review</text>
+    <text x="200" y="480" text-anchor="middle" direction="ltr" font-size="48" font-weight="700" fill="#f1f6ff">and save</text>
+    <text x="600" y="563" text-anchor="middle" direction="ltr" font-size="45" font-weight="600" fill="#69dfa0">Video, timing and base styles stay local.</text>
+  </g>
+  <g id="detailed" display="none">
+    <text x="600" y="57" text-anchor="middle" direction="ltr" font-size="38" font-weight="700" fill="#f1f6ff">How Nyx translates subtitles</text>
+    <text x="200" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#73bdff" font-family="Consolas, monospace">01</text>
+    <text x="200" y="169" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Choose a source</text>
+    <text x="200" y="211" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">A subtitle, video track</text>
+    <text x="200" y="242" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">or folder of episodes</text>
+    <text x="600" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">02</text>
+    <text x="600" y="169" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Read each cue</text>
+    <text x="600" y="211" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">Separate dialogue from</text>
+    <text x="600" y="242" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">timing, styles and positions</text>
+    <text x="1000" y="131" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">03</text>
+    <text x="1000" y="169" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Translate in batches</text>
+    <text x="1000" y="211" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">Send text and IDs with</text>
+    <text x="1000" y="242" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">the context you choose</text>
+    <text x="1000" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#ffcf70" font-family="Consolas, monospace">04</text>
+    <text x="1000" y="402" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Check the replies</text>
+    <text x="1000" y="444" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">Match answers by ID and</text>
+    <text x="1000" y="475" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">retry missing lines</text>
+    <text x="600" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#c4a2ff" font-family="Consolas, monospace">05</text>
+    <text x="600" y="402" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Rebuild the file</text>
+    <text x="600" y="444" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">Put translated text back</text>
+    <text x="600" y="475" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">into the original events</text>
+    <text x="200" y="364" text-anchor="middle" direction="ltr" font-size="21" font-weight="700" fill="#69dfa0" font-family="Consolas, monospace">06</text>
+    <text x="200" y="402" text-anchor="middle" direction="ltr" font-size="27" font-weight="700" fill="#f1f6ff">Review and save</text>
+    <text x="200" y="444" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">Jump to a line in the video</text>
+    <text x="200" y="475" text-anchor="middle" direction="ltr" font-size="22" font-weight="400" fill="#bfcbda">and save an edited copy</text>
+    <text x="600" y="556" text-anchor="middle" direction="ltr" font-size="25" font-weight="600" fill="#69dfa0">The video, timing and base styles stay on your computer.</text>
+  </g>
+</svg>

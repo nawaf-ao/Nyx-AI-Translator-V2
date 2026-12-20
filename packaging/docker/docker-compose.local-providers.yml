@@ -1,0 +1,74 @@
+name: nyx-local-providers
+
+services:
+  ollama:
+    image: ollama/ollama@sha256:57f573b47f1f71ebb445789f279fe3e596a8beab182f7cf486db9205bad87c5a
+    gpus: all
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  ollama-model:
+    image: ollama/ollama@sha256:57f573b47f1f71ebb445789f279fe3e596a8beab182f7cf486db9205bad87c5a
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull qwen2.5:3b"]
+    restart: "no"
+
+  libretranslate:
+    image: libretranslate/libretranslate@sha256:4a48d5fd9ed482b61fa28803e4438603caf4cab92685e659cb4811178b2039dc
+    user: root
+    ports:
+      - "127.0.0.1:5000:5000"
+    command: ["--load-only", "en,ar", "--disable-web-ui"]
+    volumes:
+      - libretranslate-data:/home/libretranslate/.local/share
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/languages', timeout=5).read()"
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 60s
+    restart: unless-stopped
+
+  argos:
+    build:
+      context: ./argos-service
+    environment:
+      ARGOS_FROM: en
+      ARGOS_TO: ar
+    ports:
+      - "127.0.0.1:5001:5001"
+    volumes:
+      - argos-data:/root/.local/share/argos-translate
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=5).read()"
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
+  libretranslate-data:
+  argos-data:
