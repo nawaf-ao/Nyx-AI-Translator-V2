@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.4
+
+- Size newly generated opening credits at 70% of the `Default` style font size in ASS/SSA without changing shared styles. WebVTT uses 70% where the player supports cue styling. SRT credits are unchanged.
+
+- Make GUI job tests wait for worker startup and completion on slower Windows runners.
+
 ## 0.20.3 — Local candidate
 
 - Use a distinct package version so pip can upgrade both 0.20.1 and the earlier 0.20.2 candidate. See the [upgrade guide](README.md#upgrade-an-existing-python-installation) for backup, same-version repair and rollback.

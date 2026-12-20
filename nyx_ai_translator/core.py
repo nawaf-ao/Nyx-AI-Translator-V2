@@ -188,7 +188,7 @@ from nyx_ai_translator.subtitle_encoding import (
 )
 
 APP_NAME = "Nyx-AI-Translator"
-VERSION = "0.20.3"
+VERSION = "0.20.4"
 RECOMMENDED_OPENROUTER_MODEL = "openai/gpt-6-luna"
 SUPPORTED_SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".webvtt"}
 IMAGE_SUBTITLE_EXTENSIONS = {".sup"}

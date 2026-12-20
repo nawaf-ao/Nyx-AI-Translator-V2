@@ -183,19 +183,19 @@ launcher and `python -m nyx_ai_translator` remain compatible entry points.
 
 For a clean install, create a new environment with `python -m venv .venv`. Activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. A new environment can still use your existing Nyx profile.
 
-Check the wheel against the trusted SHA-256 list. From the wheel folder **outside the source tree**, run the same command for a fresh install or an upgrade from 0.20.1 or 0.20.2. Keep the extras you use, or omit the brackets and their contents for core only.
+Check the wheel against the trusted SHA-256 list. From the wheel folder **outside the source tree**, run the same command for a fresh install or an upgrade from 0.20.1, 0.20.2 or 0.20.3. Keep the extras you use, or omit the brackets and their contents for core only.
 
 ```bash
-python -m pip install --upgrade "./nyx_ai_translator-0.20.3-py3-none-any.whl[gui,ocr,agent]"
+python -m pip install --upgrade "./nyx_ai_translator-0.20.4-py3-none-any.whl[gui,ocr,agent]"
 ```
 
 **Same-version repair only.** A successful pip command can leave an older build of the same version installed. If the required dependencies are already present, replace the package explicitly using the verified wheel.
 
 ```bash
-python -m pip install --force-reinstall --no-deps ./nyx_ai_translator-0.20.3-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps ./nyx_ai_translator-0.20.4-py3-none-any.whl
 ```
 
-After installing or repairing the wheel, check dependencies, version and location. Both the CLI and Python should report 0.20.3. The import path should be inside the intended environment. If installation was interrupted or dependencies fail validation, reinstall with the required extras in a fresh environment and check again.
+After installing or repairing the wheel, check dependencies, version and location. Both the CLI and Python should report 0.20.4. The import path should be inside the intended environment. If installation was interrupted or dependencies fail validation, reinstall with the required extras in a fresh environment and check again.
 
 ```bash
 python -m pip check
@@ -205,7 +205,7 @@ python -c "from nyx_ai_translator import core; print(core.VERSION, core.__file__
 
 ### Restart and verify
 
-Start `nyx-translator-gui` if you installed the GUI, or use the Windows shortcut if the installer has not already opened Nyx. Use the newly printed local address, which may use a different port. After saving or copying drafts, reload an existing tab at that address normally. If controls or labels still look outdated, force a reload or open the new address in a private window. Verify that the GUI reports 0.20.3 before submitting work.
+Start `nyx-translator-gui` if you installed the GUI, or use the Windows shortcut if the installer has not already opened Nyx. Use the newly printed local address, which may use a different port. After saving or copying drafts, reload an existing tab at that address normally. If controls or labels still look outdated, force a reload or open the new address in a private window. Verify that the GUI reports 0.20.4 before submitting work.
 
 Wait for settings to load. Check your saved translator, target, formatting and project cast. Review **Jobs** and provider usage before resuming interrupted work. **Retry** on a selective retry job stays within the previous selection. For other files, wait for the controls to become available, select those failures and choose **Retry selected failures**. Waiting alone sends nothing.
 

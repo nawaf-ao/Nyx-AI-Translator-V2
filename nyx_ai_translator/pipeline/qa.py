@@ -25,12 +25,13 @@ from nyx_ai_translator.pipeline.readability import (
 from .wrap_groups import whole_span
 from nyx_ai_translator.pipeline.source_language import detect_unit_languages
 from nyx_ai_translator.subtitles import parse_srt_timestamp, parse_subtitle_text, restore_tags
-from nyx_ai_translator.subtitles.ass import physical_lines, strip_bidi_presentation_controls
+from nyx_ai_translator.subtitles.ass import INLINE_TAG_RE, physical_lines, strip_bidi_presentation_controls
 from nyx_ai_translator.subtitles.integrity import payload, structure_errors
 from nyx_ai_translator.subtitles.vtt import escape_visible
 
 from nyx_ai_translator.subtitles.credits import (
-    DEFAULT_TRANSLATOR_NOTE, METADATA as NYX_TRANSLATION_METADATA, aligned_units, authored_credit_id, decorate_srt, has_authored_marker,
+    DEFAULT_TRANSLATOR_NOTE, METADATA as NYX_TRANSLATION_METADATA, aligned_units, ass_credit_override,
+    authored_credit_id, decorate_srt, has_authored_marker,
 )
 
 ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
@@ -863,6 +864,22 @@ def _english_function_words(visible: str) -> list[str]:
     return [w for w in _LATIN_WORD.findall(visible) if w in _ENGLISH_FUNCTION_WORDS]
 
 
+def _vtt_credit_class(text: str, header: list[str]) -> str:
+    # Only selectors and markup count. Translated prose must not change the
+    # class between the validation template and the rendered document.
+    base = "nyx-translator-credit"
+    if base not in text:
+        return base
+    markup = "\n".join(header + INLINE_TAG_RE.findall(text))
+    used = set(re.findall(rf"\.({base}(?:-[0-9]+)?)", markup))
+    name = base
+    suffix = 1
+    while name in used:
+        name = f"{base}-{suffix}"
+        suffix += 1
+    return name
+
+
 def add_translator_note_to_output(
     output_text: str, subtitle_format: str, note_text: str = DEFAULT_TRANSLATOR_NOTE, *, visible: bool = True,
 ) -> str:
@@ -923,7 +940,7 @@ def add_translator_note_to_output(
                 "layer": "0", "marked": "Marked=0", "start": ass_time(note_start),
                 "end": ass_time(note_end), "style": "Default", "name": "Nyx Translator", "actor": "Nyx Translator",
                 "marginl": "0", "marginr": "0", "marginv": "0",
-                "effect": "nyx-translator-credit", "text": f"{{\\an8}}{note_text}",
+                "effect": "nyx-translator-credit", "text": ass_credit_override(lines) + note_text,
             }
             note_line = "Dialogue: " + ",".join(values.get(field.casefold(), "") for field in fields)
             event_indexes = [
@@ -931,7 +948,10 @@ def add_translator_note_to_output(
                 if index > events_index and line.strip().casefold().startswith(("dialogue:", "comment:"))
             ]
             insert_at = event_indexes[0] if event_indexes else (format_index + 1 if format_index >= 0 else len(lines))
-            lines.insert(insert_at, note_line)
+            # A custom label in an abbreviated format can lack the identifying
+            # fields for review. Avoid duplicating our exact generated event.
+            if not (has_metadata and insert_at < len(lines) and lines[insert_at] == note_line):
+                lines.insert(insert_at, note_line)
         return "\n".join(lines) + ("\n" if output_text.endswith("\n") else "")
     if fmt in {"vtt", "webvtt"}:
         lines = physical_lines(output_text)
@@ -945,10 +965,12 @@ def add_translator_note_to_output(
         if not has_metadata:
             blocks.append(f"NOTE {NYX_TRANSLATION_METADATA}")
         if not has_visible_note:
+            credit_class = _vtt_credit_class(output_text, lines[:insert_at])
+            blocks.append(f"STYLE\n::cue(.{credit_class}) {{ font-size: 70%; }}")
             blocks.append(
                 "nyx-translator-note\n"
                 f"{srt_time(note_start, '.')} --> {srt_time(note_end, '.')} line:5% position:50% align:center\n"
-                f"{escape_visible(note_text)}"
+                f"<c.{credit_class}>{escape_visible(note_text)}</c>"
             )
         if blocks:
             if insert_at and lines[insert_at - 1].strip():

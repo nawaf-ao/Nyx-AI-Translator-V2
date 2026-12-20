@@ -1,8 +1,8 @@
 # Known limitations
 
-## Upgrading to the local candidate
+## Upgrading to 0.20.4
 
-The platform and provider results below describe earlier builds. They do not certify 0.20.3.
+The platform and provider results below describe earlier builds. They do not certify 0.20.4.
 Cast replacement warnings protect edits within the current page. Save or copy drafts
 before closing the tab, reloading or restarting Nyx. Older versions may be unable to
 read updated data. Keep a private pre-upgrade backup and follow the

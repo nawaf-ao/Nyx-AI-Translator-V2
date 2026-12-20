@@ -1,5 +1,6 @@
 """Recognize Nyx's actual opening event, not a mention of Nyx in dialogue."""
 from contextlib import closing
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
@@ -84,6 +85,30 @@ def decorate_srt(text: str, note: str) -> str:
     return OPENING + note + "\n\n" + body
 
 
+def ass_credit_override(lines: list[str]) -> str:
+    """Scale only the credit, inheriting Default's aspect ratio and other styling."""
+    in_styles = False
+    fields: list[str] = []
+    size = ""
+    for line in lines:
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            in_styles = line.casefold() in {"[v4+ styles]", "[v4 styles]"}
+            fields = []
+        elif in_styles and line.casefold().startswith("format:"):
+            fields = [part.strip().casefold() for part in line.split(":", 1)[1].split(",")]
+        elif in_styles and line.casefold().startswith("style:"):
+            values = [part.strip() for part in line.split(":", 1)[1].split(",")]
+            style = dict(zip(fields, values))
+            # libass resolves duplicate style names to the last definition.
+            if style.get("name") == "Default":
+                size = style.get("fontsize", "") if len(values) == len(fields) else ""
+    if re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,10})?", size) and Decimal(size) > 0:
+        scaled = format(Decimal(size) * Decimal("0.7"), "f").rstrip("0").rstrip(".")
+        return rf"{{\an8\fs{scaled}}}"
+    return r"{\an8\fscx70\fscy70}"
+
+
 def has_authored_marker(text: str, subtitle_format: str) -> bool:
     """Match an actual comment/NOTE block, not these words inside dialogue."""
     fmt = subtitle_format.lower().lstrip(".")
@@ -142,8 +167,13 @@ def authored_credit_id(doc: SubtitleDocument) -> str | None:
         speaker = u.tags.get("__speaker__") == "Nyx Translator"
         # Some event formats omit Effect or Actor/Name. A portable label
         # plus the remaining field still identifies the default credit.
-        known = u.original_text in {r"{\an8}" + label for label in PORTABLE}
-        return u.id if (effect and speaker) or (known and (effect or speaker)) else None
+        if effect and speaker:
+            return u.id
+        if effect or speaker:
+            for prefix in (r"{\an8}", ass_credit_override(doc.original_lines)):
+                if u.original_text.startswith(prefix) and u.original_text[len(prefix):] in PORTABLE:
+                    return u.id
+        return None
     number = doc.cues[0].get("number") if doc.cues else None
     if doc.format == "vtt" and number == "nyx-translator-note":
         return u.id

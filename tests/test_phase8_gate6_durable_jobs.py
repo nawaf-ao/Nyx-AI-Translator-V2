@@ -14,6 +14,9 @@ from nyx_ai_translator.gui.app import create_app
 from nyx_ai_translator.gui.contracts import GuiJobSpec
 from nyx_ai_translator.gui.jobs import GuiJobService
 
+# Allow for slow worker scheduling and SQLite writes on shared CI runners.
+WAIT_TIMEOUT = 15
+
 
 def fixture(tmp_path: Path) -> Path:
     path = tmp_path / "durable.en.srt"
@@ -33,14 +36,16 @@ def spec(path: Path, **changes) -> GuiJobSpec:
     return GuiJobSpec(**values)
 
 
-def wait_state(service: GuiJobService, job_id: str, states: set[str], timeout: float = 3) -> dict:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        current = service.get(job_id)
-        if current and current.state.value in states:
-            return current.public()
+def wait_state(service: GuiJobService, job_id: str, states: set[str], timeout: float = WAIT_TIMEOUT) -> dict:
+    deadline = time.monotonic() + timeout
+    while True:
+        job = service.get(job_id)
+        current = job.public() if job else None
+        if current and current["state"] in states:
+            return current
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"job {job_id} did not reach {states}: {current}")
         time.sleep(0.01)
-    raise AssertionError(f"job did not reach {states}: {service.get(job_id).public()}")
 
 
 def output_translator(path, _source, target, provider, cfg, **kwargs):
@@ -76,23 +81,28 @@ def test_completed_job_history_events_usage_and_artifacts_survive_service_restar
 def test_pause_waits_at_safe_boundary_then_continue_has_no_duplicate_usage(tmp_path):
     reached_provider = threading.Event()
     allow_boundary = threading.Event()
+    entering_boundary = threading.Event()
+    passed_boundary = threading.Event()
 
     def pausable(path, _source, target, provider, cfg, **kwargs):
         reached_provider.set()
-        assert allow_boundary.wait(2)
+        assert allow_boundary.wait(WAIT_TIMEOUT)
+        entering_boundary.set()
         kwargs["progress"]("provider request 1 finished")
+        passed_boundary.set()
         kwargs["usage"].record(provider, "test-model", 0.01, {"usage": {"total_tokens": 7}})
         return output_translator(path, _source, target, provider, cfg, **kwargs)
 
     service = GuiJobService(config, pausable, db_path=tmp_path / "pause.sqlite3")
     try:
         job = service.submit(spec(fixture(tmp_path)))
-        assert reached_provider.wait(1)
+        assert reached_provider.wait(WAIT_TIMEOUT)
         paused = service.pause(job.id).public()
         assert paused["state"] == "paused"
         assert "current provider request" in paused["message"]
         allow_boundary.set()
-        time.sleep(0.05)
+        assert entering_boundary.wait(WAIT_TIMEOUT)
+        assert not passed_boundary.wait(0.05)
         assert service.get(job.id).state.value == "paused"
         service.continue_job(job.id)
         completed = wait_state(service, job.id, {"completed"})
@@ -100,6 +110,7 @@ def test_pause_waits_at_safe_boundary_then_continue_has_no_duplicate_usage(tmp_p
         assert completed["usage"]["total_tokens"] == 18
         assert [event["state"] for event in completed["events"]].count("completed") == 1
     finally:
+        allow_boundary.set()
         service.shutdown()
 
 
@@ -109,7 +120,7 @@ def test_stop_after_current_request_is_terminal_without_output_promotion(tmp_pat
 
     def stoppable(path, *_args, **kwargs):
         reached.set()
-        assert boundary.wait(2)
+        assert boundary.wait(WAIT_TIMEOUT)
         kwargs["usage"].record("openrouter", "test-model", 0.01, {"usage": {"total_tokens": 7}})
         kwargs["progress"]("provider request finished")
         raise AssertionError("stop boundary should abort before output")
@@ -117,7 +128,7 @@ def test_stop_after_current_request_is_terminal_without_output_promotion(tmp_pat
     service = GuiJobService(config, stoppable, db_path=tmp_path / "stop.sqlite3")
     try:
         job = service.submit(spec(fixture(tmp_path)))
-        assert reached.wait(1)
+        assert reached.wait(WAIT_TIMEOUT)
         stopping = service.stop(job.id).public()
         assert stopping["state"] == "stopping"
         assert "current provider request" in stopping["message"]
@@ -128,6 +139,7 @@ def test_stop_after_current_request_is_terminal_without_output_promotion(tmp_pat
         assert stopped["usage"]["total_tokens"] == 7
         assert not (tmp_path / "durable.ar.srt").exists()
     finally:
+        boundary.set()
         service.shutdown()
 
 
@@ -138,14 +150,15 @@ def test_second_gui_preserves_a_live_database_job(tmp_path):
 
     def blocked(path, _source, target, provider, cfg, **kwargs):
         reached.set()
-        assert release.wait(2)
+        assert release.wait(WAIT_TIMEOUT)
         return output_translator(path, _source, target, provider, cfg, **kwargs)
 
     first = GuiJobService(config, blocked, db_path=db)
-    job = first.submit(spec(fixture(tmp_path), resume=True, checkpoint_dir=str(tmp_path / "checkpoints")))
-    assert reached.wait(1)
-    second = GuiJobService(config, output_translator, db_path=db)
+    second = None
     try:
+        job = first.submit(spec(fixture(tmp_path), resume=True, checkpoint_dir=str(tmp_path / "checkpoints")))
+        assert reached.wait(WAIT_TIMEOUT)
+        second = GuiJobService(config, output_translator, db_path=db)
         recovered = second.get(job.id).public()
         assert recovered["state"] == "translating"
         with pytest.raises(ValueError):
@@ -156,7 +169,8 @@ def test_second_gui_preserves_a_live_database_job(tmp_path):
     finally:
         release.set()
         first.shutdown()
-        second.shutdown()
+        if second is not None:
+            second.shutdown()
 
 
 def test_corrupt_database_job_is_reported_without_hiding_valid_history(tmp_path):
@@ -249,12 +263,13 @@ def test_jobs_api_lists_and_controls_durable_records(tmp_path):
         assert client.get("/api/jobs").status_code == 403
         client.get("/")
         created = client.post("/api/jobs", json=spec(fixture(tmp_path)).as_dict()).json()
-        deadline = time.time() + 2
-        while time.time() < deadline:
+        deadline = time.monotonic() + WAIT_TIMEOUT
+        while True:
             result = client.get(f"/api/jobs/{created['id']}").json()
-            if result["state"] == "completed":
+            if result["state"] == "completed" or time.monotonic() >= deadline:
                 break
             time.sleep(0.01)
+        assert result["state"] == "completed", result
         listed = client.get("/api/jobs").json()["jobs"]
         assert listed[0]["id"] == created["id"]
         retried = client.post(f"/api/jobs/{created['id']}/retry", json={})

@@ -375,6 +375,8 @@ Under **Advanced settings → Style and wording**, **Remove** is the fresh-insta
 
 Under **Style and wording**, choose how character names appear. Ask a compatible model to use parentheses or quotes, format only approved names locally or turn wrapping off. For right-to-left subtitles, check automatic ASS direction and punctuation in a player. The three-second opening credit is optional. Disable it to keep the original event count.
 
+In ASS/SSA, Nyx sets only the new opening credit to 70% of the font size in the `Default` style. Shared styles stay unchanged. In WebVTT, the credit appears at 70% of the usual size in players that support cue styling. SRT credits are unchanged.
+
 ## How Smart context works
 
 Open **Advanced settings → Context and memory → Context the translator sees**. In *Let This Grieving Soul Retire!* episode 15, Krai says “I didn’t know sand rabbits could get that big.” Two `Top` events intervene before Sitri replies, “Well, they are monsters.” To understand “they”, it helps to see the line three cues earlier, even when the reply starts a new batch.
@@ -623,7 +625,7 @@ For a [private benchmark](docs/BENCHMARK.md) built from correction records, run 
 
 ## Install
 
-Choose `Nyx-0.20.3-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/Nyx-AI-Translator-V2/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
+Choose `Nyx-0.20.4-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/Nyx-AI-Translator-V2/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
 
 **Windows** · Double-click `1 - Install Nyx AI Translator.cmd`. It installs dependencies and opens the local Web GUI. Later use `2 - Open Nyx Web GUI.cmd` or `3 - Open Nyx CLI Menu.cmd`. See the [Windows quick start](WINDOWS_QUICK_START.md).
 
@@ -640,7 +642,7 @@ nyx-translator-gui
 
 For video and embedded tracks add FFmpeg and FFprobe. MKVToolNix is optional. PGS/SUP picture subtitles need Tesseract and the matching language data for local OCR to SRT. Windows full setup includes these tools and English OCR. See [native tools](docs/ADVANCED_USAGE.md#native-media-tools) and [platform limits](KNOWN_LIMITATIONS.md).
 
-For Python packaging, choose `nyx_ai_translator-0.20.3-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.20.3.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
+For Python packaging, choose `nyx_ai_translator-0.20.4-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.20.4.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
 
 ### Upgrade an existing Python installation
 

@@ -122,7 +122,7 @@ Add `-DesktopShortcut` if you also want a desktop shortcut.
 ## Run the tool
 
 For a one-click or Windows Full installation, check the private runtime in PowerShell.
-For this candidate, expect version 0.20.3.
+Expect version 0.20.4.
 
 ```powershell
 $nyx = "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\nyx-translator.exe"
