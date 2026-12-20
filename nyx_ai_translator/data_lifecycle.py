@@ -48,7 +48,7 @@ class CleanupError(ValueError):
 def _check_ocr_entry(path: Path, info: os.stat_result) -> None:
     if (stat.S_ISLNK(info.st_mode)
             or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or (os.name != "nt" and stat.S_ISDIR(info.st_mode) and path.is_mount())):
+            or (os.name != "nt" and stat.S_ISDIR(info.st_mode) and os.path.ismount(path))):
         raise ValueError(OCR_CLEANUP_BLOCKED)
     if not stat.S_ISDIR(info.st_mode) and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
         raise ValueError(OCR_CLEANUP_BLOCKED)
