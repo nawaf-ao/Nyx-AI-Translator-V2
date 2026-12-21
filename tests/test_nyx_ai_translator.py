@@ -27,7 +27,7 @@ def test_cli_version_flag(capsys):
         nyx.main(["--version"])
 
     assert exc_info.value.code == 0
-    assert capsys.readouterr().out.strip() == f"{nyx.APP_NAME} {nyx.VERSION}"
+    assert capsys.readouterr().out.strip() == f"{nyx.DISPLAY_NAME} {nyx.VERSION}"
 
 
 def test_srt_roundtrip_translates_only_text_and_preserves_timing():

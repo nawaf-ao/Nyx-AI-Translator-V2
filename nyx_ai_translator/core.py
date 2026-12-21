@@ -187,7 +187,9 @@ from nyx_ai_translator.subtitle_encoding import (
     read_subtitle_text, reading_config,
 )
 
+# Existing profiles and automation depend on this identifier.
 APP_NAME = "Nyx-AI-Translator"
+DISPLAY_NAME = "SubNyx — AI Subtitle Translator"
 VERSION = "0.20.4"
 RECOMMENDED_OPENROUTER_MODEL = "openai/gpt-6-luna"
 SUPPORTED_SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".webvtt"}
@@ -1765,9 +1767,18 @@ def ensure_embedded_dependencies(offer_install: bool = False) -> None:
     raise RuntimeError(embedded_dependency_error(missing))
 
 
+def _terminal_display_name() -> str:
+    # Redirected output can use a legacy code page without an em dash.
+    try:
+        DISPLAY_NAME.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except UnicodeEncodeError:
+        return DISPLAY_NAME.replace("—", "-")
+    return DISPLAY_NAME
+
+
 def print_requirement_report() -> None:
     req = check_requirements()
-    print(f"{APP_NAME} requirement check\n")
+    print(f"{_terminal_display_name()} requirement check\n")
     print(f"Python: {req['python']} {'OK' if req['python_ok'] else 'missing/too old (requires 3.11+)'}")
     for pkg, ok in req["packages"].items():
         print(f"{pkg}: {'OK' if ok else 'missing'}")
@@ -3976,7 +3987,7 @@ def interactive(cfg: dict[str, Any]) -> int:
 
 def _interactive_menu(cfg: dict[str, Any]) -> None:
     while True:
-        print(f"\n{APP_NAME} v{VERSION}\n")
+        print(f"\n{_terminal_display_name()} v{VERSION}\n")
         print("[1] Embedded subtitle inside video")
         print("[2] External text subtitle (SRT / ASS / SSA / VTT)")
         print("[3] External image subtitle (Blu-ray PGS / SUP)")
@@ -4201,7 +4212,7 @@ def main(argv: list[str] | None = None) -> int:
         return _recovery_cli(argv)
     parser = argparse.ArgumentParser(description="Structure-preserving AI subtitle translator",
                                      epilog="Save-only recovery without provider calls: " + _RECOVERY_USAGE)
-    parser.add_argument("--version", action="version", version=f"{APP_NAME} {VERSION}")
+    parser.add_argument("--version", action="version", version=f"{_terminal_display_name()} {VERSION}")
     parser.add_argument("setup", nargs="?", help="Use 'setup' to show setup/install help")
     parser.add_argument("--check", action="store_true", help="Check requirements")
     parser.add_argument("--diagnostics", action="store_true", help="Print privacy-safe diagnostic/log readiness as JSON")
