@@ -13,6 +13,7 @@ from typing import Any, cast
 from nyx_ai_translator.diagnostics import record_exception
 from nyx_ai_translator.languages import target_is_arabic
 from nyx_ai_translator.providers.routing import normalize_provider_alias
+from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE
 
 
 TRANSLATION_CONTRACT_VERSION = 2
@@ -93,6 +94,10 @@ def translation_contract_fingerprint(
     deliberately conservative so a changed translation contract starts cleanly.
     """
     general = dict(cfg.get("general") or {})
+    # Keep the v0.20.4 spelling in the hash only. The local credit is added
+    # after translation, so a rename must not resend completed cues on resume.
+    if general.get("translator_note_text") == DEFAULT_TRANSLATOR_NOTE:
+        general["translator_note_text"] = "Translated By Nyx Translator"
     # Keep reuses the exact pre-upgrade contract of its legacy spelling.
     if general.get("rtl_inline_style_cleanup") == "keep":
         general["rtl_inline_style_cleanup"] = "off"
