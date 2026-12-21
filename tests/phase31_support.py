@@ -229,13 +229,19 @@ def _offline_guard(*, deny_dispatch):
             with ExitStack() as stack:
                 yield EstimateGuard(patch, block, stack)
         finally:
-            # Keep the spies active during bounded cleanup. An unowned live
-            # worker is a test failure even if it finishes during the join.
+            # TestClient closes its loop after signalling AnyIO workers to
+            # stop. Their threads can still be unwinding when the client exits.
+            worker_type = getattr(sys.modules.get("anyio._backends._asyncio"), "WorkerThread", None)
             deadline = monotonic() + 2
             for thread in threading.enumerate():
-                if thread not in existing and thread.is_alive():
+                if thread in existing or not thread.is_alive():
+                    continue
+                finishing = (type(thread) is worker_type and thread.stopping
+                             and thread.loop.is_closed())
+                thread.join(timeout=max(0, deadline - monotonic()))
+                # Unowned workers remain violations even if they exit in join.
+                if not finishing or thread.is_alive():
                     attempts.append("thread.unfinished")
-                    thread.join(timeout=max(0, deadline - monotonic()))
             if attempts:
                 raise ForbiddenAttempt(", ".join(attempts)) from None
 
