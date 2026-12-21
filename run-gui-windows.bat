@@ -20,6 +20,6 @@ if %ERRORLEVEL%==0 (
   exit /b %ERRORLEVEL%
 )
 
-echo Nyx GUI requires Python 3.11+ and the GUI extra.
+echo SubNyx GUI requires Python 3.11+ and the GUI extra.
 echo Run: powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
 exit /b 1

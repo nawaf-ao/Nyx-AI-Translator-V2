@@ -13,8 +13,10 @@ def test_pyproject_declares_package_and_console_entry_point():
     assert project["name"] == "nyx-ai-translator"
     assert project["version"] == core.VERSION
     assert project["requires-python"] == ">=3.11"
-    assert project["scripts"]["nyx-translator"] == "nyx_ai_translator.cli:main"
-    assert project["scripts"]["nyx-translator-mcp"] == "nyx_ai_translator.agent.mcp_server:main"
+    for command in ("subnyx", "nyx-translator"):
+        assert project["scripts"][command] == "nyx_ai_translator.cli:main"
+        assert project["scripts"][command + "-gui"] == "nyx_ai_translator.gui.launcher:main"
+        assert project["scripts"][command + "-mcp"] == "nyx_ai_translator.agent.mcp_server:main"
     assert not any(dependency.startswith("deep-translator") for dependency in project["dependencies"])
     assert not any(dependency.startswith("requests") for dependency in project["dependencies"])
     assert "certifi>=2026.10.18" in project["dependencies"]

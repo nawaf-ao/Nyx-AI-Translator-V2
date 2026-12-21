@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nyx-ai-translator"
-version = "0.20.4"
-description = "Structure-preserving subtitle translation for subtitle files and embedded media tracks"
+version = "0.21.0"
+description = "SubNyx provides structure-preserving subtitle translation for subtitle files and embedded media tracks"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -59,6 +59,9 @@ test = [
 ]
 
 [project.scripts]
+subnyx = "nyx_ai_translator.cli:main"
+subnyx-gui = "nyx_ai_translator.gui.launcher:main"
+subnyx-mcp = "nyx_ai_translator.agent.mcp_server:main"
 nyx-translator = "nyx_ai_translator.cli:main"
 nyx-translator-gui = "nyx_ai_translator.gui.launcher:main"
 nyx-translator-mcp = "nyx_ai_translator.agent.mcp_server:main"

@@ -140,8 +140,10 @@ def test_packaging_metadata_and_windows_full_scripts_exist() -> None:
     assert "function Stop-NyxInstalledProcesses" in full
     assert "Get-CimInstance Win32_Process" in full
     assert '"nyx-translator-gui.exe"' in full
-    assert 'ProcessName.StartsWith("nyx-translator")' in full
-    assert 'Closing $(@($Processes).Count) running Nyx process(es)' in full
+    assert '"subnyx-gui.exe"' in full
+    assert '$NyxProcessNames -contains ($_.ProcessName + ".exe")' in full
+    assert '$_.Path.StartsWith($InstallPrefix,' in full
+    assert 'Closing $(@($Processes).Count) running SubNyx process(es)' in full
     assert "foreach ($Attempt in 1..20)" in full
     assert "Stop-NyxInstalledProcesses\nNew-Item -ItemType Directory" in full
     assert "Repairing the existing isolated Python runtime" in full
@@ -173,8 +175,11 @@ def test_packaging_metadata_and_windows_full_scripts_exist() -> None:
     assert "ensure_standard_windows_ocr" in full
     assert "Default English OCR model" in full
     assert "allow_download=True, allow_install=True" in full
-    assert "New-Item -ItemType Directory -Path (Split-Path -Parent $StartMenu) -Force" in full
-    assert "New-Item -ItemType Directory -Path (Split-Path -Parent $DesktopLink) -Force" in full
+    assert "Update-NyxShortcut $Shell $StartMenu $InstallRoot -Create" in full
+    assert "Update-NyxShortcut $Shell $Desktop $InstallRoot -Create:$DesktopShortcut" in full
+    assert "[IO.Directory]::CreateDirectory($Folder)" in install_common
+    assert "Update-NyxShortcut $Shell $StartMenu $InstallRoot -Uninstall" in uninstall
+    assert "Update-NyxShortcut $Shell $Desktop $InstallRoot -Uninstall" in uninstall
     assert "Test-NyxAdministrator" not in full
     assert "-Verb RunAs" not in full
     assert "User Account Control prompt" not in full

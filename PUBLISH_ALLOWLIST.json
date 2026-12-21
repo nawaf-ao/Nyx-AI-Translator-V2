@@ -18,6 +18,9 @@
   "root_files": [
     ".dockerignore",
     ".gitignore",
+    "1 - Install SubNyx.cmd",
+    "2 - Open SubNyx Web GUI.cmd",
+    "3 - Open SubNyx CLI Menu.cmd",
     "1 - Install Nyx AI Translator.cmd",
     "2 - Open Nyx Web GUI.cmd",
     "3 - Open Nyx CLI Menu.cmd",
@@ -27,6 +30,7 @@
     "LICENSE",
     "MANIFEST.in",
     "Nyx-AI-Translator.py",
+    "SubNyx.py",
     "README.md",
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",

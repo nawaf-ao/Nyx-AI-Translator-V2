@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan public Nyx source and distribution archives for release-blocking data."""
+"""Scan public SubNyx source and distribution archives for release-blocking data."""
 
 from __future__ import annotations
 

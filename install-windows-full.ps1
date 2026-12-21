@@ -11,7 +11,8 @@ $Gui = Join-Path $Venv "Scripts\nyx-translator-gui.exe"
 $ToolsRoot = Join-Path $InstallRoot "tools"
 $FfmpegRoot = Join-Path $ToolsRoot "ffmpeg"
 $MkvToolNixRoot = Join-Path $ToolsRoot "mkvtoolnix"
-$StartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Nyx AI Translator.lnk"
+$StartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+$Desktop = [Environment]::GetFolderPath("Desktop")
 
 . (Join-Path $PSScriptRoot "windows-install-common.ps1")
 Initialize-NyxInstallerDiagnostics
@@ -49,39 +50,33 @@ function Invoke-Checked {
 
 function Stop-NyxInstalledProcesses {
   if (-not (Test-Path -LiteralPath $InstallRoot)) { return }
-  $InstallPrefix = [IO.Path]::GetFullPath($InstallRoot)
+  $InstallPrefix = [IO.Path]::GetFullPath($InstallRoot) + "\"
   $NyxProcessNames = @(
-    "nyx-translator.exe",
-    "nyx-translator-gui.exe",
-    "nyx-translator-mcp.exe"
+    "nyx-translator.exe", "nyx-translator-gui.exe", "nyx-translator-mcp.exe",
+    "subnyx.exe", "subnyx-gui.exe", "subnyx-mcp.exe"
   )
+  # A launcher in another environment can have the same name. Require the
+  # private install path even when CIM does not expose the executable path.
   $Processes = @(
-    # Console-script launchers can hold their own .exe open while Windows omits
-    # ExecutablePath/CommandLine from CIM. Get-Process still exposes the local
-    # process name, so include Nyx's narrowly scoped launcher prefix directly.
     Get-Process -ErrorAction SilentlyContinue |
-      Where-Object { $_.ProcessName.StartsWith("nyx-translator") } |
+      Where-Object {
+        $NyxProcessNames -contains ($_.ProcessName + ".exe") -and
+        $_.Path -and $_.Path.StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase)
+      } |
       ForEach-Object {
         [pscustomobject]@{ ProcessId = $_.Id; Name = $_.ProcessName }
       }
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
       Where-Object {
         $_.ProcessId -ne $PID -and (
-          $NyxProcessNames -contains $_.Name -or
-          ($_.ExecutablePath -and $_.ExecutablePath.StartsWith(
-            $InstallPrefix,
-            [StringComparison]::OrdinalIgnoreCase
-          )) -or
-          ($_.CommandLine -and $_.CommandLine.IndexOf(
-            $InstallPrefix,
-            [StringComparison]::OrdinalIgnoreCase
-          ) -ge 0)
+          ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase)) -or
+          ($_.CommandLine -and $_.CommandLine.TrimStart('"').StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase))
         )
       }
   ) | Sort-Object ProcessId -Unique
   if (-not $Processes) { return }
 
-  Write-Host "Closing $(@($Processes).Count) running Nyx process(es) before reinstall/repair..."
+  Write-Host "Closing $(@($Processes).Count) running SubNyx process(es) before reinstall/repair..."
   foreach ($Process in $Processes) {
     Stop-Process -Id $Process.ProcessId -Force -ErrorAction SilentlyContinue
   }
@@ -96,13 +91,13 @@ function Stop-NyxInstalledProcesses {
   }
   if ($Remaining) {
     throw (
-      "Nyx is still running and its isolated runtime is locked. " +
-      "Close Nyx, then run the installer again."
+      "SubNyx is still running and its isolated runtime is locked. " +
+      "Close SubNyx, then run the installer again."
     )
   }
 }
 
-Write-Host "Nyx AI Translator Windows Full setup"
+Write-Host "SubNyx Windows Full setup"
 Write-Host "Installs an isolated Python environment with GUI, Standard OCR, and agent integration dependencies."
 Write-Host "Docker and Node.js are not required."
 Write-NyxInstallerEvent `
@@ -114,6 +109,10 @@ Write-Host ""
 Write-Host "[1/4] Installing/checking requirements"
 
 Update-NyxProcessPath
+Assert-NyxAliasAvailability $Venv
+$Shell = New-Object -ComObject WScript.Shell
+Update-NyxShortcut $Shell $StartMenu $InstallRoot -Create -CheckOnly
+Update-NyxShortcut $Shell $Desktop $InstallRoot -Create:$DesktopShortcut -CheckOnly
 $PythonRuntime = Get-NyxSupportedPython
 if (-not $PythonRuntime) {
   $DownloadDirectory = Join-Path $env:TEMP "nyx-ai-translator-downloads"
@@ -163,7 +162,7 @@ Write-NyxInstallerEvent `
   -Fields @{ component_ready = $true }
 
 Write-Host ""
-Write-Host "[2/4] Installing Nyx in its isolated runtime"
+Write-Host "[2/4] Installing SubNyx in its isolated runtime"
 Stop-NyxInstalledProcesses
 New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
 if (Test-Path -LiteralPath $Python -PathType Leaf) {
@@ -220,7 +219,7 @@ Write-NyxInstallerEvent `
   -Fields @{ component_ready = $true; version = $PackageVersion }
 
 Write-Host ""
-Write-Host "[3/4] Installing/verifying Standard OCR runtime, English model, and Nyx"
+Write-Host "[3/4] Installing/verifying Standard OCR runtime, English model, and SubNyx"
 $OcrComponentsDir = Join-Path $env:LOCALAPPDATA "Nyx-AI-Translator\components\ocr"
 $OcrBootstrap = (
   "from nyx_ai_translator.ocr.components import ensure_standard_windows_ocr; " +
@@ -242,31 +241,20 @@ Write-NyxInstallerEvent `
 
 Write-Host ""
 Write-Host "[4/4] Creating shortcuts"
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot "uninstall-windows-full.ps1") -Destination $InstallRoot -Force
-$Shell = New-Object -ComObject WScript.Shell
-New-Item -ItemType Directory -Path (Split-Path -Parent $StartMenu) -Force | Out-Null
-$Shortcut = $Shell.CreateShortcut($StartMenu)
-$Shortcut.TargetPath = $Gui
-$Shortcut.WorkingDirectory = $InstallRoot
-$Shortcut.Description = "Nyx AI Translator local web interface"
-$Shortcut.Save()
-if ($DesktopShortcut) {
-  $DesktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "Nyx AI Translator.lnk"
-  New-Item -ItemType Directory -Path (Split-Path -Parent $DesktopLink) -Force | Out-Null
-  $Shortcut = $Shell.CreateShortcut($DesktopLink)
-  $Shortcut.TargetPath = $Gui
-  $Shortcut.WorkingDirectory = $InstallRoot
-  $Shortcut.Description = "Nyx AI Translator local web interface"
-  $Shortcut.Save()
+if (-not (Test-Path -LiteralPath $Gui -PathType Leaf)) { throw "SubNyx GUI launcher is missing." }
+foreach ($FileName in @("windows-install-common.ps1", "uninstall-windows-full.ps1")) {
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot $FileName) -Destination $InstallRoot -Force
 }
+Update-NyxShortcut $Shell $StartMenu $InstallRoot -Create
+Update-NyxShortcut $Shell $Desktop $InstallRoot -Create:$DesktopShortcut
 Write-NyxInstallerEvent `
   -Event "installer.completed" `
   -Stage "installation" `
   -Status "completed" `
   -Fields @{ state = "installed"; version = $PackageVersion }
 
-Write-Host "Installed. Launch Nyx AI Translator from the Start menu."
-Write-Host "Or double-click: 2 - Open Nyx Web GUI.cmd"
-Write-Host "Agent CLI: $Venv\Scripts\nyx-translator.exe agent capabilities"
-Write-Host "MCP stdio server: $Venv\Scripts\nyx-translator-mcp.exe"
+Write-Host "Installed. Launch SubNyx from the Start menu."
+Write-Host "Or double-click: 2 - Open SubNyx Web GUI.cmd"
+Write-Host "Agent CLI: $Venv\Scripts\subnyx.exe agent capabilities"
+Write-Host "MCP stdio server: $Venv\Scripts\subnyx-mcp.exe"
 Write-Host "Uninstall script: $InstallRoot\uninstall-windows-full.ps1"

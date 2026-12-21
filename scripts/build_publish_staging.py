@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Nyx's public repository staging tree from an explicit allowlist."""
+"""Build SubNyx's public repository staging tree from an explicit allowlist."""
 
 from __future__ import annotations
 
@@ -16,6 +16,9 @@ from pathlib import Path
 ROOT_FILES = (
     ".dockerignore",
     ".gitignore",
+    "1 - Install SubNyx.cmd",
+    "2 - Open SubNyx Web GUI.cmd",
+    "3 - Open SubNyx CLI Menu.cmd",
     "1 - Install Nyx AI Translator.cmd",
     "2 - Open Nyx Web GUI.cmd",
     "3 - Open Nyx CLI Menu.cmd",
@@ -25,6 +28,7 @@ ROOT_FILES = (
     "LICENSE",
     "MANIFEST.in",
     "Nyx-AI-Translator.py",
+    "SubNyx.py",
     "README.md",
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",

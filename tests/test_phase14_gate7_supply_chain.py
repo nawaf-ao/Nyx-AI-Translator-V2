@@ -81,6 +81,7 @@ def fake_distributions(folder, source, defect=""):
     sdist = {k: v for k, v in files.items() if k.startswith(("nyx_ai_translator/", "agent-skills/", "docs/", "constraints/"))
              or k in {"LICENSE", "README.md", "pyproject.toml", "THIRD_PARTY_NOTICES.md", "MANIFEST.in"}}
     sdist["PKG-INFO"] = metadata
+    sdist["nyx_ai_translator.egg-info/entry_points.txt"] = entry.encode()
     sdist["nyx_ai_translator.egg-info/PKG-INFO"] = metadata
     sdist["setup.cfg"] = b"[egg_info]\ntag_build = \ntag_date = 0\n"
     if defect == "wheel":
@@ -91,6 +92,10 @@ def fake_distributions(folder, source, defect=""):
         wheel[info + "METADATA"] = metadata.replace(b"nyx-ai-translator", b"other-project")
     elif defect == "entry":
         wheel[info + "entry_points.txt"] = b"[console_scripts]\n"
+    elif defect == "sdist-entry":
+        sdist["nyx_ai_translator.egg-info/entry_points.txt"] = entry.replace("subnyx-gui", "other-gui").encode()
+    elif defect == "legacy-entry":
+        wheel[info + "entry_points.txt"] = entry.replace("nyx-translator-mcp", "other-mcp").encode()
     elif defect == "escape":
         wheel["../outside"] = b"unexpected"
     elif defect == "extra":
@@ -283,6 +288,10 @@ def test_candidate_metadata_is_deterministic_and_verifiable(root: Path) -> None:
     first_manifest = builder.build_candidate(source, dist, first)
     second_manifest = builder.build_candidate(source, dist, second)
     assert first_manifest == second_manifest
+    assert first_manifest["product"] == "SubNyx"
+    component = json.loads((first / "sbom.cdx.json").read_bytes())["metadata"]["component"]
+    assert component["name"] == "nyx-ai-translator"
+    assert component["bom-ref"] == f"pkg:pypi/nyx-ai-translator@{project_version()}"
     for name in (
         "candidate-manifest.json",
         "sbom.cdx.json",
@@ -380,11 +389,20 @@ def test_assembly_error_names_check_only(tmp_path, monkeypatch, capsys, defect, 
 
 @pytest.mark.parametrize("defect", ["wheel", "sdist", "metadata", "entry", "escape", "extra", "duplicate", "link",
                                     "ar.json", "event.schema.json", "SKILL.md", "THIRD_PARTY_NOTICES.md",
-                                    "jassub-worker.wasm", "missing-source", "record"])
+                                    "jassub-worker.wasm", "missing-source", "record", "sdist-entry", "legacy-entry"])
 def test_unrelated_package(tmp_path, defect):
     source = sample_source(tmp_path / "src")
     fake_distributions(tmp_path, source, defect)
     with pytest.raises((RuntimeError, ValueError)):
+        builder.build_candidate(source, tmp_path, tmp_path / "candidate")
+
+
+def test_matching_archives_cannot_remove_the_new_command_family(tmp_path):
+    source = sample_source(tmp_path / "src")
+    project = source / "pyproject.toml"
+    project.write_text(project.read_text().replace("subnyx =", "other ="))
+    fake_distributions(tmp_path, source)
+    with pytest.raises(builder.ReleaseCheckError, match="console commands"):
         builder.build_candidate(source, tmp_path, tmp_path / "candidate")
 
 

@@ -244,7 +244,7 @@ function Install-NyxPortableTool {
   $Extracted = Join-Path $DownloadDirectory ([IO.Path]::GetRandomFileName())
   try {
     Invoke-NyxDownloadFile -Uri $Uri -Destination $Archive -ExpectedSha256 $ExpectedSha256 -DisplayName $DisplayName
-    Write-Host "Installing $DisplayName inside Nyx..."
+    Write-Host "Installing $DisplayName inside SubNyx..."
     Expand-Archive -LiteralPath $Archive -DestinationPath $Extracted -Force
     $Executable = Get-ChildItem -LiteralPath $Extracted -Filter $ExecutableName -File -Recurse |
       Select-Object -First 1
@@ -355,4 +355,108 @@ function Ensure-NyxWingetPackage {
     return
   }
   throw "Winget could not install $DisplayName ($PackageId); exit code $ExitCode."
+}
+
+function Assert-NyxAliasAvailability {
+  param([string]$Venv)
+  # The installer adds nothing to PATH. Refuse ambiguous commands and never
+  # let pip overwrite an unrecognized executable in our private Scripts folder.
+  $Site = Join-Path $Venv "Lib\site-packages"
+  foreach ($Name in @("subnyx", "subnyx-gui", "subnyx-mcp")) {
+    $Target = Join-Path $Venv "Scripts\$Name.exe"
+    $Commands = Get-Command $Name -CommandType Application,ExternalScript -All -ErrorAction SilentlyContinue
+    foreach ($Command in $Commands) {
+      if ($Command.Path -ine $Target) {
+        throw "Another $Name command is on PATH. Resolve the conflict before installing SubNyx."
+      }
+    }
+    if (-not (Test-Path -LiteralPath $Target)) { continue }
+    $Item = Get-Item -LiteralPath $Target -Force
+    $Owned = $false
+    if (-not ($Item.PSIsContainer -or $Item.LinkType -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) -and
+        (Test-Path -LiteralPath $Site -PathType Container)) {
+      $Hash = [Security.Cryptography.SHA256]::Create()
+      try {
+        $Digest = [Convert]::ToBase64String($Hash.ComputeHash([IO.File]::ReadAllBytes($Target)))
+        $Expected = "sha256=" + $Digest.TrimEnd('=').Replace('+', '-').Replace('/', '_')
+      } finally {
+        $Hash.Dispose()
+      }
+      foreach ($Package in (Get-ChildItem -LiteralPath $Site -Directory -Filter "nyx_ai_translator-*.dist-info")) {
+        $Record = Join-Path $Package.FullName "RECORD"
+        if (-not (Test-Path -LiteralPath $Record -PathType Leaf)) { continue }
+        $Rows = Import-Csv -LiteralPath $Record -Header File,Digest,Size -Encoding UTF8
+        foreach ($Row in $Rows) {
+          if ($Row.File.Replace('\', '/') -ieq "../../Scripts/$Name.exe" -and $Row.Digest -ceq $Expected) {
+            $Owned = $true
+          }
+        }
+      }
+    }
+    if (-not $Owned) { throw "Cannot verify ownership of $Name.exe in the isolated runtime." }
+  }
+}
+
+function Test-NyxShortcut {
+  param($Shell, [string]$Path, [string]$InstallRoot)
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+  $Item = Get-Item -LiteralPath $Path -Force
+  if ($Item.LinkType -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+  # Do not mistake a locked or inaccessible link for an unowned one and
+  # accidentally leave a duplicate on upgrade or an orphan on uninstall.
+  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+  $Probe.Dispose()
+  try {
+    $Link = $Shell.CreateShortcut($Path)
+    $Name = [IO.Path]::GetFileNameWithoutExtension($Path)
+    return (
+      $Name -in @("SubNyx", "Nyx AI Translator") -and
+      $Link.Description -ceq "$Name local web interface" -and
+      $Link.TargetPath -ieq (Join-Path $InstallRoot "runtime\Scripts\nyx-translator-gui.exe") -and
+      $Link.WorkingDirectory -ieq $InstallRoot -and
+      -not $Link.Arguments
+    )
+  } catch {
+    return $false
+  }
+}
+
+function Update-NyxShortcut {
+  param($Shell, [string]$Folder, [string]$InstallRoot, [switch]$Create, [switch]$Uninstall, [switch]$CheckOnly)
+  if (-not $Folder) { return }
+  $Current = Join-Path $Folder "SubNyx.lnk"
+  $Legacy = Join-Path $Folder "Nyx AI Translator.lnk"
+  if ($Uninstall) {
+    foreach ($Path in @($Current, $Legacy)) {
+      if (Test-NyxShortcut $Shell $Path $InstallRoot) {
+        Remove-Item -LiteralPath $Path -Force -ErrorAction Stop
+      }
+    }
+    return
+  }
+  # A repair without -DesktopShortcut must still migrate a prior desktop link.
+  $Migrate = Test-NyxShortcut $Shell $Legacy $InstallRoot
+  if (-not ($Create -or $Migrate)) { return }
+  if (Test-Path -LiteralPath $Current) {
+    if (-not (Test-NyxShortcut $Shell $Current $InstallRoot)) {
+      throw "An unrelated SubNyx.lnk already exists in $Folder. No shortcut was replaced."
+    }
+  } elseif (-not $CheckOnly) {
+    [void][IO.Directory]::CreateDirectory($Folder)
+    # Publish without replacement even if another shortcut appeared during setup.
+    $Temp = Join-Path $Folder ([Guid]::NewGuid().ToString("N") + ".lnk")
+    try {
+      $Link = $Shell.CreateShortcut($Temp)
+      $Link.TargetPath = Join-Path $InstallRoot "runtime\Scripts\nyx-translator-gui.exe"
+      $Link.WorkingDirectory = $InstallRoot
+      $Link.Description = "SubNyx local web interface"
+      $Link.Save()
+      [IO.File]::Move($Temp, $Current)
+    } finally {
+      if (Test-Path -LiteralPath $Temp) { Remove-Item -LiteralPath $Temp -Force }
+    }
+  }
+  if (-not $CheckOnly -and $Migrate -and (Test-NyxShortcut $Shell $Legacy $InstallRoot)) {
+    Remove-Item -LiteralPath $Legacy -Force -ErrorAction Stop
+  }
 }

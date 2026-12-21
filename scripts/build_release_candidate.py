@@ -28,6 +28,11 @@ else:
 
 
 SCHEMA_VERSION = 2
+EXPECTED_SCRIPTS = {
+    prefix + suffix: f"nyx_ai_translator.{module}:main"
+    for prefix in ("subnyx", "nyx-translator")
+    for suffix, module in (("", "cli"), ("-gui", "gui.launcher"), ("-mcp", "agent.mcp_server"))
+}
 METADATA_FILES = (
     "candidate-manifest.json",
     "sbom.cdx.json",
@@ -110,6 +115,15 @@ def _package_metadata(data: bytes, version: str) -> None:
         raise ReleaseCheckError("distribution identity mismatch")
 
 
+def _check_entry_points(data: bytes, kind: str) -> None:
+    scripts = configparser.ConfigParser(interpolation=None)
+    scripts.optionxform = str
+    scripts.read_string(data.decode())
+    if (scripts.defaults() or scripts.sections() != ["console_scripts"]
+            or dict(scripts["console_scripts"]) != EXPECTED_SCRIPTS):
+        raise ReleaseCheckError(f"wrong {kind} entry points")
+
+
 def _wheel_record(files: dict[str, bytes], record: str) -> None:
     remaining = set(files)
     for path, digest, size in csv.reader(StringIO(files[record].decode("utf-8"))):
@@ -126,7 +140,7 @@ def _wheel_record(files: dict[str, bytes], record: str) -> None:
 
 
 def _sdist_sources(source: set[str], manifest: bytes) -> set[str]:
-    # Nyx uses two MANIFEST.in directives in addition to setuptools defaults.
+    # SubNyx uses two MANIFEST.in directives in addition to setuptools defaults.
     required = {"pyproject.toml", "README.md", "MANIFEST.in", "LICENSE"}
     for line in manifest.decode().splitlines():
         words = line.split()
@@ -191,6 +205,9 @@ def inspect_distributions(folder: Path, version: str, entries: list[dict[str, An
     project = tomllib.loads(sdist["pyproject.toml"].decode())
     if project["project"]["name"] != "nyx-ai-translator" or project["project"]["version"] != version:
         raise ReleaseCheckError("packaged project identity mismatch")
+    if project["project"].get("scripts") != EXPECTED_SCRIPTS:
+        raise ReleaseCheckError("wrong packaged console commands")
+    _check_entry_points(sdist.get("nyx_ai_translator.egg-info/entry_points.txt", b""), "sdist")
     payload = {name: name for name in package}
     for dest, paths in project["tool"]["setuptools"]["data-files"].items():
         for path in paths:
@@ -211,11 +228,7 @@ def inspect_distributions(folder: Path, version: str, entries: list[dict[str, An
     header = BytesParser().parsebytes(wheel[info + "WHEEL"])
     if header.get_all("Tag") != ["py3-none-any"] or header.get("Root-Is-Purelib") != "true":
         raise ReleaseCheckError("wrong wheel target")
-    scripts = configparser.ConfigParser(interpolation=None)
-    scripts.optionxform = str
-    scripts.read_string(wheel[info + "entry_points.txt"].decode())
-    if scripts.sections() != ["console_scripts"] or dict(scripts["console_scripts"]) != project["project"]["scripts"]:
-        raise ReleaseCheckError("wrong wheel entry points")
+    _check_entry_points(wheel[info + "entry_points.txt"], "wheel")
     _wheel_record(wheel, info + "RECORD")
     return _constraint_components(sdist["constraints/release.txt"].decode())
 
@@ -224,7 +237,7 @@ def candidate_metadata(version, source_entries, artifact_entries, components):
     source_digest = _tree_digest(source_entries)
     manifest = {
         "schema_version": SCHEMA_VERSION,
-        "product": "Nyx AI Translator",
+        "product": "SubNyx",
         "version": version,
         "source_tree_sha256": source_digest,
         "source_files": source_entries,

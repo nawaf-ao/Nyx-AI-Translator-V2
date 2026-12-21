@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a Nyx candidate's hashes, source identity, content, and provenance."""
+"""Verify a SubNyx candidate's hashes, source identity, content, and provenance."""
 
 from __future__ import annotations
 
