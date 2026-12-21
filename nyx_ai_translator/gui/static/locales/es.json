@@ -1884,7 +1884,7 @@
     "Value": "Valor",
     "Video file": "Archivo de video",
     "Vietnamese": "Vietnamita",
-    "Visible credit shown at the top for the first three seconds when Nyx credit is enabled. The default is: Translated By Nyx Translator. It is inserted locally and does not use provider tokens.": "Crédito visible arriba durante los primeros tres segundos si está activado el crédito de Nyx. Texto predeterminado: Translated By Nyx Translator. Se inserta localmente sin consumir tokens del proveedor.",
+    "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.": "Si activas el crédito, aparece en la parte superior durante los tres primeros segundos. SubNyx lo añade de forma local sin consumir tokens del proveedor.",
     "Wait between requests (seconds)": "Espera entre solicitudes (segundos)",
     "Waiting for your connected agent": "Esperando a tu agente conectado",
     "Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.": "Mira el video con sus subtítulos, detecta problemas y corrígelos al instante. Nyx guarda los cambios en una copia independiente.",

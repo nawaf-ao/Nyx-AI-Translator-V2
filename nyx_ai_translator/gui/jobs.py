@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, MutableSequence, Sequence
 
 from nyx_ai_translator import core
+from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, saved_credit_text
 from nyx_ai_translator.storage import leases, publication, recovery
 from nyx_ai_translator.agent.exchange import AgentExchangePending, AgentTranslationExchange
 from nyx_ai_translator.agent.security import AgentPathPolicy, current_policy, validate_artifact_kind
@@ -1547,7 +1548,9 @@ class GuiJobService:
                 if spec.translator_note == "auto"
                 else spec.translator_note == "on"
             ),
-            "translator_note_text": spec.translator_note_text or general.get("translator_note_text") or core.DEFAULT_TRANSLATOR_NOTE,
+            "translator_note_text": spec.translator_note_text or saved_credit_text(
+                general.get("translator_note_text") or DEFAULT_TRANSLATOR_NOTE
+            ),
         })
         existing_ocr = dict(result.get("ocr") or {})
         result["ocr"] = {

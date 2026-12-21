@@ -1884,7 +1884,7 @@
     "Value": "Værdi",
     "Video file": "Videofil",
     "Vietnamese": "Vietnamesisk",
-    "Visible credit shown at the top for the first three seconds when Nyx credit is enabled. The default is: Translated By Nyx Translator. It is inserted locally and does not use provider tokens.": "Synlig kreditering øverst i de første tre sekunder, når Nyx-kreditering er aktiveret. Standarden er: Translated By Nyx Translator. Den indsættes lokalt uden udbydertokens.",
+    "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.": "Når krediteringen er slået til, vises den øverst i de første tre sekunder. SubNyx tilføjer den lokalt uden at bruge udbyderens tokens.",
     "Wait between requests (seconds)": "Ventetid mellem anmodninger (sekunder)",
     "Waiting for your connected agent": "Venter på din tilsluttede agent",
     "Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.": "Se videoen med undertekster, find problemer, og ret dem med det samme. Nyx gemmer ændringerne som en separat kopi.",

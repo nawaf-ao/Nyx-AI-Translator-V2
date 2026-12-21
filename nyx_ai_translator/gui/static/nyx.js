@@ -403,7 +403,7 @@ const FIELD_HELP = {
   checkpointDir: "Folder for resumable checkpoint files. Leave empty for Nyx's default beside the run metadata, or browse to a dedicated local folder.",
   artifactDirectory: "Optional folder for JSON reports, token estimates, and review CSV files. Translated SRT/ASS/VTT output remains beside its source, and OCR caches remain Nyx-managed.",
   translatorNote: "Controls whether a short Nyx attribution cue/comment is added. Auto follows the selected defaults; this is local and costs no tokens.",
-  translatorNoteText: "Visible credit shown at the top for the first three seconds when Nyx credit is enabled. The default is: Translated By Nyx Translator. It is inserted locally and does not use provider tokens.",
+  translatorNoteText: "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.",
   reviewCsv: "Writes a cue-by-cue CSV containing source, translation, and QA status for spreadsheet review. No extra provider tokens.",
   reviewHtml: "Writes a local HTML batch review report when the workflow supports it. No file is uploaded and no extra provider tokens are used.",
   openrouterSort: "Asks OpenRouter to prefer routes by price, throughput, or latency. Default leaves routing to OpenRouter. This applies only to OpenRouter.",
@@ -1023,7 +1023,9 @@ function populateSettings(settings) {
   $("#settingsCharacterNames").value = settings.character_name_style || "auto";
   $("#settingsOverwrite").checked = settings.overwrite;
   $("#settingsTranslatorNote").checked = settings.translator_note;
-  $("#settingsTranslatorNoteText").value = settings.translator_note_text;
+  const credit = $("#settingsTranslatorNoteText");
+  credit.value = settings.translator_note_text;
+  credit.dataset.initial = credit.value;
   $("#settingsReviewCsv").checked = settings.review_csv;
   $("#settingsReviewHtml").checked = settings.review_html;
   $("#settingsReportJson").checked = settings.report_json;
@@ -1125,6 +1127,7 @@ async function loadSettings(apply = false) {
 function settingsPayload() {
   const model = $("#settingsModel");
   const edited = model.dataset.provider === $("#settingsProvider").value && model.value.trim() !== model.dataset.initial;
+  const credit = $("#settingsTranslatorNoteText");
   return {
     default_provider: $("#settingsProvider").value,
     ...(edited ? {default_model:model.value.trim()} : {}),
@@ -1135,7 +1138,7 @@ function settingsPayload() {
     character_name_style: $("#settingsCharacterNames").value,
     overwrite: $("#settingsOverwrite").checked,
     translator_note: $("#settingsTranslatorNote").checked,
-    translator_note_text: $("#settingsTranslatorNoteText").value,
+    ...(credit.value === credit.dataset.initial ? {} : {translator_note_text:credit.value}),
     review_csv: $("#settingsReviewCsv").checked,
     review_html: $("#settingsReviewHtml").checked,
     report_json: $("#settingsReportJson").checked,

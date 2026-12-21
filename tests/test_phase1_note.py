@@ -116,6 +116,6 @@ def test_translate_subtitle_file_can_add_signature_note(tmp_path, monkeypatch):
     out = nyx.translate_subtitle_file(sub, "en", "ar", "free", cfg, overwrite=True)
 
     text = out.read_text(encoding="utf-8")
-    assert "Translated By Nyx Translator" in text
+    assert DEFAULT_TRANSLATOR_NOTE in text
     assert "00:00:00,000 --> 00:00:03,000" in text
     assert "مرحبا" in text

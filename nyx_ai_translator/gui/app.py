@@ -850,7 +850,7 @@ def create_app(
                 raise ValueError("unknown default provider route")
             incoming["default_provider"] = canonical
             incoming.setdefault("default_model", cfg.get("providers", {}).get(canonical, {}).get("model") or "")
-            GuiDefaults.from_mapping(incoming).apply(cfg)
+            GuiDefaults.from_mapping(incoming).apply(cfg, update_credit_text="translator_note_text" in incoming)
             runtime.config_saver(cfg)
             return GuiDefaults.from_config(cfg).as_dict()
         except Exception as exc:

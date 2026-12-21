@@ -61,7 +61,8 @@ def test_marker_only_in_formats_that_support_metadata():
                               "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,أ\n")):
         out = add_translator_note_to_output(text, fmt, visible=False)
         assert (NYX_TRANSLATION_METADATA in out) == (fmt == "ass")
-        assert "Translated By Nyx" not in out and "nyx-translator-credit" not in out
+        assert core.DEFAULT_TRANSLATOR_NOTE not in out and "nyx-translator-credit" not in out
+        assert "Translated By Nyx" not in out
         assert add_translator_note_to_output(out, fmt, visible=False) == out  # idempotent
 
 
@@ -71,7 +72,8 @@ def test_credit_off_output_is_recognised_as_nyx_output(tmp_path, monkeypatch):
     source.write_text(_srt(ENGLISH), encoding="utf-8")
     out = core.translate_subtitle_file(source, "en", "ar", "openrouter", _cfg(), resume=False)
     text = out.read_text(encoding="utf-8-sig")
-    assert NYX_TRANSLATION_METADATA not in text and "Translated By Nyx" not in text
+    assert NYX_TRANSLATION_METADATA not in text and core.DEFAULT_TRANSLATOR_NOTE not in text
+    assert "Translated By Nyx" not in text
     doc = core.parse_subtitle_text(text, ".srt")
     assert len(doc.units) == 3
     assert core.subtitle_preflight(text, doc).warnings == ()

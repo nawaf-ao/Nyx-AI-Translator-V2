@@ -131,4 +131,4 @@ def test_main_translator_note_cli_enables_signature(monkeypatch, tmp_path, capsy
 
     assert rc == 0
     out_path = Path(capsys.readouterr().out.strip())
-    assert "Translated By Nyx Translator" in out_path.read_text(encoding="utf-8")
+    assert nyx.DEFAULT_TRANSLATOR_NOTE in out_path.read_text(encoding="utf-8")

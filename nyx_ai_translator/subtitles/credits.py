@@ -10,14 +10,24 @@ from nyx_ai_translator.models import SubtitleDocument
 
 METADATA = "NYX-TRANSLATION: generated-by=Nyx AI Translator; schema=1"
 
-DEFAULT_TRANSLATOR_NOTE = "Translated By Nyx Translator"
-LEGACY_DEFAULT_TRANSLATOR_NOTES = frozenset({"Translated by Nyx-AI-Translator", "Translated By Nyx-AI-Translator"})
+DEFAULT_TRANSLATOR_NOTE = "Translated by SubNyx"
+# Shipped labels are also permanent, case-sensitive signatures in existing files.
+LEGACY_DEFAULT_TRANSLATOR_NOTES = frozenset({
+    "Translated by Nyx-AI-Translator",
+    "Translated By Nyx-AI-Translator",
+    "Translated By Nyx Translator",
+})
 PORTABLE = LEGACY_DEFAULT_TRANSLATOR_NOTES | {DEFAULT_TRANSLATOR_NOTE}
 OPENING = "0\n00:00:00,000 --> 00:00:03,000\n" + r"{\an8}"
 RECEIPT_LIMIT = 2048
 # Concurrent first opens on DrivePool can admit two threads to the same update.
 # Serialize local writers before opening the shared cross-process lease.
 _RECEIPT_WRITE_LOCK = threading.Lock()
+
+
+def saved_credit_text(text: str) -> str:
+    """Resolve a saved preference only. Explicit job labels are always literal."""
+    return DEFAULT_TRANSLATOR_NOTE if isinstance(text, str) and text.strip() in PORTABLE else text
 
 
 def receipt_path() -> Path:

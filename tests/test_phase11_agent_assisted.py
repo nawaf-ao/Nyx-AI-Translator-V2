@@ -384,7 +384,7 @@ def test_phase11_real_pipeline_waits_for_agent_then_rebuilds_srt(
     document = parse_subtitle_text(output.read_text(encoding="utf-8-sig"), ".srt")
     assert [
         unit.text for unit in document.units
-        if "Translated By Nyx Translator" not in unit.text
+        if core.DEFAULT_TRANSLATOR_NOTE not in unit.text
     ] == list(translations.values())
     assert output.read_bytes().startswith(b"\xef\xbb\xbf")
     harness.join()

@@ -191,7 +191,7 @@ def test_pipeline_applies_reflow_locally_and_records_trace(
     rebuilt = output.read_text(encoding="utf-8-sig")
     dialogue = next(
         unit for unit in parse_subtitle_text(rebuilt, ".srt").units
-        if "Translated By Nyx Translator" not in unit.original_text
+        if core.DEFAULT_TRANSLATOR_NOTE not in unit.original_text
     )
     assert "\n" in dialogue.original_text
     assert trace["target_reflow"]["enabled"] is True

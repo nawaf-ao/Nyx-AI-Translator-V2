@@ -579,35 +579,32 @@ def _validated_saved_config(path: Path) -> tuple[dict[str, Any], int]:
     return migrated, version
 
 
+def _stored_defaults() -> dict[str, Any]:
+    # Keep missing credits absent during schema, backup and vault migrations.
+    cfg = default_config()
+    del cfg["general"]["translator_note_text"]
+    return cfg
+
+
 def load_config() -> dict[str, Any]:
     p = config_path()
-    cfg = default_config()
+    cfg = _stored_defaults()
     if p.exists():
         try:
             saved, source_version = _validated_saved_config(p)
-            saved_general = saved.setdefault("general", {})
-            migrated_translator_note = isinstance(saved_general, dict) and (
-                str(saved_general.get("translator_note_text") or "").strip()
-                in LEGACY_DEFAULT_TRANSLATOR_NOTES
-            )
-            if migrated_translator_note:
-                saved_general["translator_note_text"] = DEFAULT_TRANSLATOR_NOTE
             cfg = deep_merge(cfg, saved)
-            needs_config_write = (
-                source_version != CONFIG_SCHEMA_VERSION or migrated_translator_note
-            )
             try:
                 migrated, names = credential_store.migrate_plaintext_credentials(
                     cfg, saved
                 )
                 if names:
-                    cfg = deep_merge(default_config(), migrated)
+                    cfg = deep_merge(_stored_defaults(), migrated)
                     _save_config_pair(p, cfg)
                     cfg.setdefault("_runtime", {})["credential_migration"] = {
                         "providers": list(names),
                         "status": "migrated-to-system-vault",
                     }
-                elif needs_config_write:
+                elif source_version != CONFIG_SCHEMA_VERSION:
                     _write_config_payload(p, cfg)
             except credential_store.CredentialStoreError as exc:
                 cfg.setdefault("_runtime", {})["credential_warning"] = str(exc)
@@ -623,7 +620,7 @@ def load_config() -> dict[str, Any]:
             backup = config_backup_path(p)
             try:
                 recovered, _source_version = _validated_saved_config(backup)
-                cfg = deep_merge(default_config(), recovered)
+                cfg = deep_merge(_stored_defaults(), recovered)
                 _save_config_pair(p, cfg)
                 message = (
                     f"Nyx recovered invalid configuration at {p} from "
@@ -645,6 +642,7 @@ def load_config() -> dict[str, Any]:
     # Keep raw settings through automatic version, backup and vault migrations.
     # Subsequent GUI loads must still see the warning until settings are saved.
     affected = _validate_settings(cfg, stored=True)
+    _resolve_saved_credit(cfg)
     migrated_defaults = provider_routing.migrate_automatic_default(cfg)
     if affected or migrated_defaults:
         message = "Invalid saved settings. Affected permissions disabled. " if affected else ""
@@ -661,6 +659,17 @@ def load_config() -> dict[str, Any]:
         )
     apply_env_overrides(cfg)
     return cfg
+
+
+def _resolve_saved_credit(cfg: dict[str, Any]) -> None:
+    general = cfg["general"]
+    if "translator_note_text" not in general:
+        general["translator_note_text"] = DEFAULT_TRANSLATOR_NOTE
+        return
+    raw = general["translator_note_text"]
+    general["translator_note_text"] = credits.saved_credit_text(raw)
+    if general["translator_note_text"] == DEFAULT_TRANSLATOR_NOTE:
+        cfg.setdefault("_runtime", {})["stored_translator_note"] = raw
 
 
 def _write_config_payload(
@@ -704,7 +713,18 @@ def _save_config_pair(path: Path, cfg: dict[str, Any]) -> None:
 
 
 def save_config(cfg: dict[str, Any]) -> None:
-    if not cfg.get("_runtime", {}).get("refresh_config_backup"):
+    runtime = cfg.get("_runtime", {})
+    general = cfg.get("general")
+    if isinstance(general, dict) and general.get("translator_note_text") == DEFAULT_TRANSLATOR_NOTE:
+        # Restore the exact spelling for older versions. Fresh profiles inherit
+        # the installed version's default by leaving the preference absent.
+        general = general.copy()
+        if "stored_translator_note" in runtime:
+            general["translator_note_text"] = runtime["stored_translator_note"]
+        else:
+            general.pop("translator_note_text")
+        cfg = {**cfg, "general": general}
+    if not runtime.get("refresh_config_backup"):
         return _write_config_payload(config_path(), credential_store.prepare_for_persistence(cfg))
     _save_config_pair(config_path(), cfg)
     cfg["_runtime"].pop("refresh_config_backup")
@@ -764,7 +784,7 @@ def import_transferable_settings(
     if any(name in encoded for name in forbidden):
         raise ValueError("credentials and vault references cannot be imported")
     _validate_settings(payload, stored=False)
-    imported = {
+    imported: dict[str, Any] = {
         "schema_version": CONFIG_SCHEMA_VERSION,
         "general": copy.deepcopy(payload.get("general") or {}),
         "ocr": copy.deepcopy(payload.get("ocr") or {}),
@@ -772,7 +792,10 @@ def import_transferable_settings(
     }
     cfg = copy.deepcopy(current or default_config())
     credential_store.validate_import_endpoints(cfg, imported["providers"])
-    return deep_merge(cfg, imported)
+    result = deep_merge(cfg, imported)
+    if "translator_note_text" in imported["general"]:
+        _resolve_saved_credit(result)
+    return result
 
 
 def apply_env_overrides(cfg: dict[str, Any]) -> None:

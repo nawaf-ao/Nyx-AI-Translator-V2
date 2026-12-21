@@ -62,7 +62,7 @@ def test_default_and_legacy_configuration_migrate_atomically(
     assert json.loads(core.config_backup_path(path).read_text(encoding="utf-8")) == legacy
 
 
-def test_legacy_default_credit_text_migrates_but_custom_credit_is_preserved(
+def test_legacy_default_credit_is_resolved_in_memory_but_custom_credit_is_preserved(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -77,7 +77,7 @@ def test_legacy_default_credit_text_migrates_but_custom_credit_is_preserved(
     assert migrated["general"]["translator_note_text"] == core.DEFAULT_TRANSLATOR_NOTE
     assert json.loads(path.read_text(encoding="utf-8"))["general"][
         "translator_note_text"
-    ] == core.DEFAULT_TRANSLATOR_NOTE
+    ] == "Translated by Nyx-AI-Translator"
 
     custom = core.default_config()
     custom["general"]["translator_note_text"] = "My studio credit"

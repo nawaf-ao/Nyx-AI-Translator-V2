@@ -1884,7 +1884,7 @@
     "Value": "Giá trị",
     "Video file": "Tệp video",
     "Vietnamese": "Tiếng Việt",
-    "Visible credit shown at the top for the first three seconds when Nyx credit is enabled. The default is: Translated By Nyx Translator. It is inserted locally and does not use provider tokens.": "Dòng ghi công hiện phía trên trong ba giây đầu khi bật ghi công Nyx. Mặc định là Translated By Nyx Translator. Chèn trên máy, không tốn token nhà cung cấp.",
+    "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.": "Khi được bật, dòng ghi công xuất hiện ở phía trên trong ba giây đầu tiên. SubNyx thêm dòng này trên máy mà không dùng token của nhà cung cấp.",
     "Wait between requests (seconds)": "Đợi giữa yêu cầu (giây)",
     "Waiting for your connected agent": "Đang chờ tác nhân đã kết nối của bạn",
     "Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.": "Xem video cùng phụ đề, tìm vấn đề và sửa ngay. Nyx lưu thay đổi thành bản riêng.",

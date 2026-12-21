@@ -8,6 +8,7 @@ from typing import Any, Mapping
 from nyx_ai_translator.gui.contracts import InlineStyleCleanup, validate_switches
 from nyx_ai_translator.pipeline.qa import RTL_INLINE_STYLE_CLEANUP_MODES
 from nyx_ai_translator.providers.routing import normalize_provider_alias
+from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, saved_credit_text
 
 
 QUALITY_CHOICES = {"fast", "balanced", "refined", "best"}
@@ -27,7 +28,7 @@ class GuiDefaults:
     character_name_style: str = "auto"
     rtl_inline_style_cleanup: InlineStyleCleanup = "remove"
     rtl_ass_auto_direction: bool = True
-    translator_note_text: str = "Translated By Nyx Translator"
+    translator_note_text: str = DEFAULT_TRANSLATOR_NOTE
     review_csv: bool = False
     review_html: bool = False
     report_json: bool = True
@@ -110,7 +111,7 @@ class GuiDefaults:
             character_name_style=str(general.get("character_name_style", "auto")),
             rtl_inline_style_cleanup=general.get("rtl_inline_style_cleanup", "remove"),
             rtl_ass_auto_direction=general.get("rtl_ass_auto_direction") is not False,
-            translator_note_text=str(general.get("translator_note_text") or "Translated By Nyx Translator"),
+            translator_note_text=saved_credit_text(str(general.get("translator_note_text") or DEFAULT_TRANSLATOR_NOTE)),
             review_csv=general.get("default_review_csv", False) is True,
             review_html=general.get("default_review_html", False) is True,
             report_json=general.get("default_report_json") is not False,
@@ -127,8 +128,10 @@ class GuiDefaults:
             ocr_keep_intermediate=ocr.get("keep_intermediate") is not False,
         )
 
-    def apply(self, cfg: dict[str, Any]) -> dict[str, Any]:
+    def apply(self, cfg: dict[str, Any], *, update_credit_text: bool = True) -> dict[str, Any]:
         general = cfg.setdefault("general", {})
+        if update_credit_text:
+            general["translator_note_text"] = self.translator_note_text
         general.update({
             "default_provider": self.default_provider,
             "default_source_language": self.source_language,
@@ -139,7 +142,6 @@ class GuiDefaults:
             "character_name_style": self.character_name_style,
             "rtl_inline_style_cleanup": self.rtl_inline_style_cleanup,
             "rtl_ass_auto_direction": self.rtl_ass_auto_direction,
-            "translator_note_text": self.translator_note_text,
             "default_review_csv": self.review_csv,
             "default_review_html": self.review_html,
             "default_report_json": self.report_json,

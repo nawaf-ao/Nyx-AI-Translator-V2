@@ -1884,7 +1884,7 @@
     "Value": "Nilai",
     "Video file": "Berkas video",
     "Vietnamese": "Vietnam",
-    "Visible credit shown at the top for the first three seconds when Nyx credit is enabled. The default is: Translated By Nyx Translator. It is inserted locally and does not use provider tokens.": "Kredit terlihat di bagian atas selama tiga detik pertama jika kredit Nyx diaktifkan. Teks bawaan: Translated By Nyx Translator. Disisipkan secara lokal tanpa menggunakan token penyedia.",
+    "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.": "Jika diaktifkan, kredit muncul di bagian atas selama tiga detik pertama. SubNyx menambahkannya secara lokal tanpa menggunakan token penyedia.",
     "Wait between requests (seconds)": "Jeda antarpermintaan (detik)",
     "Waiting for your connected agent": "Menunggu agen Anda yang terhubung",
     "Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.": "Tonton video beserta subtitelnya, temukan masalah, dan langsung perbaiki. Nyx menyimpan perubahan Anda sebagai salinan terpisah.",

@@ -124,12 +124,13 @@ def test_clear_removes_system_and_runtime_copies() -> None:
     assert cfg["providers"]["openai"]["api_key_present"] is False
 
 
+@pytest.mark.parametrize("general", [{}, {"translator_note_text": " Translated By Nyx Translator "}])
 def test_load_config_migrates_temp_plaintext_without_writing_secret(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, general: dict,
 ) -> None:
     config_file = tmp_path / "config.json"
     config_file.write_text(
-        json.dumps({"providers": {"openrouter": {"api_key": "legacy-temp"}}}),
+        json.dumps({"general": general, "providers": {"openrouter": {"api_key": "legacy-temp"}}}),
         encoding="utf-8",
     )
     store = FakeStore()
@@ -141,6 +142,9 @@ def test_load_config_migrates_temp_plaintext_without_writing_secret(
 
     saved = json.loads(config_file.read_text(encoding="utf-8"))
     backup = json.loads(core.config_backup_path(config_file).read_text(encoding="utf-8"))
+    assert cfg["general"]["translator_note_text"] == core.DEFAULT_TRANSLATOR_NOTE
+    for payload in (saved, backup):
+        assert {k: v for k, v in payload["general"].items() if k == "translator_note_text"} == general
     assert saved["providers"]["openrouter"]["api_key"] == ""
     assert backup["providers"]["openrouter"]["api_key"] == ""
     assert "legacy-temp" not in config_file.read_text(encoding="utf-8")
