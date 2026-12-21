@@ -135,20 +135,22 @@ def test_packaging_metadata_and_windows_full_scripts_exist() -> None:
     assert "Winget, Docker, and Node.js are not required" in standard
     assert "winget install" not in standard
     assert "Invoke-Expression" not in standard
-    assert "[gui,ocr,agent]" in full and "WScript.Shell" in full
+    assert "[gui,ocr,agent]" in full and "New-NyxShortcutShell" in full
+    assert "IShellLinkW" in install_common
     assert "nyx-ai-translator-source-" in full
-    assert "function Stop-NyxInstalledProcesses" in full
-    assert "Get-CimInstance Win32_Process" in full
+    assert "function Stop-NyxInstalledProcesses" in install_common
+    assert "Get-CimInstance Win32_Process" in install_common
     assert '"nyx-translator-gui.exe"' in full
     assert '"subnyx-gui.exe"' in full
-    assert '$NyxProcessNames -contains ($_.ProcessName + ".exe")' in full
-    assert '$_.Path.StartsWith($InstallPrefix,' in full
-    assert 'Closing $(@($Processes).Count) running SubNyx process(es)' in full
-    assert "foreach ($Attempt in 1..20)" in full
-    assert "Stop-NyxInstalledProcesses\nNew-Item -ItemType Directory" in full
+    assert '$Targets -contains $Process.Path' in install_common
+    assert '$Redirectors[[int]$Child.ParentProcessId]' in install_common
+    assert 'Closing $(@($Processes).Count) running SubNyx process(es)' in install_common
+    assert "foreach ($Attempt in 1..20)" in install_common
+    assert "Stop-NyxInstalledProcesses $InstallRoot\nNew-Item -ItemType Directory" in full
+    assert uninstall.index("Stop-NyxInstalledProcesses $InstallRoot") < uninstall.index("Remove-Item -LiteralPath $InstallRoot")
     assert "Repairing the existing isolated Python runtime" in full
     assert "Test-Path -LiteralPath $Python -PathType Leaf" in full
-    assert "its isolated runtime is locked" in full
+    assert "its isolated runtime is locked" in install_common
     assert 'Copy-Item `\n    -LiteralPath (Join-Path $PSScriptRoot "nyx_ai_translator")' in full
     assert '"THIRD_PARTY_NOTICES.md"' in full
     assert '"$BuildSource[gui,ocr,agent]"' in full

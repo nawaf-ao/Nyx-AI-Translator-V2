@@ -7,7 +7,6 @@ $ErrorActionPreference = "Stop"
 $InstallRoot = Join-Path $env:LOCALAPPDATA "Programs\Nyx-AI-Translator"
 $Venv = Join-Path $InstallRoot "runtime"
 $Python = Join-Path $Venv "Scripts\python.exe"
-$Gui = Join-Path $Venv "Scripts\nyx-translator-gui.exe"
 $ToolsRoot = Join-Path $InstallRoot "tools"
 $FfmpegRoot = Join-Path $ToolsRoot "ffmpeg"
 $MkvToolNixRoot = Join-Path $ToolsRoot "mkvtoolnix"
@@ -48,55 +47,6 @@ function Invoke-Checked {
   if ($ExitCode -ne 0) { throw "$FilePath failed with exit code $ExitCode" }
 }
 
-function Stop-NyxInstalledProcesses {
-  if (-not (Test-Path -LiteralPath $InstallRoot)) { return }
-  $InstallPrefix = [IO.Path]::GetFullPath($InstallRoot) + "\"
-  $NyxProcessNames = @(
-    "nyx-translator.exe", "nyx-translator-gui.exe", "nyx-translator-mcp.exe",
-    "subnyx.exe", "subnyx-gui.exe", "subnyx-mcp.exe"
-  )
-  # A launcher in another environment can have the same name. Require the
-  # private install path even when CIM does not expose the executable path.
-  $Processes = @(
-    Get-Process -ErrorAction SilentlyContinue |
-      Where-Object {
-        $NyxProcessNames -contains ($_.ProcessName + ".exe") -and
-        $_.Path -and $_.Path.StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase)
-      } |
-      ForEach-Object {
-        [pscustomobject]@{ ProcessId = $_.Id; Name = $_.ProcessName }
-      }
-    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-      Where-Object {
-        $_.ProcessId -ne $PID -and (
-          ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase)) -or
-          ($_.CommandLine -and $_.CommandLine.TrimStart('"').StartsWith($InstallPrefix, [StringComparison]::OrdinalIgnoreCase))
-        )
-      }
-  ) | Sort-Object ProcessId -Unique
-  if (-not $Processes) { return }
-
-  Write-Host "Closing $(@($Processes).Count) running SubNyx process(es) before reinstall/repair..."
-  foreach ($Process in $Processes) {
-    Stop-Process -Id $Process.ProcessId -Force -ErrorAction SilentlyContinue
-  }
-  $Remaining = @($Processes)
-  foreach ($Attempt in 1..20) {
-    Start-Sleep -Milliseconds 250
-    $Remaining = @(
-      $Processes |
-        Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
-    )
-    if (-not $Remaining) { break }
-  }
-  if ($Remaining) {
-    throw (
-      "SubNyx is still running and its isolated runtime is locked. " +
-      "Close SubNyx, then run the installer again."
-    )
-  }
-}
-
 Write-Host "SubNyx Windows Full setup"
 Write-Host "Installs an isolated Python environment with GUI, Standard OCR, and agent integration dependencies."
 Write-Host "Docker and Node.js are not required."
@@ -110,7 +60,7 @@ Write-Host "[1/4] Installing/checking requirements"
 
 Update-NyxProcessPath
 Assert-NyxAliasAvailability $Venv
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 Update-NyxShortcut $Shell $StartMenu $InstallRoot -Create -CheckOnly
 Update-NyxShortcut $Shell $Desktop $InstallRoot -Create:$DesktopShortcut -CheckOnly
 $PythonRuntime = Get-NyxSupportedPython
@@ -163,7 +113,7 @@ Write-NyxInstallerEvent `
 
 Write-Host ""
 Write-Host "[2/4] Installing SubNyx in its isolated runtime"
-Stop-NyxInstalledProcesses
+Stop-NyxInstalledProcesses $InstallRoot
 New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
 if (Test-Path -LiteralPath $Python -PathType Leaf) {
   Write-Host "Repairing the existing isolated Python runtime..."
@@ -241,7 +191,14 @@ Write-NyxInstallerEvent `
 
 Write-Host ""
 Write-Host "[4/4] Creating shortcuts"
-if (-not (Test-Path -LiteralPath $Gui -PathType Leaf)) { throw "SubNyx GUI launcher is missing." }
+foreach ($Launcher in @(
+  "nyx-translator.exe", "nyx-translator-gui.exe", "nyx-translator-mcp.exe",
+  "subnyx.exe", "subnyx-gui.exe", "subnyx-mcp.exe"
+)) {
+  if (-not (Test-Path -LiteralPath (Join-Path $Venv "Scripts\$Launcher") -PathType Leaf)) {
+    throw "SubNyx launcher is missing: $Launcher"
+  }
+}
 foreach ($FileName in @("windows-install-common.ps1", "uninstall-windows-full.ps1")) {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot $FileName) -Destination $InstallRoot -Force
 }

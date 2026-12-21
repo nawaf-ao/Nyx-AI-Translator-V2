@@ -12,7 +12,7 @@ from scripts.build_publish_staging import ROOT_FILES
 
 
 ROOT = Path(__file__).resolve().parents[1]
-windows = pytest.mark.skipif(os.name != "nt", reason="Windows launcher and WScript.Shell behavior")
+windows = pytest.mark.skipif(os.name != "nt", reason="Windows launcher and shell-link behavior")
 
 
 def test_source_launchers_ship_together_and_windows_commands_keep_the_legacy_target():
@@ -32,9 +32,9 @@ def test_source_launchers_ship_together_and_windows_commands_keep_the_legacy_tar
 
 
 def run_helper(folder, script):
-    result = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-         r"""
+    # Pass a complete script through stdin. A caught terminating error can
+    # otherwise leave PowerShell's implicit -Command exit status at 1.
+    command = r"""
 $ErrorActionPreference = "Stop"
 . (Join-Path $env:NYX_SOURCE 'windows-install-common.ps1')
 $Install = Join-Path $env:NYX_CASE 'install'
@@ -44,26 +44,35 @@ $Folder = Join-Path $env:NYX_CASE 'links'
 $Current = Join-Path $Folder 'SubNyx.lnk'
 $Legacy = Join-Path $Folder 'Nyx AI Translator.lnk'
 $Gui = Join-Path $Scripts 'nyx-translator-gui.exe'
-""" + script],
-        env={**os.environ, "NYX_SOURCE": str(ROOT), "NYX_CASE": str(folder)},
+""" + script + "\nexit 0\n"
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+         "-Command", "& ([scriptblock]::Create([Console]::In.ReadToEnd()))"],
+        input=command.encode("ascii"),
+        env={**os.environ, "NYX_SOURCE": str(ROOT), "NYX_CASE": str(folder.resolve())},
         cwd=folder, capture_output=True, timeout=30, check=False,
     )
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 0, (result.stdout, result.stderr)
 
 
 @windows
-def test_shortcut_upgrade_repair_and_wheel_rollback(tmp_path):
-    case = tmp_path / "SubNyx \u0645\u062c\u0644\u062f"
+@pytest.mark.parametrize("name", ["legacy WSH", "SubNyx \u0645\u062c\u0644\u062f"])
+def test_shortcut_upgrade_repair_and_wheel_rollback(tmp_path, name):
+    case = tmp_path / name
     scripts = case / "install/runtime/Scripts"
     scripts.mkdir(parents=True)
     (scripts / "nyx-translator-gui.exe").touch()
     (scripts / "subnyx-gui.exe").touch()
     (case / "links").mkdir()
     run_helper(case, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 Update-NyxShortcut $Shell $Folder $Install
 if (Test-Path -LiteralPath $Current) { throw 'unrequested desktop shortcut' }
-$Link = $Shell.CreateShortcut($Legacy)
+$Creator = $Shell
+if ((Split-Path $env:NYX_CASE -Leaf) -eq "legacy WSH") {
+  $Creator = New-Object -ComObject WScript.Shell
+}
+$Link = $Creator.CreateShortcut($Legacy)
 $Link.TargetPath = $Gui
 $Link.WorkingDirectory = $Install
 $Link.Description = "Nyx AI Translator local web interface"
@@ -90,9 +99,11 @@ Update-NyxShortcut $Shell $Folder $Install -Create
     # A wheel downgrade keeps only the legacy console script.
     (scripts / "subnyx-gui.exe").unlink()
     run_helper(case, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 $Shortcut = $Shell.CreateShortcut($Current)
 if ($Shortcut.TargetPath -ine $Gui -or !(Test-Path -LiteralPath $Shortcut.TargetPath)) { throw 'broken target' }
+Update-NyxShortcut $Shell $Folder $Install -Uninstall -CheckOnly
+if (!(Test-Path -LiteralPath $Current)) { throw 'uninstall preflight removed shortcut' }
 Update-NyxShortcut $Shell $Folder $Install -Uninstall
 """)
     assert not list(links.iterdir())
@@ -106,7 +117,7 @@ def test_fresh_shortcut_does_not_take_over_other_links(tmp_path):
     scripts.mkdir(parents=True)
     (scripts / "nyx-translator-gui.exe").touch()
     run_helper(tmp_path, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 $Link = $Shell.CreateShortcut($Legacy)
 $Link.TargetPath = $Gui
 $Link.WorkingDirectory = $Install
@@ -117,7 +128,7 @@ $Link.Save()
     legacy = folder / "Nyx AI Translator.lnk"
     original = legacy.read_bytes()
     run_helper(tmp_path, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 Update-NyxShortcut $Shell $Folder $Install -Create
 Update-NyxShortcut $Shell $Folder $Install -Uninstall
 """)
@@ -125,7 +136,7 @@ Update-NyxShortcut $Shell $Folder $Install -Uninstall
     current = folder / "SubNyx.lnk"
     assert not current.exists()
     run_helper(tmp_path, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 $Link = $Shell.CreateShortcut($Current)
 $Link.TargetPath = Join-Path $Install 'unrelated.exe'
 $Link.WorkingDirectory = $Install
@@ -134,7 +145,7 @@ $Link.Save()
 """)
     other = current.read_bytes()
     run_helper(tmp_path, r"""
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
 try {
   Update-NyxShortcut $Shell $Folder $Install -Create
   throw 'accepted foreign shortcut'
@@ -181,4 +192,39 @@ try {
 }
 """)
     assert alias.read_bytes() == b"other program" and external.read_bytes() == b"@exit /b 42"
+
+
+@windows
+def test_process_selection_requires_the_private_executable_or_its_python_child(tmp_path):
+    # Use process records only. No real processes are stopped by this test.
+    run_helper(tmp_path, r"""
+$Python = Join-Path $Scripts 'python.exe'
+$Base = Join-Path $env:NYX_CASE 'shared\python.exe'
+$Foreign = Join-Path $env:NYX_CASE 'install-other\runtime\Scripts\subnyx.exe'
+$Candidates = @(
+  [pscustomobject]@{Id=1; Path=$Gui; ProcessName='nyx-translator-gui'; StartTime=1}
+  [pscustomobject]@{Id=2; Path=$Python; ProcessName='python'; StartTime=2}
+  [pscustomobject]@{Id=3; Path=$Base; ProcessName='python'; StartTime=3}
+  [pscustomobject]@{Id=4; Path=$Base; ProcessName='python'; StartTime=1}
+  [pscustomobject]@{Id=5; Path=$Base; ProcessName='python'; StartTime=5}
+  [pscustomobject]@{Id=6; Path=$Foreign; ProcessName='subnyx'; StartTime=6}
+  [pscustomobject]@{Id=7; Path=(Join-Path $Scripts 'subnyx.exe'); ProcessName='subnyx'; StartTime=7}
+)
+$Tree = @(
+  [pscustomobject]@{ProcessId=3; ParentProcessId=2; Name='python.exe'; ExecutablePath=$Base; CommandLine="$Base $Gui"}
+  [pscustomobject]@{ProcessId=4; ParentProcessId=2; Name='python.exe'; ExecutablePath=$Base; CommandLine="$Base $Gui"}
+  [pscustomobject]@{ProcessId=5; ParentProcessId=6; Name='python.exe'; ExecutablePath=$Base; CommandLine="$Base $Gui"}
+)
+$Owned = @(Select-NyxRuntimeProcesses $Install $Candidates $Tree)
+if (($Owned.Id | Sort-Object) -join ',' -ne '1,2,3,7') { throw 'unsafe process selection' }
+""")
+
+
+def test_uninstall_checks_both_shortcut_folders_and_preserves_links_on_runtime_failure():
+    script = (ROOT / "uninstall-windows-full.ps1").read_text()
+    stop = script.index("Stop-NyxInstalledProcesses $InstallRoot")
+    remove = script.index("Remove-Item -LiteralPath $InstallRoot")
+    for folder in ("StartMenu", "Desktop"):
+        command = f"Update-NyxShortcut $Shell ${folder} $InstallRoot -Uninstall"
+        assert script.index(command + " -CheckOnly") < stop < remove < script.index(command + "\n")
 

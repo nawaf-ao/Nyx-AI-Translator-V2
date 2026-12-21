@@ -357,6 +357,56 @@ function Ensure-NyxWingetPackage {
   throw "Winget could not install $DisplayName ($PackageId); exit code $ExitCode."
 }
 
+function Select-NyxRuntimeProcesses {
+  param([string]$InstallRoot, [array]$Processes, [array]$ProcessTree)
+  $Scripts = Join-Path $InstallRoot "runtime\Scripts"
+  $Targets = @(
+    "nyx-translator.exe", "nyx-translator-gui.exe", "nyx-translator-mcp.exe",
+    "subnyx.exe", "subnyx-gui.exe", "subnyx-mcp.exe", "python.exe", "pythonw.exe"
+  ) | ForEach-Object { Join-Path $Scripts $_ }
+  $Redirectors = @{}
+  foreach ($Process in $Processes) {
+    if ($Process.Path -and $Targets -contains $Process.Path) {
+      if ($Process.ProcessName -in @("python", "pythonw")) {
+        $Redirectors[[int]$Process.Id] = $Process
+      }
+      $Process
+    }
+  }
+  # A private venv redirector starts a Python child outside the runtime.
+  # Require its verified parent. A path in a command line proves no ownership.
+  foreach ($Child in $ProcessTree) {
+    $Parent = $Redirectors[[int]$Child.ParentProcessId]
+    if (-not $Parent -or $Child.Name -notin @("python.exe", "pythonw.exe")) { continue }
+    foreach ($Process in $Processes) {
+      if ($Process.Id -eq $Child.ProcessId -and $Process.Path -and
+          $Process.Path -ieq $Child.ExecutablePath -and $Process.Path -notin $Targets -and
+          $Process.StartTime -and $Parent.StartTime -and $Process.StartTime -ge $Parent.StartTime) {
+        $Process
+      }
+    }
+  }
+}
+
+function Stop-NyxInstalledProcesses {
+  param([string]$InstallRoot)
+  if (-not (Test-Path -LiteralPath $InstallRoot)) { return }
+  $Candidates = @(Get-Process -Name "nyx-translator*", "subnyx*", "python", "pythonw" -ErrorAction SilentlyContinue)
+  if (-not $Candidates) { return }
+  $Tree = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue)
+  $Processes = @(Select-NyxRuntimeProcesses $InstallRoot $Candidates $Tree)
+  if (-not $Processes) { return }
+  Write-Host "Closing $(@($Processes).Count) running SubNyx process(es) before changing the installation..."
+  foreach ($Process in $Processes) {
+    Stop-Process -InputObject $Process -Force -ErrorAction SilentlyContinue
+  }
+  foreach ($Attempt in 1..20) {
+    Start-Sleep -Milliseconds 250
+    if (-not ($Processes | Where-Object { -not $_.HasExited })) { return }
+  }
+  throw "SubNyx is still running and its isolated runtime is locked. Close SubNyx and retry."
+}
+
 function Assert-NyxAliasAvailability {
   param([string]$Venv)
   # The installer adds nothing to PATH. Refuse ambiguous commands and never
@@ -397,6 +447,84 @@ function Assert-NyxAliasAvailability {
   }
 }
 
+function New-NyxShortcutShell {
+  # Windows PowerShell's WScript.Shell rejects target paths outside the ANSI
+  # code page. Use the Unicode shell-link interface for both reads and writes.
+  if (-not ('SubNyx.Shortcuts' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
+
+namespace SubNyx {
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLink {}
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size, IntPtr data, uint flags);
+        // Reserved slots keep the native method order. Never call them.
+        void GetIDList(); void SetIDList();
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetHotkey(); void SetHotkey(); void GetShowCmd(); void SetShowCmd();
+        void GetIconLocation(); void SetIconLocation(); void SetRelativePath(); void Resolve();
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    public class Shortcuts {
+        public Shortcut CreateShortcut(string path) { return new Shortcut(path); }
+    }
+
+    public class Shortcut {
+        readonly string file;
+        public string TargetPath { get; set; }
+        public string Description { get; set; }
+        public string WorkingDirectory { get; set; }
+        public string Arguments { get; set; }
+
+        internal Shortcut(string path) {
+            file = path;
+            if (!File.Exists(file)) return;
+            var link = (IShellLinkW)new ShellLink();
+            try {
+                ((IPersistFile)link).Load(file, 0);
+                var text = new StringBuilder(32768);
+                link.GetPath(text, text.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH, no resolution
+                TargetPath = text.ToString();
+                link.GetDescription(text.Clear(), text.Capacity);
+                Description = text.ToString();
+                link.GetWorkingDirectory(text.Clear(), text.Capacity);
+                WorkingDirectory = text.ToString();
+                link.GetArguments(text.Clear(), text.Capacity);
+                Arguments = text.ToString();
+            } finally { Marshal.ReleaseComObject(link); }
+        }
+
+        public void Save() {
+            var link = (IShellLinkW)new ShellLink();
+            try {
+                link.SetPath(TargetPath);
+                link.SetWorkingDirectory(WorkingDirectory);
+                link.SetDescription(Description);
+                if (!String.IsNullOrEmpty(Arguments)) link.SetArguments(Arguments);
+                ((IPersistFile)link).Save(file, true);
+            } finally { Marshal.ReleaseComObject(link); }
+        }
+    }
+}
+'@
+  }
+  return [SubNyx.Shortcuts]::new()
+}
+
 function Test-NyxShortcut {
   param($Shell, [string]$Path, [string]$InstallRoot)
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
@@ -404,7 +532,7 @@ function Test-NyxShortcut {
   if ($Item.LinkType -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
   # Do not mistake a locked or inaccessible link for an unowned one and
   # accidentally leave a duplicate on upgrade or an orphan on uninstall.
-  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'None')
   $Probe.Dispose()
   try {
     $Link = $Shell.CreateShortcut($Path)
@@ -428,7 +556,7 @@ function Update-NyxShortcut {
   $Legacy = Join-Path $Folder "Nyx AI Translator.lnk"
   if ($Uninstall) {
     foreach ($Path in @($Current, $Legacy)) {
-      if (Test-NyxShortcut $Shell $Path $InstallRoot) {
+      if ((Test-NyxShortcut $Shell $Path $InstallRoot) -and -not $CheckOnly) {
         Remove-Item -LiteralPath $Path -Force -ErrorAction Stop
       }
     }

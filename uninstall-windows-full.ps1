@@ -41,7 +41,14 @@ $UserData = Join-Path $env:APPDATA "Nyx-AI-Translator"
 $ComponentData = Join-Path $env:LOCALAPPDATA "Nyx-AI-Translator"
 
 . (Join-Path $PSScriptRoot "windows-install-common.ps1")
-$Shell = New-Object -ComObject WScript.Shell
+$Shell = New-NyxShortcutShell
+Update-NyxShortcut $Shell $StartMenu $InstallRoot -Uninstall -CheckOnly
+Update-NyxShortcut $Shell $Desktop $InstallRoot -Uninstall -CheckOnly
+Stop-NyxInstalledProcesses $InstallRoot
+# Keep shortcuts and preferences in place if removal fails on a locked file.
+if (Test-Path -LiteralPath $InstallRoot) {
+  Remove-Item -LiteralPath $InstallRoot -Recurse -Force -ErrorAction Stop
+}
 Update-NyxShortcut $Shell $StartMenu $InstallRoot -Uninstall
 Update-NyxShortcut $Shell $Desktop $InstallRoot -Uninstall
 if ($RemoveUserData) {
@@ -51,7 +58,4 @@ if ($RemoveUserData) {
   Write-Host "Retained settings and GUI/agent job history at: $UserData"
 }
 Write-Host "Retained OCR runtime, models, and cache under: $ComponentData"
-if (Test-Path -LiteralPath $InstallRoot) {
-  Remove-Item -LiteralPath $InstallRoot -Recurse -Force -ErrorAction Stop
-}
 Write-Host "SubNyx Windows Full was removed."
