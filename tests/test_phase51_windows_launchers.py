@@ -104,6 +104,8 @@ $Shortcut = $Shell.CreateShortcut($Current)
 if ($Shortcut.TargetPath -ine $Gui -or !(Test-Path -LiteralPath $Shortcut.TargetPath)) { throw 'broken target' }
 Update-NyxShortcut $Shell $Folder $Install -Uninstall -CheckOnly
 if (!(Test-Path -LiteralPath $Current)) { throw 'uninstall preflight removed shortcut' }
+# The uninstaller removes the runtime before removing the shortcuts.
+[IO.Directory]::Move($Install, (Join-Path $env:NYX_CASE 'retired'))
 Update-NyxShortcut $Shell $Folder $Install -Uninstall
 """)
     assert not list(links.iterdir())
@@ -208,6 +210,8 @@ $Candidates = @(
   [pscustomobject]@{Id=4; Path=$Base; ProcessName='python'; StartTime=1}
   [pscustomobject]@{Id=5; Path=$Base; ProcessName='python'; StartTime=5}
   [pscustomobject]@{Id=6; Path=$Foreign; ProcessName='subnyx'; StartTime=6}
+  [pscustomobject]@{Id=8; Path=(Join-Path $Install 'tools\ffmpeg\ffprobe.exe'); ProcessName='ffprobe'; StartTime=8}
+  [pscustomobject]@{Id=9; Path=(Join-Path $env:NYX_CASE 'outside\ffprobe.exe'); ProcessName='ffprobe'; StartTime=9}
   [pscustomobject]@{Id=7; Path=(Join-Path $Scripts 'subnyx.exe'); ProcessName='subnyx'; StartTime=7}
 )
 $Tree = @(
@@ -216,7 +220,7 @@ $Tree = @(
   [pscustomobject]@{ProcessId=5; ParentProcessId=6; Name='python.exe'; ExecutablePath=$Base; CommandLine="$Base $Gui"}
 )
 $Owned = @(Select-NyxRuntimeProcesses $Install $Candidates $Tree)
-if (($Owned.Id | Sort-Object) -join ',' -ne '1,2,3,7') { throw 'unsafe process selection' }
+if (($Owned.Id | Sort-Object) -join ',' -ne '1,2,3,7,8') { throw 'unsafe process selection' }
 """)
 
 

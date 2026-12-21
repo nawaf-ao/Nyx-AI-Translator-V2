@@ -364,6 +364,9 @@ function Select-NyxRuntimeProcesses {
     "nyx-translator.exe", "nyx-translator-gui.exe", "nyx-translator-mcp.exe",
     "subnyx.exe", "subnyx-gui.exe", "subnyx-mcp.exe", "python.exe", "pythonw.exe"
   ) | ForEach-Object { Join-Path $Scripts $_ }
+  # Only the portable media executables installed in this private copy.
+  $Targets += @("ffmpeg\ffmpeg.exe", "ffmpeg\ffprobe.exe", "mkvtoolnix\mkvextract.exe",
+                "mkvtoolnix\mkvmerge.exe") | ForEach-Object { Join-Path $InstallRoot "tools\$_" }
   $Redirectors = @{}
   foreach ($Process in $Processes) {
     if ($Process.Path -and $Targets -contains $Process.Path) {
@@ -391,7 +394,7 @@ function Select-NyxRuntimeProcesses {
 function Stop-NyxInstalledProcesses {
   param([string]$InstallRoot)
   if (-not (Test-Path -LiteralPath $InstallRoot)) { return }
-  $Candidates = @(Get-Process -Name "nyx-translator*", "subnyx*", "python", "pythonw" -ErrorAction SilentlyContinue)
+  $Candidates = @(Get-Process -Name "nyx-translator*", "subnyx*", "python", "pythonw", "ffmpeg", "ffprobe", "mkvmerge", "mkvextract" -ErrorAction SilentlyContinue)
   if (-not $Candidates) { return }
   $Tree = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue)
   $Processes = @(Select-NyxRuntimeProcesses $InstallRoot $Candidates $Tree)
@@ -532,7 +535,7 @@ function Test-NyxShortcut {
   if ($Item.LinkType -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
   # Do not mistake a locked or inaccessible link for an unowned one and
   # accidentally leave a duplicate on upgrade or an orphan on uninstall.
-  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'None')
+  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
   $Probe.Dispose()
   try {
     $Link = $Shell.CreateShortcut($Path)
