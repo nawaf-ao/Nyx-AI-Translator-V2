@@ -220,7 +220,7 @@ def test_dependency_review_and_security_policy_exist() -> None:
         ROOT / ".github" / "workflows" / "dependency-review.yml"
     ).read_text(encoding="utf-8")
     policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
-    assert "dependency-review-action@v4" in review
+    assert "actions/dependency-review-action@v5" in review
     assert "fail-on-severity: high" in review
     assert "Report a vulnerability" in policy
     assert "Do not post credentials" in policy
