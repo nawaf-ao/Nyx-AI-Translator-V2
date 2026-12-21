@@ -248,7 +248,7 @@ def translate_free(
                     raise ProviderError(
                         "malformed-response",
                         "Google free provider returned an unexpected response. "
-                        "Select a source language to allow MyMemory. Nyx will not silently assume English.",
+                        "Select a source language to allow MyMemory. SubNyx will not silently assume English.",
                     ) from None
                 throttled = isinstance(exc, ProviderError) and (exc.retryable or exc.category == "rate-limit")
         if fallback_src is not None and (not translated or leftover_score(unit.text, translated, dst)):

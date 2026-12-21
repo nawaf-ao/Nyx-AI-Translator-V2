@@ -170,7 +170,7 @@ def test_needs_ocr_has_dedicated_terminal_state(tmp_path):
         created = client.post("/api/jobs", json=payload(sup, input_mode="subtitle")).json()
         result = wait(client, created["id"])
         assert result["state"] == "needs-ocr"
-        assert "Enable Standard Nyx OCR above" in result["error"]
+        assert "Enable Standard SubNyx OCR above" in result["error"]
         assert "visible image language" in result["error"]
         assert "--ocr" not in result["error"]
 

@@ -25,7 +25,7 @@ from nyx_ai_translator.playback.tracks import TrackDocument, materialize_candida
 UNSAFE_CACHE = "Unsafe playback cache directory"
 SESSIONS_FULL = (
     "All playback sessions have unsaved edits. Save or undo edits in an open tab. "
-    "If the tabs are closed, restart Nyx. Reopen the same media and track to recover edits."
+    "If the tabs are closed, restart SubNyx. Reopen the same media and track to recover edits."
 )
 
 
@@ -142,7 +142,7 @@ class PlaybackOcrTask:
                     folder,
                 )
             if source is None or source.suffix.casefold() != ".sup":
-                raise ValueError("Standard Nyx playback OCR currently supports PGS/SUP tracks")
+                raise ValueError("Standard SubNyx playback OCR currently supports PGS/SUP tracks")
             track = candidate.track or candidate
             output_base = folder / "recognized.srt"
             result = run_native_pgs_ocr(

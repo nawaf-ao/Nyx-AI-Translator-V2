@@ -205,7 +205,7 @@ def test_launcher_keeps_invalid_database(profile, capsys):
     profile.run.assert_not_called()
     result = capsys.readouterr()
     assert "gui-jobs.sqlite3" in result.err and "Traceback" not in result.err
-    assert "Nyx GUI:" not in result.out and database.read_bytes() == original
+    assert "SubNyx GUI:" not in result.out and database.read_bytes() == original
 
 
 @pytest.mark.parametrize("failure", ["directory", "database"])
@@ -229,4 +229,4 @@ def test_launcher_reports_unwritable_job_storage(profile, failure, monkeypatch, 
     result = capsys.readouterr()
     assert "write access" in result.err and "gui-jobs.sqlite3" in result.err
     assert "private details" not in result.err and "Traceback" not in result.err
-    assert "Nyx GUI:" not in result.out
+    assert "SubNyx GUI:" not in result.out

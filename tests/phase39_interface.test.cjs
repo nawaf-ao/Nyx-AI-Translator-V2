@@ -31,12 +31,23 @@ test("Arabic estimates retain the local numbers through a locale switch", async 
   assert.equal(run("calls"),1);
 });
 
-test("Nyx folder states and job messages are localized but wire values and paths survive", () => {
+test("SubNyx folder states and job messages are localized but wire values and paths survive", () => {
   const {$,run}=page();
   run('renderFolderItems({counts:{malformed:1},items:[{path:"a",relative_path:"Save",status:"skipped-existing",detail:"Nyx output already exists"}]})');
   assert.match($("#folderItems").innerHTML,/data-folder-status="skipped-existing"/);
   assert.doesNotMatch($("#folderItems").innerHTML,/Nyx output already exists|>skipped-existing</);
   assert.doesNotMatch($("#folderBuckets").innerHTML,/>malformed/);
+  for (const detail of [
+    "Nyx output already exists: Nyx.srt",
+    "earlier Nyx output is incomplete; translating again; kept unchanged: Nyx.srt",
+    "no complete Nyx output; Nyx adds its own file beside Nyx.srt (kept unchanged)",
+  ]) {
+    const current = detail.replaceAll(/Nyx(?!\.srt)/g, "SubNyx");
+    const shown = run("folderDetail(" + JSON.stringify(detail) + ")");
+    assert.equal(shown, run("folderDetail(" + JSON.stringify(current) + ")"));
+    assert.match(shown, /\p{Script=Arabic}/u);
+    assert.match(shown, /\bNyx\.srt/);
+  }
   const saved=run('jobMessage({message:"Saved example.ar.srt with QA warnings"})');
   assert.match(saved,/example\.ar\.srt/);assert.doesNotMatch(saved,/Saved|warnings/);
   assert.match(run('jobMessage({message:"project is busy; try again after the current edit finishes"})'), /حاول/);

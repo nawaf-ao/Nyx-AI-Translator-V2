@@ -415,7 +415,7 @@ def test_dirty_playback_capacity_ttl_shutdown_and_clean_eviction(playback):
     assert not clean_session.cache_root.exists()
     assert registry.get(dirty.id) is dirty
     dirty_document(third, media)
-    with pytest.raises(ValueError, match="restart Nyx") as error:
+    with pytest.raises(ValueError, match="restart SubNyx") as error:
         registry.create(media)
     assert str(error.value) == sessions.SESSIONS_FULL
     assert registry.active_count == 2

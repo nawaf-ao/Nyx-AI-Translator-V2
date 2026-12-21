@@ -24,10 +24,10 @@ LOG_NOTE = "Only inactive rotations with matching local records can be removed."
 RESUME_NOTE = "Checkpoints and run manifests are protected because other jobs may still need them."
 PLAYBACK_NOTE = "Clean sessions release their files when closed. Unsaved drafts are protected."
 OCR_CLEANUP_BLOCKED = (
-    "OCR cleanup is unavailable. Only verified default storage or a newly registered Nyx folder can be cleaned. "
+    "OCR cleanup is unavailable. Only verified default storage or a newly registered SubNyx folder can be cleaned. "
     "Existing custom files are protected."
 )
-OCR_MANAGED = "Cleanup covers only registered Nyx files here. Legacy folders, installed runtime and models are excluded."
+OCR_MANAGED = "Cleanup covers only registered SubNyx files here. Legacy folders, installed runtime and models are excluded."
 OCR_EMPTY = "Nothing is stored here yet."
 OCR_SCAN_LIMIT = "OCR cleanup is unavailable because this folder exceeds the safety scan limit."
 
@@ -473,13 +473,13 @@ def inventory(
             note="Recovery files and records are protected. Also check the subtitle output folder.",
         ),
         _entry(
-            "central-checkpoints", "Nyx-managed checkpoints",
+            "central-checkpoints", "SubNyx-managed checkpoints",
             [root / "checkpoints"],
             "Retained for resume.",
             cleanup_allowed=False, protected=True, measure=False, note=RESUME_NOTE,
         ),
         _entry(
-            "central-run-manifests", "Nyx-managed run manifests",
+            "central-run-manifests", "SubNyx-managed run manifests",
             [root / "run-manifests"],
             "Retained for resume.",
             cleanup_allowed=False, protected=True, measure=False, note=RESUME_NOTE,

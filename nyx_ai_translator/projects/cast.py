@@ -271,6 +271,7 @@ def scene_cast_block(units):
 
 def main(argv):
     parser = argparse.ArgumentParser(
+        prog="subnyx project-cast",
         description="Read, preview, or explicitly replace one project's cast (JSON output)."
     )
     parser.add_argument("--project", required=True, type=Path)

@@ -37,7 +37,7 @@ class FeatureExposure:
 FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
     FeatureExposure(
         "version", "Setup", "Application version",
-        "Prints the installed Nyx version for support, scripts, and release verification.",
+        "Prints the installed SubNyx version for support, scripts, and release verification.",
         ("web-gui", "direct-cli"), ("--version",), ("#versionLabel",),
         note="The GUI displays the version automatically; the CLI prints it and exits.",
     ),
@@ -46,7 +46,7 @@ FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
         "Shows whether FFmpeg, MKVToolNix and the picture-subtitle reader are installed, installs them after "
         "you confirm, and pre-downloads picture-subtitle language models.",
         ("web-gui",), (), ("#toolsPanel", "#installOcrModels"),
-        note="Windows uses winget and macOS uses Homebrew. On Linux Nyx shows the command to run; it never runs sudo.",
+        note="Windows uses winget and macOS uses Homebrew. On Linux SubNyx shows the command to run; it never runs sudo.",
     ),
     FeatureExposure(
         "requirements", "Setup", "Requirements check",
@@ -96,7 +96,7 @@ FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
         ("[data-mode=folder]", "#folderPanel", "#episodeWorkers", "#folderExistingSubtitles"),
     ),
     FeatureExposure(
-        "standard-ocr", "OCR", "Standard Nyx PGS/SUP OCR",
+        "standard-ocr", "OCR", "Standard SubNyx PGS/SUP OCR",
         "Recognizes image subtitles locally before normal translation.",
         ("web-gui", "terminal-menu", "direct-cli"),
         (
@@ -134,7 +134,7 @@ FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
         "Lets an active signed-in agent translate bounded cue batches with its own subscription or configured model access.",
         ("web-gui", "agent-api"),
         gui_controls=("#providerSelect", "#agentHandoff", "#agentJobId", "#copyAgentInstruction"),
-        note="Nyx never reads or stores the agent application's subscription sign-in; the agent pulls and submits each batch.",
+        note="SubNyx never reads or stores the agent application's subscription sign-in; the agent pulls and submits each batch.",
     ),
     FeatureExposure(
         "provider-capabilities", "Providers", "Provider capabilities",
@@ -347,21 +347,21 @@ FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
         "copies older unassigned terms into a pair without replacing approved ones.",
         ("web-gui", "direct-cli"),
         gui_controls=("#seriesMemoryPanel", "#seriesShowName", "#seriesImportCast", "#seriesExportCast"),
-        note="CLI: nyx-translator series. Local files only.",
+        note="CLI: subnyx series. Local files only.",
     ),
     FeatureExposure(
         "season-terms", "Projects", "Season term pass",
         "Finds names and terms that recur across a season's episodes so they can be translated and approved once.",
         ("web-gui", "direct-cli"),
         gui_controls=("#seasonTermsPanel", "#seasonTermsInputs", "#seasonTermsSave"),
-        note="CLI: nyx-translator season-terms. Local, no AI request.",
+        note="CLI: subnyx season-terms. Local, no AI request.",
     ),
     FeatureExposure(
         "cast-draft", "Projects", "Cast list draft",
         "Drafts a cast list from a subtitle: names locally, genders only with evidence from an optional capped AI request.",
         ("web-gui", "direct-cli"),
         gui_controls=("#castDraftPanel", "#castDraftLocalOnly", "#castDraftMaxUsd"),
-        note="CLI: nyx-translator cast-draft. The AI request needs explicit confirmation.",
+        note="CLI: subnyx cast-draft. The AI request needs explicit confirmation.",
     ),
     FeatureExposure(
         "project-consistency", "Projects", "Cross-episode consistency audit",
@@ -385,7 +385,7 @@ FEATURE_EXPOSURES: tuple[FeatureExposure, ...] = (
     ),
     FeatureExposure(
         "data-lifecycle", "Settings", "Storage, migration, and history lifecycle",
-        "Inventories local Nyx data, exports secret-free settings, imports compatible settings with backups, archives job history, and cleans only explicitly disposable data.",
+        "Inventories local SubNyx data, exports secret-free settings, imports compatible settings with backups, archives job history, and cleans only explicitly disposable data.",
         ("web-gui", "automatic"),
         gui_controls=("#dataInventory", "#exportSettings", "#importSettings", "#jobsView"),
         note="Projects, subtitle outputs, glossaries, and translation memories are protected from generic cleanup.",

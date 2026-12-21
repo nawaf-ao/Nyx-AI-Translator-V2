@@ -13,7 +13,7 @@ test("the receipt displays remote reviewers and fallback destinations for local 
   });
   const local = {destination: "this computer", subtitle_text_units: 10, subtitle_characters: 100};
   render({...local, network_transfer: true, reviewer_destination: "OpenRouter"});
-  assert.match(fields["#privacyDestination"].textContent, /May leave Nyx → OpenRouter/);
+  assert.match(fields["#privacyDestination"].textContent, /May leave SubNyx → OpenRouter/);
   render({...local, network_transfer: true, full_review_destination: "OpenRouter",
     fallback_destinations: ["Google Translate or MyMemory"]});
   assert.match(fields["#privacyDestination"].textContent, /OpenRouter.*MyMemory/);

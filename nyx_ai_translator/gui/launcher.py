@@ -1,4 +1,4 @@
-"""Launch the Nyx localhost GUI and open it in the user's browser."""
+"""Launch the SubNyx localhost GUI and open it in the user's browser."""
 
 from __future__ import annotations
 
@@ -64,21 +64,21 @@ def build_launch_settings(port: int = 0) -> LaunchSettings:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Launch the local Nyx web GUI")
+    parser = argparse.ArgumentParser(description="Launch the local SubNyx web GUI")
     parser.add_argument("--port", type=int, default=0, help="Expert port override; default chooses a free local port")
     parser.add_argument("--no-browser", action="store_true", help="Do not open the default browser automatically")
     args = parser.parse_args(argv)
     try:
         import uvicorn
     except ImportError:
-        parser.error("Nyx GUI dependencies are missing; install nyx-ai-translator[gui]")
+        parser.error("SubNyx GUI dependencies are missing; install nyx-ai-translator[gui]")
     from .app import create_app
 
     settings = build_launch_settings(args.port)
     data_directory = core.config_dir()
     database_error = (
-        "Nyx could not initialize the GUI job database. Check available space and write access "
-        "to the Nyx configuration folder and gui-jobs.sqlite3. Close other Nyx windows and retry. "
+        "SubNyx could not initialize the GUI job database. Check available space and write access "
+        "to the SubNyx configuration folder and gui-jobs.sqlite3. Close other SubNyx windows and retry. "
         "If this persists, keep the database for recovery."
     )
     try:
@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if not args.no_browser:
             threading.Timer(0.8, lambda: webbrowser.open(settings.url)).start()
-        print(f"Nyx GUI: {settings.url}", flush=True)
+        print(f"SubNyx GUI: {settings.url}", flush=True)
         uvicorn.run(app, host=settings.host, port=settings.port, log_level="warning", access_log=False)
         record_event(
             "gui",

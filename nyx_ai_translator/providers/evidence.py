@@ -77,7 +77,7 @@ class ProviderRoute:
 
 
 TESTED = "Historical live test on v0.6.2 (2026-07-15). No current release certification."
-NOT_TESTED = "Not tested by Nyx because an API key or endpoint was unavailable. The route is retained but may fail."
+NOT_TESTED = "Not tested by SubNyx because an API key or endpoint was unavailable. The route is retained but may fail."
 
 
 PROVIDER_ROUTES: tuple[ProviderRoute, ...] = (
@@ -90,7 +90,7 @@ PROVIDER_ROUTES: tuple[ProviderRoute, ...] = (
         "tested",
         "Real ten-cue SRT translations completed through both the durable machine "
         "CLI and Web GUI with a signed-in Codex agent on 2026-07-24. Requires an "
-        "active authenticated agent after the job starts; Nyx never reads or "
+        "active authenticated agent after the job starts; SubNyx never reads or "
         "stores the agent's subscription sign-in details.",
     ),
     ProviderRoute(

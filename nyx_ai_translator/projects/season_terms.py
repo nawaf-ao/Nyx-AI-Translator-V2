@@ -4,7 +4,7 @@ Local only, no AI and no request. Reads every subtitle given, keeps capitalised 
 in at least two episodes (or many times in one), and writes a glossary draft in the standard
 ``{"entries": [...]}`` format with ``status: "proposed"`` and an empty ``target_term``. Nothing is used
 until the owner fills a rendering and sets ``status`` to ``"approved"``; then the file is loaded with
-``--glossary`` or merged into the series with ``nyx-translator series --show NAME --import-glossary``.
+``--glossary`` or merged into the series with ``subnyx series --show NAME --import-glossary``.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ def collect(episodes: dict[str, list[str]], *, min_episodes: int = 2, min_single
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="nyx-translator season-terms",
+    parser = argparse.ArgumentParser(prog="subnyx season-terms",
                                      description="Collect recurring names/terms from a season for one approval "
                                                  "(local, no request). Fill target_term and set status to "
                                                  "\"approved\" for each row you want used.")

@@ -26,7 +26,7 @@ def _pillow() -> tuple[Any, Any]:
         from PIL import Image, ImageOps
     except ImportError as exc:
         raise RuntimeError(
-            "Native OCR image rendering requires Pillow. Install Nyx with: "
+            "Native OCR image rendering requires Pillow. Install SubNyx with: "
             "python -m pip install 'nyx-ai-translator[ocr]'"
         ) from exc
     return Image, ImageOps

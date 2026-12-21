@@ -127,11 +127,11 @@ def provider_language_decision(
             target_code=target,
             source_mode="locked-explicit",
             auto_supported=provider not in EXPLICIT_SOURCE_PROVIDERS,
-            note="Nyx resolved or the user supplied the source language.",
+            note="SubNyx resolved or the user supplied the source language.",
         )
     if provider in EXPLICIT_SOURCE_PROVIDERS:
         raise RuntimeError(
-            f"{provider} requires an explicit source language, but Nyx could not lock one; "
+            f"{provider} requires an explicit source language, but SubNyx could not lock one; "
             "choose --from or use a provider with automatic detection"
         )
     if provider in MODEL_AUTO_PROVIDERS:

@@ -103,7 +103,7 @@ def test_new_track_and_ocr_controls_map_to_same_core_configuration() -> None:
 def test_user_guide_documents_regular_user_workflows_and_untested_status() -> None:
     text = (ROOT / "docs/WEB_GUI_GUIDE.md").read_text(encoding="utf-8")
     for phrase in (
-        "Translate workspace", "Provider status", "Not tested by Nyx — may fail",
+        "Translate workspace", "Provider status", "Not tested by SubNyx — may fail",
         "Folder batches", "Review", "Setup and diagnostics", "Troubleshooting",
         "Docker or Node.js", "UTF-8 BOM", "ASS/SSA",
     ):

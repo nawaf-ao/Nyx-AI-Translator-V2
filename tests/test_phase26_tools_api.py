@@ -65,7 +65,7 @@ def test_install_requires_confirmation_and_runs_only_the_engine_command(tmp_path
     assert refused.status_code == 400 and calls == []
     task = client.post("/api/tools/install", json={"tool": "ffmpeg", "confirm": True}).json()
     done = wait(client, task["id"])
-    assert done["state"] == "done" and "Close Nyx and open it again" in done["message"]
+    assert done["state"] == "done" and "Close SubNyx and open it again" in done["message"]
     assert len(calls) == 1 and calls[0][1:5] == ["install", "--id", "Gyan.FFmpeg", "-e"]
     assert calls[0][-3:] == ["--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
     state["mkvtoolnix"] = True

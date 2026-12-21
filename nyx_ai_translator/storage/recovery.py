@@ -25,7 +25,7 @@ _OPERATION = re.compile(r"[0-9a-f]{32}")
 _EXTENSIONS = (".srt", ".ass", ".ssa", ".vtt", ".webvtt")
 _MANUAL = ("No verified completed subtitle for this source and operation. "
            "Keep any .pending or .recovery files and inspect a separate copy manually.")
-UNCERTAIN = ("Nyx could not verify whether a complete copy was saved. "
+UNCERTAIN = ("SubNyx could not verify whether a complete copy was saved. "
              "Keep any recovery files and check local recovery before translating again.")
 
 
@@ -372,7 +372,7 @@ def save_copy(source: Path, operation: str, destination: Path, config_dir: Calla
     raise FileExistsError("No free recovery destination name")
 
 
-LINKED_OUTPUT = "Output has extra links. Close other Nyx jobs and retry, or turn off overwrite to save a numbered copy."
+LINKED_OUTPUT = "Output has extra links. Close other SubNyx jobs and retry, or turn off overwrite to save a numbered copy."
 
 
 def reconcile(output: Path, base: Path, target: str, extension: str, config_dir: Callable[[], Path]) -> None:

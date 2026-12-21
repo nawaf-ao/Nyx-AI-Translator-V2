@@ -1,13 +1,13 @@
 """Optional tools in Help (Phase 26): see what is installed and install it after confirmation.
 
 * FFmpeg and MKVToolNix use the operating system's package manager with the same commands as
-  ``nyx-translator --install-deps`` (winget on Windows, Homebrew on macOS). On Linux, and whenever
-  the package manager is missing, Nyx only shows the command to run; it never runs ``sudo``.
-* The picture-subtitle reader (Tesseract) and its language models use Nyx's checksum-verified
+  ``subnyx --install-deps`` (winget on Windows, Homebrew on macOS). On Linux, and whenever
+  the package manager is missing, SubNyx only shows the command to run; it never runs ``sudo``.
+* The picture-subtitle reader (Tesseract) and its language models use SubNyx's checksum-verified
   component downloads (``nyx_ai_translator.ocr.components``). Windows gets the pinned portable runtime;
   macOS/Linux show the package command for the reader and can still pre-download language models.
 * Nothing runs without ``"confirm": true`` in the request. One installation runs at a time and the page
-  polls its progress. Commands are fixed by Nyx; no request text is ever placed on a command line.
+  polls its progress. Commands are fixed by SubNyx; no request text is ever placed on a command line.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from nyx_ai_translator import core
 
 CommandRunner = Callable[[list[str]], tuple[int, str]]
 WINGET_NONINTERACTIVE = ["--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
-RESTART_NOTE = "Close Nyx and open it again so it can find the new tool."
+RESTART_NOTE = "Close SubNyx and open it again so it can find the new tool."
 
 
 def _run_command(command: list[str]) -> tuple[int, str]:
@@ -61,7 +61,7 @@ def _package_manager_available(system: str) -> bool:
         return bool(core.find_executable("winget"))
     if system == "darwin":
         return bool(core.find_executable("brew"))
-    return False  # Linux: Nyx shows the command; it never runs sudo for you
+    return False  # Linux: SubNyx shows the command; it never runs sudo for you
 
 
 def _components_dir() -> Path:
@@ -149,7 +149,7 @@ def register_tools_routes(
         ):
             commands = _package_commands(tool, current)
             if tool == "ocr_runtime" and current == "windows":
-                method, auto = "download", True  # Nyx's verified portable runtime
+                method, auto = "download", True  # SubNyx's verified portable runtime
             else:
                 auto = bool(commands) and can_run_package_manager()
                 method = "package-manager" if auto else "manual"
@@ -235,7 +235,7 @@ def register_tools_routes(
             if row is None:
                 raise ValueError("Unknown tool.")
             if not row["can_install"]:
-                raise ValueError("Nyx cannot install this here. Run the command shown instead.")
+                raise ValueError("SubNyx cannot install this here. Run the command shown instead.")
             if tool == "ocr_runtime" and row["method"] == "download":
                 folder = comps()
                 return start_task(row["name"], lambda task: (ocr_runtime_installer or _install_ocr_runtime)(folder))

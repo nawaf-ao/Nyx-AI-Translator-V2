@@ -160,7 +160,7 @@ def test_stale_gui_session_error_explains_how_to_reconnect():
     root = Path(__file__).parents[1]
     script = (root / "nyx_ai_translator/gui/static/nyx.js").read_text(encoding="utf-8")
     assert 'payload.error === "invalid GUI session"' in script
-    assert "Nyx was restarted after this page opened" in script
+    assert "SubNyx was restarted after this page opened" in script
     assert "Reload the page to reconnect" in script
 
 

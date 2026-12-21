@@ -117,7 +117,7 @@ def _add_job_options(parser: argparse.ArgumentParser, *, translation: bool) -> N
 
 
 def _parser() -> _Parser:
-    parser = _Parser(prog="nyx-translator agent", add_help=False)
+    parser = _Parser(prog="subnyx agent", add_help=False)
     parser.add_argument("--request", action="append", help="read a complete request JSON object from a file or '-' for stdin")
     _add_identity(parser, parent=True)
     subparsers = parser.add_subparsers(dest="action")

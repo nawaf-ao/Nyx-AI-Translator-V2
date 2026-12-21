@@ -104,7 +104,7 @@ def run_provider_transaction(
         return result("not-ready", "configuration", "Contact not attempted. Check the configured default.")
     if selected == "agent_assisted":
         return result("needs-agent", "agent-action-required",
-                      "Contact not attempted. Start an Agent-assisted job. Nyx will not simulate that action.")
+                      "Contact not attempted. Start an Agent-assisted job. SubNyx will not simulate that action.")
     readiness = provider_health(selected, cfg)
     if readiness["status"] != "ready":
         return result("not-ready", "configuration", "Contact not attempted. " + ", ".join(readiness["problems"]))

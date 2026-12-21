@@ -105,7 +105,7 @@ def _ask_openrouter(model: str, max_usd: float) -> Ask:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="nyx-translator cast-draft",
+    parser = argparse.ArgumentParser(prog="subnyx cast-draft",
                                      description="Draft a cast sheet from a subtitle for you to check (JSON output).")
     parser.add_argument("--input", required=True, type=Path, help="Subtitle file (SRT/ASS/VTT)")
     parser.add_argument("--out", type=Path, help="Write the draft to this .csv or .json file")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nyx-AI-Translator: structure-preserving AI subtitle translator.
+"""SubNyx preserves subtitle structure during AI translation.
 
 Single-file v1 CLI. It extracts only subtitle text, translates that text, then
 rebuilds the original subtitle timing/style shell.
@@ -296,7 +296,7 @@ def prepare_estimate_input(
         if suffix in IMAGE_SUBTITLE_EXTENSIONS:
             if not ocr.get("enabled"):
                 raise RuntimeError(
-                    "needs-ocr: estimating an external PGS/SUP subtitle requires Standard Nyx OCR; "
+                    "needs-ocr: estimating an external PGS/SUP subtitle requires Standard SubNyx OCR; "
                     "enable OCR and identify the visible image language"
                 )
             if str(ocr.get("language") or "auto").casefold() in {"", "auto", "und", "unknown"}:
@@ -342,7 +342,7 @@ def prepare_estimate_input(
 def _require_pgs(selected: SubtitleTrack, ocr: dict) -> None:
     if not media_probe.usable(selected):
         raise RuntimeError(f"Unsupported embedded subtitle codec: {selected.codec[:64]}. "
-                           "Standard Nyx currently supports PGS/SUP; DVD/VobSub remains deferred.")
+                           "Standard SubNyx currently supports PGS/SUP; DVD/VobSub remains deferred.")
     if not ocr.get("enabled"):
         raise RuntimeError(needs_ocr_message(selected))
 
@@ -350,7 +350,7 @@ def _require_pgs(selected: SubtitleTrack, ocr: dict) -> None:
 def needs_ocr_message(track: SubtitleTrack) -> str:
     return (
         f"needs-ocr: selected subtitle is image-based (codec={track.codec}, language={track.language}, "
-        f"{track.display_identifiers()}). Standard Nyx OCR is optional; rerun with --ocr and confirm the "
+        f"{track.display_identifiers()}). Standard SubNyx OCR is optional; rerun with --ocr and confirm the "
         f"source image language using --ocr-language (for example: --ocr-language English)."
     )
 
@@ -610,8 +610,8 @@ def load_config() -> dict[str, Any]:
                 cfg.setdefault("_runtime", {})["credential_warning"] = str(exc)
         except FutureConfigVersionError as exc:
             message = (
-                f"Nyx refused newer configuration at {p}: {exc}. "
-                "Upgrade Nyx or restore a compatible configuration manually."
+                f"SubNyx refused newer configuration at {p}: {exc}. "
+                "Upgrade SubNyx or restore a compatible configuration manually."
             )
             cfg.setdefault("_runtime", {})["config_warning"] = message
             cfg["_runtime"]["config_status"] = "future-version-refused"
@@ -623,7 +623,7 @@ def load_config() -> dict[str, Any]:
                 cfg = deep_merge(_stored_defaults(), recovered)
                 _save_config_pair(p, cfg)
                 message = (
-                    f"Nyx recovered invalid configuration at {p} from "
+                    f"SubNyx recovered invalid configuration at {p} from "
                     f"the last atomic backup."
                 )
                 cfg.setdefault("_runtime", {})["config_warning"] = message
@@ -635,7 +635,7 @@ def load_config() -> dict[str, Any]:
                 TypeError,
                 FutureConfigVersionError, credential_store.CredentialStoreError,
             ):
-                message = f"Nyx ignored invalid configuration at {p}: {exc}"
+                message = f"SubNyx ignored invalid configuration at {p}: {exc}"
                 cfg.setdefault("_runtime", {})["config_warning"] = message
                 cfg["_runtime"]["config_status"] = "invalid-no-recovery"
             warnings.warn(message, RuntimeWarning, stacklevel=2)
@@ -764,7 +764,7 @@ def import_transferable_settings(
     if not isinstance(payload, dict):
         raise TypeError("settings import must be a JSON object")
     if payload.get("kind") != "nyx-transferable-settings":
-        raise ValueError("not a Nyx transferable settings file")
+        raise ValueError("not a SubNyx transferable settings file")
     version = int(payload.get("schema_version", 0))
     if version > CONFIG_SCHEMA_VERSION:
         raise FutureConfigVersionError(
@@ -1273,7 +1273,7 @@ def _translate_chunk_adaptive(
 
 
 LEGACY_PACK_NOTICE = (
-    "The fantasy-rpg setting is deprecated and ignored. Nyx no longer applies its built-in terminology changes."
+    "The fantasy-rpg setting is deprecated and ignored. SubNyx no longer applies its built-in terminology changes."
 )
 
 
@@ -1500,7 +1500,7 @@ def translate_agent_assisted(
     if not isinstance(exchange_config, dict):
         raise RuntimeError(
             "agent assistance required: start a durable Agent-assisted job from "
-            "the Web GUI or `nyx-translator agent start`, then let a connected "
+            "the Web GUI or `subnyx agent start`, then let a connected "
             "agent fetch and submit its cue batches"
         )
     job_id = str(exchange_config.get("job_id") or "").strip()
@@ -2610,7 +2610,7 @@ def translate_subtitle_file(
         if progress and memory_counts["proposed"] and not memory_counts["approved"]:
             progress(
                 "Translation memory notice: entries are proposed but none are approved; "
-                "Nyx will not reuse them until they are reviewed and approved."
+                "SubNyx will not reuse them until they are reviewed and approved."
             )
     wrapped = 0
     if styled_ids:
@@ -2892,8 +2892,8 @@ def existing_subtitle_decision(
 ) -> ExistingSubtitleDecision:
     """Apply an existing-subtitle policy to one folder input.
 
-    ``nyx-only``: skip only when Nyx's own complete output exists; downloaded
-    subtitles stay untouched and Nyx adds its own file beside them.
+    ``nyx-only``: skip only when SubNyx's own complete output exists; downloaded
+    subtitles stay untouched and SubNyx adds its own file beside them.
     ``any-valid``: also skip when one valid, complete subtitle (or several
     identical ones) exists. ``never-skip``: always translate. Existing files are
     never modified; new output takes the next free numbered name.
@@ -2953,12 +2953,12 @@ def existing_subtitle_decision(
     own = [p for p in nyx_outputs if complete_for_input(p)]
     if own:
         chosen = max(own, key=lambda p: (p.stat().st_mtime, p.name))
-        return decide(True, chosen, f"Nyx output already exists: {chosen.name}")
+        return decide(True, chosen, f"SubNyx output already exists: {chosen.name}")
     if policy == "nyx-only":
         if others:
-            return decide(False, None, "no complete Nyx output; Nyx adds its own file beside "
+            return decide(False, None, "no complete SubNyx output; SubNyx adds its own file beside "
                           + ", ".join(p.name for p in others) + " (kept unchanged)")
-        return decide(False, None, "earlier Nyx output is incomplete; translating again" + kept)
+        return decide(False, None, "earlier SubNyx output is incomplete; translating again" + kept)
     first = matches[0]
     if not complete_for_input(first):
         return decide(False, None, f"existing {first.name} is incomplete or invalid; translating" + kept)
@@ -3043,7 +3043,7 @@ def translate_external_image_subtitle(
     ocr_cfg = OcrSettings.from_mapping(cfg.get("ocr")).as_dict()
     if not ocr_cfg["enabled"]:
         raise RuntimeError(
-            "needs-ocr: external PGS/SUP subtitle selected. Enable Standard Nyx OCR and specify "
+            "needs-ocr: external PGS/SUP subtitle selected. Enable Standard SubNyx OCR and specify "
             "the visible image language (menu: External image subtitle; CLI: --ocr --ocr-language English)."
         )
     language_hint = str(ocr_cfg.get("language") or "und")
@@ -3561,7 +3561,7 @@ def _translation_failure_tip(exc: Exception) -> str:
             return "Tip: check the selected provider credentials and account access in Providers."
         return "Tip: check provider health and connection details before retrying; see the support ID in Diagnostics."
     if isinstance(exc, FileNotFoundError):
-        return "Tip: verify the input path and run Nyx --check to check installed requirements."
+        return "Check the input path and run `subnyx --check` to verify installed requirements."
     return "Tip: use the support ID in Diagnostics to find the failed stage."
 
 def _support_id_for(exc: BaseException) -> str:
@@ -3865,9 +3865,9 @@ def configure_ocr(
     cfg: dict[str, Any], *, detected_language: str | None = None,
     selected_image_track: bool = False,
 ) -> bool:
-    """Configure Standard Nyx OCR from the interactive menu."""
+    """Configure Standard SubNyx OCR from the interactive menu."""
     current = OcrSettings.from_mapping(cfg.get("ocr"))
-    print("\nStandard Nyx OCR")
+    print("\nStandard SubNyx OCR")
     print("PGS/SUP image subtitles are extracted, recognized locally, then translated to SRT.")
     default_enable = "y" if selected_image_track or current.enabled else "n"
     question = (
@@ -3900,7 +3900,7 @@ def configure_ocr(
     install_confirmed = current.install_confirmed
     if platform.system().casefold() == "windows":
         install_confirmed = _yes(_menu_prompt(
-            "If Tesseract is missing, allow Nyx to download and install its pinned runtime?",
+            "If Tesseract is missing, allow SubNyx to download and install its pinned runtime?",
             "y" if current.install_confirmed else "n",
         ))
     keep_intermediate = _yes(_menu_prompt(
@@ -3955,7 +3955,7 @@ def settings_menu(cfg: dict[str, Any]) -> None:
         for name in cfg["providers"]:
             print(f"- {name}: {provider_setup_status(name, cfg)}")
         ocr_status = OcrSettings.from_mapping(cfg.get("ocr"))
-        print(f"- Standard Nyx OCR: {'enabled' if ocr_status.enabled else 'disabled'} ({ocr_status.language})")
+        print(f"- Standard SubNyx OCR: {'enabled' if ocr_status.enabled else 'disabled'} ({ocr_status.language})")
         print(f"- Quality mode: {cfg['general'].get('default_quality', 'balanced')}")
         print("\n[1] Add/update provider key")
         print("[2] Choose default provider")
@@ -4036,7 +4036,7 @@ def _interactive_menu(cfg: dict[str, Any]) -> None:
                             install_system_dependencies(assume_yes=True, include_optional=False)
                         except Exception as install_exc:
                             print(f"Dependency install failed: {install_exc}")
-                print("Tip: run `.\\run-windows.bat --check` on Windows (or `py -3 Nyx-AI-Translator.py --check`) after install and reopening PowerShell.")
+                print("After installation, reopen your terminal and run `subnyx --check`. From the source folder on Windows, run `py -3 SubNyx.py --check`.")
                 continue
             if not tracks:
                 print("No embedded subtitle tracks found.")
@@ -4057,7 +4057,7 @@ def _interactive_menu(cfg: dict[str, Any]) -> None:
                 continue
             if selected_track.kind == "image":
                 if not media_probe.usable(selected_track):
-                    print(needs_ocr_message(selected_track) + " Standard Nyx currently supports PGS/SUP image subtitles.")
+                    print(needs_ocr_message(selected_track) + " Standard SubNyx currently supports PGS/SUP image subtitles.")
                     continue
                 try:
                     if not configure_ocr(
@@ -4112,7 +4112,7 @@ def _interactive_menu(cfg: dict[str, Any]) -> None:
                 print("Image subtitle file not found.")
                 continue
             if image_sub.suffix.casefold() not in IMAGE_SUBTITLE_EXTENSIONS:
-                print("Unsupported image subtitle. Standard Nyx currently accepts Blu-ray PGS .sup files.")
+                print("Unsupported image subtitle. Standard SubNyx currently accepts Blu-ray PGS .sup files.")
                 continue
             try:
                 if not configure_ocr(cfg, selected_image_track=True):
@@ -4173,8 +4173,9 @@ def install_requirements_prompt() -> None:
     print(system_dependency_help(include_optional=True))
     print("\nPython package command:")
     print("py -3 -m pip install -r requirements.txt" if platform.system().lower() == "windows" else "python -m pip install -r requirements.txt")
-    print("\nTo run installer from this tool:")
-    print("py -3 Nyx-AI-Translator.py --install-deps --yes" if platform.system().lower() == "windows" else "python Nyx-AI-Translator.py --install-deps --yes")
+    print("\nRun the installer with the installed command or from the source folder.")
+    print("subnyx --install-deps --yes")
+    print("py -3 SubNyx.py --install-deps --yes" if platform.system().lower() == "windows" else "python SubNyx.py --install-deps --yes")
 
 
 _RECOVERY_OPTIONS = ("--list-recovery", "--save-recovered", "--operation", "--output")
@@ -4196,7 +4197,7 @@ def _recovery_cli(argv: list[str]) -> int:
                           "guidance": guidance, **details}))
         return code
 
-    parser = argparse.ArgumentParser(allow_abbrev=False, exit_on_error=False, description=_RECOVERY_GUIDE)
+    parser = argparse.ArgumentParser(prog="subnyx", allow_abbrev=False, exit_on_error=False, description=_RECOVERY_GUIDE)
     for option in _RECOVERY_OPTIONS:
         parser.add_argument(option, action="append")
     try:
@@ -4233,7 +4234,7 @@ def main(argv: list[str] | None = None) -> int:
         argv = sys.argv[1:]
     if any(arg.partition("=")[0] in _RECOVERY_OPTIONS for arg in argv):
         return _recovery_cli(argv)
-    parser = argparse.ArgumentParser(description="Structure-preserving AI subtitle translator",
+    parser = argparse.ArgumentParser(prog="subnyx", description=_terminal_display_name(),
                                      epilog="Save-only recovery without provider calls: " + _RECOVERY_USAGE)
     parser.add_argument("--version", action="version", version=f"{_terminal_display_name()} {VERSION}")
     parser.add_argument("setup", nargs="?", help="Use 'setup' to show setup/install help")
@@ -4252,8 +4253,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-existing", action="store_true", help="Skip existing outputs that pass minimum QA")
     parser.add_argument(
         "--existing-subtitles", choices=list(EXISTING_SUBTITLE_POLICIES), default=DEFAULT_EXISTING_SUBTITLE_POLICY,
-        help="Folder inputs that already have a target subtitle: nyx-only skips only Nyx's own complete output "
-             "(downloaded subtitles are kept and Nyx adds its own file), any-valid skips any valid complete "
+        help="Folder inputs that already have a target subtitle: nyx-only skips only SubNyx's own complete output "
+             "(downloaded subtitles are kept and SubNyx adds its own file), any-valid skips any valid complete "
              "subtitle, never-skip always translates. Existing files are never modified.",
     )
     parser.add_argument("--overwrite-policy", choices=["never", "always"], default="never", help="Folder output collision policy")
@@ -4264,14 +4265,14 @@ def main(argv: list[str] | None = None) -> int:
         "a clear automatic choice. Translation may incur charges. Use --estimate-only to preview.",
     )
     parser.add_argument("--subtitle-lang", default="eng,en,und", help="Preferred embedded subtitle languages, comma separated")
-    parser.add_argument("--ocr", action="store_true", help="Enable optional Standard Nyx OCR for a supported image subtitle track")
+    parser.add_argument("--ocr", action="store_true", help="Enable optional Standard SubNyx OCR for a supported image subtitle track")
     parser.add_argument("--ocr-language", help="Language visible in the image subtitle (for example: English or eng)")
     parser.add_argument("--ocr-engine", choices=["auto", "tesseract"], help="Local OCR engine")
-    parser.add_argument("--ocr-components-dir", help="Nyx-managed OCR runtime and language-model directory")
+    parser.add_argument("--ocr-components-dir", help="SubNyx-managed OCR runtime and language-model directory")
     parser.add_argument("--ocr-no-download", action="store_true", help="Do not offer to download missing OCR components")
     parser.add_argument(
         "--ocr-install-runtime", action="store_true",
-        help="Explicitly allow Nyx to download and install its pinned Tesseract runtime when none is available",
+        help="Explicitly allow SubNyx to download and install its pinned Tesseract runtime when none is available",
     )
     parser.add_argument("--keep-ocr-intermediate", action="store_true", help="Keep extracted SUP, source-language SRT, and OCR review artifacts")
     parser.add_argument("--from", dest="source_language", default="auto", help="Source language code/name")
@@ -4321,7 +4322,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cast-scene-list", action="store_true", default=None,
                         help="With a cast sheet, also send the people it knows who appear in each scene, not only on "
                              "the line that names them (can help when names are unusual; a few more tokens; off by "
-                             "default because it showed no clear gain on Nyx's benchmark)")
+                             "default because it showed no clear gain on SubNyx's benchmark)")
     parser.add_argument("--series-memory", action="store_true", default=None,
                         help="Reuse and update this show's cast, glossary and translation memory (needs --show-name)")
     parser.add_argument("--translation-style", choices=["natural", "formal", "anime", "literal"], help="Requested translation style")

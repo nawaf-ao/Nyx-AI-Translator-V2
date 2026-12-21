@@ -96,7 +96,7 @@ def test_shell_exposes_progressive_advanced_and_expert_controls(tmp_path):
         "Translation style", "Target profile", "Arabic he/she handling",
         "Check strictness", "Context the translator sees", "Glossary suggestions after the job",
         "Translation memory file", "Backup translators", "Batches",
-        "Nyx credit line", "OpenRouter routing", "Only estimate the cost",
+        "SubNyx credit line", "OpenRouter routing", "Only estimate the cost",
     ):
         assert label in text
     assert 'data-control-mode="expert"' not in text

@@ -11,16 +11,16 @@ from .native_picker import PICKER_KINDS
 
 FILE_TYPES = {
     "spelling-dictionary": [("Hunspell dictionary", "*.aff"), ("All files", "*.*")],
-    "subtitle": [("Nyx subtitle inputs", "*.srt *.ass *.ssa *.vtt *.webvtt *.sup"), ("All files", "*.*")],
+    "subtitle": [("SubNyx subtitle inputs", "*.srt *.ass *.ssa *.vtt *.webvtt *.sup"), ("All files", "*.*")],
     "media": [("Media files", "*.mkv *.mp4 *.avi *.mov *.webm *.m4v *.ts *.m2ts"), ("All files", "*.*")],
     "context": [("Text files", "*.txt *.md"), ("All files", "*.*")],
     "glossary": [("JSON files", "*.json"), ("All files", "*.*")],
     "cast": [("Cast sheets", "*.json *.csv"), ("All files", "*.*")],
     "memory": [("SQLite databases", "*.sqlite *.sqlite3 *.db"), ("All files", "*.*")],
-    "review-csv": [("Nyx review CSV", "*.csv"), ("All files", "*.*")],
+    "review-csv": [("SubNyx review CSV", "*.csv"), ("All files", "*.*")],
     "checkpoint": [("All files", "*.*")],
     "terminology": [("Terminology files", "*.csv *.json *.tmx"), ("All files", "*.*")],
-    "settings-import": [("Nyx settings", "*.json"), ("All files", "*.*")],
+    "settings-import": [("SubNyx settings", "*.json"), ("All files", "*.*")],
 }
 
 
@@ -35,7 +35,7 @@ def pick(kind: str) -> str:
     root.attributes("-topmost", True)
     try:
         if kind in {"folder", "checkpoint", "run-directory", "output-directory"}:
-            value = filedialog.askdirectory(title="Select a folder for Nyx")
+            value = filedialog.askdirectory(title="Select a folder for SubNyx")
         elif kind in {
             "terminology-export", "diagnostic-export", "support-export",
             "settings-export", "preset-export",
@@ -43,17 +43,17 @@ def pick(kind: str) -> str:
             support_export = kind == "support-export"
             value = filedialog.asksaveasfilename(
                 title=(
-                    "Save Nyx correction preset"
+                    "Save SubNyx correction preset"
                     if kind == "preset-export"
                     else
-                    "Export transferable Nyx settings"
+                    "Export transferable SubNyx settings"
                     if kind == "settings-export"
                     else
-                    "Export privacy-safe Nyx support bundle"
+                    "Export privacy-safe SubNyx support bundle"
                     if support_export
-                    else "Export Nyx project diagnostics"
+                    else "Export SubNyx project diagnostics"
                     if kind == "diagnostic-export"
-                    else "Export Nyx terminology"
+                    else "Export SubNyx terminology"
                 ),
                 defaultextension=(
                     ".zip" if support_export
@@ -71,7 +71,7 @@ def pick(kind: str) -> str:
             )
         else:
             value = filedialog.askopenfilename(
-                title="Select a file for Nyx",
+                title="Select a file for SubNyx",
                 filetypes=FILE_TYPES.get(kind, [("All files", "*.*")]),
             )
         return str(Path(value).resolve()) if value else ""

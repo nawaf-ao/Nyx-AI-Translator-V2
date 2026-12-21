@@ -88,7 +88,7 @@ class ProjectManifest:
         version = int(payload.get("schema_version", 1))
         if version > PROJECT_SCHEMA_VERSION:
             raise ValueError(
-                f"project schema {version} is newer than this Nyx version supports "
+                f"project schema {version} is newer than this SubNyx version supports "
                 f"({PROJECT_SCHEMA_VERSION})"
             )
         if version < 1:

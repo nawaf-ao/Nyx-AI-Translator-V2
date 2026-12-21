@@ -1,4 +1,4 @@
 interface:
-  display_name: "Nyx Subtitle Translator"
-  short_description: "Translate local subtitles safely with Nyx"
+  display_name: "SubNyx — AI Subtitle Translator"
+  short_description: "Translate local subtitles safely with SubNyx"
   default_prompt: "Use $nyx-translate-subtitles to inspect, estimate, and translate my local subtitle or media file."

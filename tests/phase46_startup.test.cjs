@@ -12,7 +12,7 @@ const routes = ["free", "mymemory", "google_free", "openrouter"].map(value => ({
   category:value === "openrouter" ? "AI / premium" : "Free online",
 }));
 const bootstrap = {
-  app:"Nyx", version:"test", parity:{cli_feature_count:1}, provider_routes:routes,
+  app:"Nyx-AI-Translator", version:"test", parity:{cli_feature_count:1}, provider_routes:routes,
   requirements:{ffmpeg:true, ffprobe:true},
   quality_defaults:{fast:{batch_tokens:1500}, balanced:{batch_tokens:900}, refined:{batch_tokens:600}},
 };
@@ -114,6 +114,7 @@ for (const [provider, quality, first] of [["mymemory", "refined", 0], ["google_f
     locked(p);
     calls[1-first].reply(replies[1-first]);
     await tick();
+    assert.equal(el("versionLabel").textContent, "SubNyx vtest");
     assert.equal(el("systemState").textContent, "Ready");
     assert.equal(el("providerSelect").value, "free");
     assert.equal(el("qualitySelect").value, quality);

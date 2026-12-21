@@ -881,7 +881,7 @@ class GuiJobService:
         if spec.estimate_only:
             self._update(job, JobState.CREATED, "Created local estimate", preparing=True)
         elif route and route.certification == "not-tested":
-            self._update(job, JobState.CREATED, "Warning: Not tested by Nyx — this provider route may fail", preparing=True)
+            self._update(job, JobState.CREATED, "Warning: Not tested by SubNyx — this provider route may fail", preparing=True)
         self._update(job, JobState.QUEUED,
                      "Queued for estimate" if spec.estimate_only else "Queued for translation", preparing=True)
         return job
@@ -2075,9 +2075,9 @@ class GuiJobService:
                     job.artifacts["ocr-review"] = exc.review_path
                 job.error = self._redacted_error(exc, cfg)
                 if not isinstance(exc, ProviderError) and job.error.casefold().startswith("needs-ocr"):
-                    detail = job.error.split(". Standard Nyx", 1)[0].rstrip(". ")
+                    detail = job.error.split(". Standard SubNyx", 1)[0].split(". Standard Nyx", 1)[0].rstrip(". ")
                     job.error = (
-                        detail + ". Enable Standard Nyx OCR above, confirm the visible image "
+                        detail + ". Enable Standard SubNyx OCR above, confirm the visible image "
                         "language, and run the job again."
                     )
                     state = JobState.NEEDS_OCR

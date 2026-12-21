@@ -441,7 +441,7 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
                 progress(notice)
             if preview:
                 run_cfg["_runtime"]["checkpoint_notice"] = (
-                    "Nyx will keep incompatible progress separately. New translation requests may incur charges.")
+                    "SubNyx will keep incompatible progress separately. New translation requests may incur charges.")
             elif trace is not None:
                 trace["checkpoint_notice"] = notice
         if (run_cfg.get("_runtime") or {}).get("fresh_translation"):
@@ -560,7 +560,7 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
     if saved and context_state and context_state.mode.casefold() in {"smart", "full"}:
         valid = context_state.restore_history(metadata.get("history"), batches, saved, restored)
         if not valid and any(u.id not in translations for u in representatives):
-            notice = "Nyx can resume saved translations, but earlier translated history is unavailable."
+            notice = "SubNyx can resume saved translations, but earlier translated history is unavailable."
             if progress:
                 progress(notice)
             if preview:

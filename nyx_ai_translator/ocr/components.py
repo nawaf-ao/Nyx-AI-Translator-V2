@@ -175,7 +175,7 @@ def verify_component(path: str | Path, spec: ComponentSpec) -> InstalledComponen
 def _open_url(url: str) -> BinaryIO:
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_COMPONENT_HOSTS:
-        raise OcrComponentError("OCR components may only be downloaded from Nyx's pinned HTTPS hosts")
+        raise OcrComponentError("OCR components may only be downloaded from SubNyx's pinned HTTPS hosts")
     request = urllib.request.Request(url, headers={"User-Agent": "Nyx-AI-Translator/0.4"})
     context = None
     try:
@@ -216,7 +216,7 @@ def download_component(
     if allow_download is not True:
         exc = OcrComponentConsentRequired(
             f"OCR component {spec.name} is missing and downloads are disabled. "
-            "GUI: enable 'Allow Nyx-managed OCR components/language model download if missing'. "
+            "GUI: enable 'Download missing OCR components and language files'. "
             "CLI: rerun without --ocr-no-download after reviewing the requested component."
         )
         record_exception(

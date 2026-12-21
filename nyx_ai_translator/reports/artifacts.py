@@ -145,10 +145,10 @@ def write_batch_reports(
     buttons = "<button onclick=\"filterJobs('all')\">all</button>" + "".join(
         f"<button onclick=\"filterJobs('{html.escape(status)}')\">{html.escape(status)}</button>" for status in statuses
     )
-    document = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nyx run {html.escape(run_id)}</title>
+    document = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>SubNyx run {html.escape(run_id)}</title>
 <style>body{{font-family:system-ui;margin:2rem;background:#10131a;color:#edf1f7}}button{{margin:.2rem;padding:.5rem}}section{{background:#171c26;padding:1rem;margin:1rem 0;border-radius:8px}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #394256;padding:.45rem;vertical-align:top}}.translated{{direction:rtl;text-align:right}}.error{{color:#ff9b9b;white-space:pre-wrap}}</style>
 <script>function filterJobs(s){{document.querySelectorAll('.job').forEach(j=>j.style.display=(s==='all'||j.dataset.status===s)?'block':'none')}}</script></head>
-<body><h1>Nyx-AI-Translator run {html.escape(run_id)}</h1><nav>{buttons}</nav>{''.join(sections)}</body></html>"""
+<body><h1>SubNyx run {html.escape(run_id)}</h1><nav>{buttons}</nav>{''.join(sections)}</body></html>"""
     save("html", "batch-review", html_out, document.encode(), isinstance(html_path, bool),
          (csv_out, json_out) if json_path else (csv_out,))
     return paths

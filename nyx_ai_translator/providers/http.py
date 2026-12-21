@@ -268,7 +268,7 @@ def _send(req, timeout, max_retries, sleeper, on_retry, controller, *, form=Fals
                     raise
                 raise ProviderError(
                     "delivery-uncertain",
-                    "Nyx could not read the provider response. The request may have been billed. "
+                    "SubNyx could not read the provider response. The request may have been billed. "
                     "Check provider usage before retrying.",
                     status=status,
                 ) from None

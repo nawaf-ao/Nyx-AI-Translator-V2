@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Nyx AI Translator</title>
-  <link rel="icon" type="image/png" href="/static/nyx-logo.png">
+  <title>SubNyx — AI Subtitle Translator</title>
+  <link rel="icon" type="image/png" href="/static/nyx-logo.png?v=e74ba088">
   <link rel="stylesheet" href="/static/nyx.css">
-  <link rel="stylesheet" href="/static/nyx-ui.css">
+  <link rel="stylesheet" href="/static/nyx-ui.css?v=0.21.0">
   <link rel="stylesheet" href="/static/playback-review.css?v=0.15.0">
 </head>
 <body data-ui-language="en">
   <a class="skip-link" href="#mainContent">Skip to main content</a>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <a class="brand" href="/" aria-label="Nyx AI Translator home">
-        <img src="/static/nyx-logo.png" alt="Nyx AI Translator official logo">
-        <span><strong>Nyx</strong><small>AI Translator</small></span>
+      <a class="brand" href="/" aria-label="SubNyx — AI Subtitle Translator home">
+        <img src="/static/nyx-logo.png?v=e74ba088" alt="SubNyx — AI Subtitle Translator official logo">
+        <span translate="no" lang="en" dir="ltr"><strong>SubNyx</strong><small>AI Subtitle Translator</small></span>
       </a>
 
       <nav class="nav-list" aria-label="Sections">
@@ -45,12 +45,12 @@
 
       <div class="sidebar-foot">
         <p class="privacy-note"><span class="status-dot" aria-hidden="true"></span><span>Runs on this computer. Check what each service may receive before translating.</span></p>
-        <p class="version-line"><span id="versionLabel">Nyx starting…</span></p>
+        <p class="version-line"><span id="versionLabel" dir="auto">SubNyx starting…</span></p>
       </div>
     </aside>
 
     <main id="mainContent" tabindex="-1">
-      <div id="errorSummary" class="error-summary" role="alert" tabindex="-1" hidden><strong>Nyx needs attention</strong><span id="errorSummaryText"></span><button id="dismissError" type="button" aria-label="Dismiss error">×</button></div>
+      <div id="errorSummary" class="error-summary" role="alert" tabindex="-1" hidden><strong>SubNyx needs attention</strong><span id="errorSummaryText"></span><button id="dismissError" type="button" aria-label="Dismiss error">×</button></div>
       <div id="startupError" class="error-summary" role="alert" hidden>
         <strong>Settings</strong><span id="startupMessage">Unavailable</span>
         <button id="retryStartup" type="button">Retry</button>
@@ -131,16 +131,16 @@
         <div id="pathStatus" class="path-status" role="status" aria-live="polite">Choose a file to begin.</div>
 
         <div id="trackPanel" class="embedded-panel" hidden>
-          <label><span>Subtitle track</span><select id="trackSelect"><option value="auto">Auto: Nyx picks the best track</option></select><small id="trackExplanation">Check the video to see its subtitle tracks.</small></label>
+          <label><span>Subtitle track</span><select id="trackSelect"><option value="auto">Auto: SubNyx picks the best track</option></select><small id="trackExplanation">Check the video to see its subtitle tracks.</small></label>
           <details id="trackScoring" hidden><summary>Track scoring details</summary><p dir="auto" translate="no" id="trackTrace"></p></details>
         </div>
 
         <div id="ocrPanel" class="ocr-panel" hidden>
-          <div class="ocr-heading"><strong>Picture subtitles</strong><small>These subtitles are images. Nyx reads them on this computer first, then translates only the text.</small></div>
+          <div class="ocr-heading"><strong>Picture subtitles</strong><small>These subtitles are images. SubNyx reads them on this computer first, then translates only the text.</small></div>
           <label class="check-line"><input id="ocrEnabled" type="checkbox"><span>Read the picture subtitles</span></label>
           <label><span>Language shown in the pictures</span><select id="ocrLanguage"><option value="auto">Auto: use the track's language tag</option><option value="Arabic">Arabic</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="French">French</option><option value="German">German</option><option value="Italian">Italian</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Portuguese">Portuguese</option><option value="Russian">Russian</option><option value="Spanish">Spanish</option><option value="Turkish">Turkish</option></select><small>Auto works only when the video track has a language tag. For a separate SUP file, choose the language.</small></label>
-          <label><span>Reader</span><select id="ocrEngine"><option value="auto">Auto: standard Nyx reader</option><option value="tesseract">Tesseract-compatible reader</option></select></label>
-          <label><span>Reader files folder <em>optional</em></span><input id="ocrComponentsDir" type="text" spellcheck="false" placeholder="Use the Nyx folder"></label>
+          <label><span>Reader</span><select id="ocrEngine"><option value="auto">Auto: standard SubNyx reader</option><option value="tesseract">Tesseract-compatible reader</option></select></label>
+          <label><span>Reader files folder <em>optional</em></span><input id="ocrComponentsDir" type="text" spellcheck="false" placeholder="Use the SubNyx folder"></label>
           <label class="check-line"><input id="ocrConsent" type="checkbox" aria-describedby="ocrRuntimeStatus"><span>Download missing OCR components and language files</span></label>
           <button id="ocrInstallationSettings" type="button" class="secondary-button">OCR installation settings</button>
           <p id="ocrRuntimeStatus" role="status" class="ocr-runtime-status">Checking the picture-subtitle reader…</p>
@@ -151,9 +151,9 @@
           <div class="folder-heading"><h3 id="folderHeading">Files in this folder</h3><span id="folderCount" class="state-badge loading">Not checked yet</span></div>
           <div class="folder-options">
             <label class="check-line"><input id="folderRecursive" type="checkbox"><span>Include subfolders</span></label>
-            <label><span>When a translation already exists</span><select id="folderExistingSubtitles"><option value="nyx-only" selected>Skip files Nyx already translated</option><option value="any-valid">Skip files that already have any subtitle in this language</option><option value="never-skip">Translate everything</option></select><small>Existing files are never changed. A new file gets the next free name, for example .ar.2.srt.</small></label>
+            <label><span>When a translation already exists</span><select id="folderExistingSubtitles"><option value="nyx-only" selected>Skip files SubNyx already translated</option><option value="any-valid">Skip files that already have any subtitle in this language</option><option value="never-skip">Translate everything</option></select><small>Existing files are never changed. A new file gets the next free name, for example .ar.2.srt.</small></label>
             <label><span>Files at a time</span><select id="episodeWorkers"><option value="1">1 · One by one</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select><small>Each file keeps its own context. Shared memory, OCR and some providers use one file at a time.</small></label>
-            <label><span>Overwrite</span><select id="folderOverwritePolicy"><option value="never">Never overwrite</option><option value="always">Overwrite files Nyx made before</option></select></label>
+            <label><span>Overwrite</span><select id="folderOverwritePolicy"><option value="never">Never overwrite</option><option value="always">Overwrite files SubNyx made before</option></select></label>
             <label><span>Folder for progress files <em>optional</em></span><div class="path-control"><input id="folderRunDir" type="text" spellcheck="false" placeholder="Default: .nyx-runs inside the folder"><button class="mini-browse" type="button" data-picker-kind="run-directory" data-picker-target="folderRunDir">Browse…</button></div><small>Only progress and reports go here. Translations are saved next to each file.</small></label>
             <label><span>Continue an earlier run <em>optional</em></span><input id="folderResumeRun" type="text" spellcheck="false" placeholder="Run ID from an earlier folder job"></label>
           </div>
@@ -204,12 +204,12 @@
                 <option value="automatic">Automatic</option>
                 <option value="emphasis" hidden>Remove for Arabic only (legacy)</option>
               </select>
-              <small id="inlineStyleHint">Applies to bold, italics, underline and strikethrough. Automatic removes emphasis for right-to-left scripts and where it could split words or characters. Nyx remembers your choice.</small>
+              <small id="inlineStyleHint">Applies to bold, italics, underline and strikethrough. Automatic removes emphasis for right-to-left scripts and where it could split words or characters. SubNyx remembers your choice.</small>
             </label>
             <label class="check-line span-2"><input id="bilingualOutput" type="checkbox"><span>Show the original line above the translation (no extra cost)</span></label>
             <label class="check-line span-2"><input id="rtlAssAutoDirection" type="checkbox" checked><span>ASS files: let the player decide the line direction</span></label>
             <label><span>Character names</span><select id="characterNameStyle"><option value="auto">Use saved default</option><option value="off">Off</option><option value="quotes">Approved names: quotes</option><option value="parentheses">Approved names: parentheses</option><option value="model-quotes">AI: recognize names and add quotes</option><option value="model-parentheses">AI: recognize names and add parentheses</option></select><small>Approved names use your cast or glossary. AI recognizes names during translation without a cast list.</small></label>
-            <label><span>Nyx credit line</span><select id="translatorNote"><option value="auto">Use my default</option><option value="off">Off</option><option value="on">On: first 3 seconds</option></select></label>
+            <label><span>SubNyx credit line</span><select id="translatorNote"><option value="auto">Use my default</option><option value="off">Off</option><option value="on">On: first 3 seconds</option></select></label>
             <label><span>Credit text</span><input id="translatorNoteText" type="text" spellcheck="false"></label>
           </div>
         </details>
@@ -304,7 +304,7 @@
         <details class="adv-group" data-adv-group="files">
           <summary><span class="adv-title">Source file and recovery</span><span class="adv-sum" data-adv-sum></span><span class="adv-changed" data-adv-changed hidden></span></summary>
           <div class="adv-body">
-            <label><span>Text encoding of the source</span><select id="inputEncoding"><option value="auto" selected>Auto: detect</option><option value="utf-8">UTF-8</option><option value="utf-16">UTF-16 with BOM</option><option value="utf-16-le">UTF-16 little-endian</option><option value="utf-16-be">UTF-16 big-endian</option><option value="windows-1252">Windows-1252</option><option value="windows-1256">Windows-1256 (Arabic)</option><option value="cp1251">Windows-1251</option><option value="cp1253">Windows-1253</option><option value="cp1255">Windows-1255</option><option value="gbk">GBK</option><option value="big5">Big5</option><option value="shift_jis">Shift-JIS</option><option value="euc_kr">EUC-KR</option></select><small>Change only if Nyx says the encoding is unclear. The original is never changed.</small></label>
+            <label><span>Text encoding of the source</span><select id="inputEncoding"><option value="auto" selected>Auto: detect</option><option value="utf-8">UTF-8</option><option value="utf-16">UTF-16 with BOM</option><option value="utf-16-le">UTF-16 little-endian</option><option value="utf-16-be">UTF-16 big-endian</option><option value="windows-1252">Windows-1252</option><option value="windows-1256">Windows-1256 (Arabic)</option><option value="cp1251">Windows-1251</option><option value="cp1253">Windows-1253</option><option value="cp1255">Windows-1255</option><option value="gbk">GBK</option><option value="big5">Big5</option><option value="shift_jis">Shift-JIS</option><option value="euc_kr">EUC-KR</option></select><small>Change only if SubNyx says the encoding is unclear. The original is never changed.</small></label>
             <label><span>Preferred subtitle languages in videos</span><input id="subtitleLanguages" type="text" value="eng, en, und" spellcheck="false"><small>Auto prefers tracks labelled with your source language. If none match, it considers untagged tracks.</small></label>
             <label class="check-line span-2"><input id="resumeJob" type="checkbox"><span>Continue from where an interrupted translation stopped</span></label>
             <label class="span-2"><span>Progress folder <em>optional</em></span><div class="path-control"><input id="checkpointDir" type="text" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="checkpoint" data-picker-target="checkpointDir">Browse…</button></div></label>
@@ -326,12 +326,12 @@
               <div><dt>Requests</dt><dd id="estimatedRequests">—</dd></div>
               <div><dt>Estimated cost</dt><dd id="estimatedPrice" class="estimated-price">—</dd></div>
             </dl>
-            <p id="estimateExplanation" class="summary-note">Nyx estimates on this computer without contacting the provider.</p>
+            <p id="estimateExplanation" class="summary-note">SubNyx estimates on this computer without contacting the provider.</p>
             <details id="batchPlanPanel" hidden><summary>Batch plan</summary><p>Includes instructions and context. Retries can add tokens.</p><ol id="batchPlanRows"></ol></details>
           </section>
           <section id="privacyReceipt" class="privacy-receipt" aria-live="polite">
             <p class="privacy-receipt-heading"><span>What is sent</span> <span id="privacyDestination" class="privacy-destination">Choose a translator</span></p>
-            <p id="privacySent">Check a file to preview what Nyx may send.</p>
+            <p id="privacySent">Check a file to preview what SubNyx may send.</p>
             <p id="privacyLocal">Video, file paths and timing stay local.</p>
             <details id="privacyDetails" hidden>
               <summary>Transfer details</summary>
@@ -359,7 +359,7 @@
 
         <section class="project-hero-grid">
           <article class="provider-center-card">
-            <div class="provider-center-heading"><div><span class="eyebrow">CREATE LOCALLY</span><h2>New movie or series project</h2><p>Nyx stores small project data only. Movies and subtitles stay where they already are.</p></div></div>
+            <div class="provider-center-heading"><div><span class="eyebrow">CREATE LOCALLY</span><h2>New movie or series project</h2><p>SubNyx stores small project data only. Movies and subtitles stay where they already are.</p></div></div>
             <form id="projectCreateForm" inert data-startup class="project-form">
               <label><span>Project parent folder</span><div class="path-control"><input id="projectParentPath" type="text" spellcheck="false" placeholder="Choose where the .nyx-project folder will live"><button class="mini-browse" type="button" data-picker-kind="output-directory" data-picker-target="projectParentPath">Browse</button></div></label>
               <div class="project-form-row">
@@ -418,12 +418,12 @@
           <aside class="project-side">
             <section id="castDraftPanel" class="panel">
               <h3>Draft the cast list from a subtitle</h3>
-              <p class="panel-lead">Nyx finds the names. With AI it also suggests genders, only when a line shows it. You check every row before it is used.</p>
+              <p class="panel-lead">SubNyx finds the names. With AI it also suggests genders, only when a line shows it. You check every row before it is used.</p>
               <label><span>Subtitle file</span><div class="path-control"><input id="castDraftInput" type="text" spellcheck="false" placeholder="episode-01.en.srt"><button class="mini-browse" type="button" data-picker-kind="subtitle" data-picker-target="castDraftInput">Browse</button></div></label>
               <label class="check-line"><input id="castDraftLocalOnly" disabled data-startup type="checkbox" checked><span>Only on this computer</span><small>No AI request. Finds names; every gender stays unknown.</small></label>
               <div id="castDraftAiOptions" class="cast-draft-ai" hidden>
                 <label><span>OpenRouter model</span><input id="castDraftModel" type="text" spellcheck="false" value="openai/gpt-6-luna"></label>
-                <label><span>Spending limit (USD)</span><input id="castDraftMaxUsd" type="number" min="0.01" max="1" step="0.01" value="0.05"><small>Nyx checks route prices and limits the reply before sending. If the budget cannot be verified, no paid request is made.</small></label>
+                <label><span>Spending limit (USD)</span><input id="castDraftMaxUsd" type="number" min="0.01" max="1" step="0.01" value="0.05"><small>SubNyx checks route prices and limits the reply before sending. If the budget cannot be verified, no paid request is made.</small></label>
                 <label class="check-line"><input id="castDraftConfirm" type="checkbox"><span>Send the matching subtitle lines to OpenRouter</span></label>
               </div>
               <button id="castDraftButton" class="secondary-button" type="button">Draft cast list</button>
@@ -541,7 +541,7 @@
             <label><span>Series glossary JSON file</span><div class="path-control"><input id="seriesGlossaryFile" spellcheck="false"><button class="mini-browse" type="button" data-picker-kind="glossary" data-picker-target="seriesGlossaryFile">Browse</button><button class="mini-browse" type="button" data-picker-kind="preset-export" data-picker-target="seriesGlossaryFile">Save as…</button></div></label>
             <div><button class="secondary-button" type="button" id="seriesGlossaryImport">Import series glossary</button> <button class="secondary-button" type="button" id="seriesGlossaryExport">Export series glossary</button></div>
             <p id="seriesGlossaryStatus" role="status"></p>
-            <div class="provider-center-heading"><div><h2>Find recurring names and terms in a season</h2><p>Nyx reads every episode on this computer (no AI) and lists names and terms that keep coming back. Add a translation to the ones you want, then save them to the series memory.</p></div></div>
+            <div class="provider-center-heading"><div><h2>Find recurring names and terms in a season</h2><p>SubNyx reads every episode on this computer (no AI) and lists names and terms that keep coming back. Add a translation to the ones you want, then save them to the series memory.</p></div></div>
             <div class="season-terms-form">
               <label><span>Season folder or subtitle files</span><div class="path-control"><input id="seasonTermsInputs" type="text" spellcheck="false" placeholder="D:\Shows\Detective\Season 1"><button class="mini-browse" type="button" data-picker-kind="folder" data-picker-target="seasonTermsInputs">Browse</button></div><small>Separate several files with a semicolon.</small></label>
               <label><span>Seen in at least</span><select id="seasonTermsMinEpisodes"><option value="2" selected>2 episodes</option><option value="3">3 episodes</option><option value="4">4 episodes</option></select></label>
@@ -632,7 +632,7 @@
 
       <div id="providersView" hidden>
         <header class="topbar">
-          <div><h1 tabindex="-1">Providers</h1><p class="page-lead">The services that translate for Nyx. Keys are kept in your system's secure vault and are never shown again.</p></div>
+          <div><h1 tabindex="-1">Providers</h1><p class="page-lead">The services that translate for SubNyx. Keys are kept in your system's secure vault and are never shown again.</p></div>
         </header>
 
         <section id="providerManager" class="provider-manager" hidden aria-labelledby="managerTitle">
@@ -643,7 +643,7 @@
               <div id="providerFields"></div>
               <label class="check-line"><input id="providerEnabled" type="checkbox" checked><span>Provider enabled</span></label>
               <div class="manager-actions"><button class="primary-button" type="submit">Save configuration</button><button id="healthButton" class="secondary-button" type="button">Run health check</button><button id="transactionTestButton" class="secondary-button" type="button">Run real transaction test</button><button id="clearProviderCredential" class="secondary-button danger-button" type="button">Remove stored key</button></div>
-              <p class="transaction-test-note">The real test sends a tiny synthetic three-cue fixture and may consume quota, tokens, or a free-service request. It checks routing and structure, not semantic translation quality, and never changes Nyx certification.</p>
+              <p class="transaction-test-note">The real test sends a tiny synthetic three-cue fixture and may consume quota, tokens, or a free-service request. It checks routing and structure, not semantic translation quality, and never changes SubNyx certification.</p>
               <div id="providerResult" class="manager-result" role="status" aria-live="polite"></div>
             </form>
             <div id="modelBrowser" class="model-browser" hidden>
@@ -662,7 +662,7 @@
           <p class="provider-legend">
             <strong>Historical test</strong> — a recorded translation from an earlier release or audit.
             <strong>Partly tested</strong>: some checks passed; it may still fail.
-            <strong>Not tested by Nyx — may fail</strong>: kept for people who need it, but Nyx could not check it.
+            <strong>Not tested by SubNyx — may fail</strong>: kept for people who need it, but SubNyx could not check it.
           </p>
         </section>
 
@@ -688,7 +688,7 @@
 
       <div id="reviewView" hidden>
         <header class="topbar">
-          <div><h1 tabindex="-1">Live Review</h1><p class="page-lead">Watch the video with its subtitles, find problems and fix them on the spot. Nyx saves your changes as a separate copy.</p></div>
+          <div><h1 tabindex="-1">Live Review</h1><p class="page-lead">Watch the video with its subtitles, find problems and fix them on the spot. SubNyx saves your changes as a separate copy.</p></div>
         </header>
 
         <section class="review-mode-bar" aria-label="Review workspace type">
@@ -702,7 +702,7 @@
         <div id="playbackReviewPanel" role="tabpanel" aria-labelledby="playbackReviewTab">
           <section class="provider-center-card playback-loader">
             <div class="provider-center-heading">
-              <div><h2>Open a video</h2><p>Nyx finds the subtitle tracks inside it and matching subtitle files in the same folder. The video never leaves this computer.</p></div>
+              <div><h2>Open a video</h2><p>SubNyx finds the subtitle tracks inside it and matching subtitle files in the same folder. The video never leaves this computer.</p></div>
             </div>
             <div class="playback-open-grid">
               <label><span>Video file</span><div class="path-control"><input id="playbackMediaPath" type="text" spellcheck="false" placeholder="MKV, MP4, AVI, MOV, or WebM path"><button class="mini-browse" type="button" data-picker-kind="media" data-picker-target="playbackMediaPath">Browse</button></div></label>
@@ -742,10 +742,10 @@
                   <button id="addPlaybackSubtitle" class="primary-button" type="button">Add track</button>
                 </div>
                 <div id="playbackOcrPanel" inert data-startup class="playback-ocr-panel" hidden>
-                  <div><strong>Image-based subtitle</strong><p>Convert this PGS/SUP track to an editable local SRT using Standard Nyx OCR.</p></div>
+                  <div><strong>Image-based subtitle</strong><p>Convert this PGS/SUP track to an editable local SRT using Standard SubNyx OCR.</p></div>
                   <label><span>Language visible in the images</span><select id="playbackOcrLanguage"><option value="auto">Auto from track metadata</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="Arabic">Arabic</option><option value="French">French</option><option value="German">German</option><option value="Spanish">Spanish</option><option value="Italian">Italian</option><option value="Portuguese">Portuguese</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Russian">Russian</option><option value="Turkish">Turkish</option></select></label>
                   <label class="check-line"><input id="playbackOcrDownload" type="checkbox"><span>Allow verified OCR component and language downloads in playback</span></label>
-                  <label class="check-line"><input id="playbackOcrInstall" type="checkbox"><span>Allow pinned Standard Nyx OCR runtime installation on Windows if missing</span></label>
+                  <label class="check-line"><input id="playbackOcrInstall" type="checkbox"><span>Allow pinned Standard SubNyx OCR runtime installation on Windows if missing</span></label>
                   <button id="runPlaybackOcr" class="primary-button" type="button">Run OCR</button>
                   <span id="playbackOcrStatus" role="status" aria-live="polite"></span>
                 </div>
@@ -840,7 +840,7 @@
           </div>
           <details class="review-corrections">
             <summary>Bilingual review with your agent</summary>
-            <p>Open a matching source and draft above. Copy the next packet to your reviewer, paste its JSON response, then approve or reject its suggestions. Nyx does not send a request or spend tokens here. Decisions survive reopening the same files.</p>
+            <p>Open a matching source and draft above. Copy the next packet to your reviewer, paste its JSON response, then approve or reject its suggestions. SubNyx does not send a request or spend tokens here. Decisions survive reopening the same files.</p>
             <button id="biNext" type="button">Get next 10 cues</button>
             <button id="biStatus" type="button">Show review status</button>
             <label>Packet for reviewer<textarea id="biPacket" rows="4" readonly></textarea></label>
@@ -931,7 +931,7 @@
 
       <div id="settingsView" hidden>
         <header class="topbar">
-          <div><h1>Settings</h1><p class="page-lead">Your defaults for new translations, the interface language, and the data Nyx keeps on this computer.</p></div>
+          <div><h1>Settings</h1><p class="page-lead">Your defaults for new translations, the interface language, and the data SubNyx keeps on this computer.</p></div>
         </header>
         <section class="panel settings-language" aria-labelledby="interfaceHeading">
           <div class="panel-heading"><div><h2 id="interfaceHeading">Interface</h2></div></div>
@@ -964,12 +964,12 @@
               <label><span>Default batching mode</span><select id="settingsBatchMode"><option value="scene">Scene-aware</option><option value="packed">Packed — fewer small requests</option><option value="fixed">Fixed</option></select></label>
               <label><span>Default batch token budget</span><input id="settingsBatchTokens" type="number" min="100" value="900"></label>
               <label><span>Default scene boundary gap (seconds)</span><input id="settingsSceneGapSeconds" type="number" min="0.1" max="30" step="0.1" value="2"></label>
-              <label><span>Default concurrent batches</span><input id="settingsParallel" type="number" min="1" max="32" value="1"><small>Nyx also limits this to the number of batches and the selected context mode.</small></label>
+              <label><span>Default concurrent batches</span><input id="settingsParallel" type="number" min="1" max="32" value="1"><small>SubNyx also limits this to the number of batches and the selected context mode.</small></label>
               <label><span>Default request interval</span><input id="settingsRequestInterval" type="number" min="0" step="0.1" value="0"></label>
             </fieldset>
             <fieldset><legend>OCR defaults</legend>
               <label><span>Default visible image language</span><select id="settingsOcrLanguage"><option value="auto">Auto</option><option value="Arabic">Arabic</option><option value="Chinese (Simplified)">Chinese (Simplified)</option><option value="Chinese (Traditional)">Chinese (Traditional)</option><option value="English">English</option><option value="French">French</option><option value="German">German</option><option value="Italian">Italian</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Portuguese">Portuguese</option><option value="Russian">Russian</option><option value="Spanish">Spanish</option><option value="Turkish">Turkish</option></select></label>
-              <label><span>Default OCR engine</span><select id="settingsOcrEngine"><option value="auto">Auto — Standard Nyx</option><option value="tesseract">Tesseract-compatible runtime</option></select></label>
+              <label><span>Default OCR engine</span><select id="settingsOcrEngine"><option value="auto">Auto — Standard SubNyx</option><option value="tesseract">Tesseract-compatible runtime</option></select></label>
               <label class="check-line"><input id="settingsOcrDownload" type="checkbox"><span>Allow verified OCR downloads by default</span></label>
               <label class="check-line"><input id="settingsOcrRuntime" type="checkbox"><span>Allow pinned Windows OCR runtime installation</span></label>
               <label class="check-line"><input id="settingsOcrIntermediate" type="checkbox"><span>Keep OCR source and review artifacts</span></label>
@@ -978,15 +978,15 @@
           </form>
         </section>
         <section class="provider-center-card data-center-card">
-          <div class="provider-center-heading"><div><h2>Your data and settings backup</h2><p>Back up or move your settings, and see what Nyx keeps on this computer. Nyx only lists folders and sizes here; it never opens your subtitles.</p></div><button id="refreshDataInventory" class="secondary-button" type="button">Refresh inventory</button></div>
+          <div class="provider-center-heading"><div><h2>Your data and settings backup</h2><p>Back up or move your settings, and see what SubNyx keeps on this computer. SubNyx only lists folders and sizes here; it never opens your subtitles.</p></div><button id="refreshDataInventory" class="secondary-button" type="button">Refresh inventory</button></div>
           <div class="settings-transfer">
             <label><span>Settings export destination</span><div class="path-control"><input id="settingsExportPath" type="text" spellcheck="false" placeholder="Choose a local JSON file"><button class="mini-browse" type="button" data-picker-kind="settings-export" data-picker-target="settingsExportPath">Browse</button></div><small>Exports preferences, provider endpoints/models, and OCR defaults—never keys or vault references.</small></label>
             <button id="exportSettings" class="secondary-button" type="button">Export settings</button>
-            <label><span>Settings import file</span><div class="path-control"><input id="settingsImportPath" type="text" spellcheck="false" placeholder="Choose a Nyx settings JSON file"><button class="mini-browse" type="button" data-picker-kind="settings-import" data-picker-target="settingsImportPath">Browse</button></div><small>Nyx checks the file version, backs up your current settings first, and keeps your saved keys.</small></label>
+            <label><span>Settings import file</span><div class="path-control"><input id="settingsImportPath" type="text" spellcheck="false" placeholder="Choose a SubNyx settings JSON file"><button class="mini-browse" type="button" data-picker-kind="settings-import" data-picker-target="settingsImportPath">Browse</button></div><small>SubNyx checks the file version, backs up your current settings first, and keeps your saved keys.</small></label>
             <button id="importSettings" disabled data-startup class="secondary-button" type="button">Review & import</button>
           </div>
           <p id="settingsTransferStatus" class="diagnostic-summary" role="status"></p>
-          <details class="data-inventory-details"><summary>What Nyx keeps on this computer</summary><div id="dataInventory" class="data-inventory" aria-live="polite"><p class="no-settings">Refresh to inspect local Nyx storage categories.</p></div></details>
+          <details class="data-inventory-details"><summary>What SubNyx keeps on this computer</summary><div id="dataInventory" class="data-inventory" aria-live="polite"><p class="no-settings">Refresh to inspect local SubNyx storage categories.</p></div></details>
         </section>
       </div>
 
@@ -1010,7 +1010,7 @@
         </ol>
       </section>
       <section id="toolsPanel" class="panel" data-help-panel="tools" hidden aria-labelledby="toolsHeading">
-        <div class="panel-heading"><div><h2 id="toolsHeading">Optional tools</h2><p class="panel-lead">Nyx works without these. Add them for videos and picture subtitles. Nyx asks before installing anything.</p></div><button id="refreshTools" class="secondary-button compact-button" type="button">Check again</button></div>
+        <div class="panel-heading"><div><h2 id="toolsHeading">Optional tools</h2><p class="panel-lead">SubNyx works without these. Add them for videos and picture subtitles. SubNyx asks before installing anything.</p></div><button id="refreshTools" class="secondary-button compact-button" type="button">Check again</button></div>
         <div id="toolsList" class="tools-list" aria-live="polite"><p class="panel-lead">Checking…</p></div>
         <h3 class="tools-subhead">Picture-subtitle languages</h3>
         <p class="panel-lead">Download the language models now so translating picture subtitles works offline later.</p>
@@ -1020,14 +1020,14 @@
       </section>
       <div id="setupView" data-help-panel="check" hidden>
         <section class="provider-center-card">
-          <div class="provider-center-heading"><div><span class="eyebrow">SANITIZED LOCAL STATUS</span><h2>System check</h2><p>What Nyx found on this computer. Nothing here is sent anywhere.</p></div><button id="refreshDiagnostics" class="secondary-button" type="button">Run checks</button></div>
+          <div class="provider-center-heading"><div><span class="eyebrow">SANITIZED LOCAL STATUS</span><h2>System check</h2><p>What SubNyx found on this computer. Nothing here is sent anywhere.</p></div><button id="refreshDiagnostics" class="secondary-button" type="button">Run checks</button></div>
           <div id="diagnosticChecks" class="diagnostic-checks" aria-live="polite"><p class="no-settings">Run checks to inspect the local installation.</p></div>
           <section class="repair-guidance" aria-labelledby="supportHeading">
             <div class="provider-center-heading">
               <div>
                 <span class="eyebrow">PRIVACY-SAFE SUPPORT</span>
                 <h2 id="supportHeading">Logs and support bundle</h2>
-                <p>Nyx records bounded metadata and stage/error codes. Support bundles never include keys, subtitle dialogue, translations, prompts, responses, databases, or full media paths.</p>
+                <p>SubNyx records bounded metadata and stage/error codes. Support bundles never include keys, subtitle dialogue, translations, prompts, responses, databases, or full media paths.</p>
               </div>
               <div class="support-actions">
                 <button id="openLogsFolder" class="secondary-button" type="button">Open logs folder</button>
@@ -1045,11 +1045,11 @@
           <div class="setup-guidance">
             <article><h3>Standard GUI</h3><p>Install <code>nyx-ai-translator[gui]</code>. It includes the web interface and uses your existing Python and FFmpeg.</p></article>
             <article><h3>Windows Full</h3><p>Run <code>install-windows-full.ps1</code> for an isolated local environment, GUI/OCR dependencies, launcher shortcuts, and no Docker or Node requirement.</p></article>
-            <article id="agentIntegrationSetup"><h3>Agent Integration</h3><p>The Full installer includes <code>nyx-translator agent</code> and the local stdio server <code>nyx-translator-mcp</code>. Agents pass paths, never keys or whole movies. See <code>docs/AGENT_INTEGRATION.md</code>.</p></article>
+            <article id="agentIntegrationSetup"><h3>Agent Integration</h3><p>The Full installer includes <code>subnyx agent</code> and the local stdio server <code>subnyx-mcp</code>. Agents pass paths, never keys or whole movies. See <code>docs/AGENT_INTEGRATION.md</code>.</p></article>
             <article><h3>Clean uninstall</h3><p>Run <code>uninstall-windows-full.ps1</code>. Translation settings/history are retained unless you explicitly request their removal.</p></article>
           </div>
           <section class="repair-guidance" aria-labelledby="repairHeading">
-            <div class="provider-center-heading"><div><span class="eyebrow">PLATFORM-SPECIFIC HELP</span><h2 id="repairHeading">Repair requirements</h2><p>Nyx will show the correct local command; it will never silently install system packages from this page.</p></div><button id="loadRepairGuidance" class="secondary-button" type="button">Show repair steps</button></div>
+            <div class="provider-center-heading"><div><span class="eyebrow">PLATFORM-SPECIFIC HELP</span><h2 id="repairHeading">Repair requirements</h2><p>SubNyx will show the correct local command; it will never silently install system packages from this page.</p></div><button id="loadRepairGuidance" class="secondary-button" type="button">Show repair steps</button></div>
             <div id="repairSteps" class="diagnostic-checks" aria-live="polite"><p class="no-settings">Run diagnostics first, then open repair steps if a component is missing.</p></div>
           </section>
           <div class="cleanup-row"><label><span>Remove terminal job history older than</span><input id="cleanupDays" type="number" min="1" value="90"><small>Active and recoverable jobs are never removed.</small></label><button id="cleanupJobs" class="secondary-button" type="button">Clean stale history</button><span id="cleanupStatus" role="status"></span></div>
@@ -1058,7 +1058,7 @@
 
       <div id="featuresView" data-help-panel="features" hidden>
         <section class="provider-center-card feature-catalog-card">
-          <div class="provider-center-heading"><div><h2>All features</h2><p>Everything Nyx can do. Press Show me to jump to it in the app.</p></div><span id="featureCount" class="privacy-inline" role="status">Loading…</span></div>
+          <div class="provider-center-heading"><div><h2>All features</h2><p>Everything SubNyx can do. Press Show me to jump to it in the app.</p></div><span id="featureCount" class="privacy-inline" role="status">Loading…</span></div>
           <div class="feature-surface-legend" aria-label="Where each feature is available" hidden>
             <span class="surface-badge web-gui">Web GUI</span><span class="surface-badge terminal-menu">Terminal menu</span><span class="surface-badge direct-cli">Direct CLI</span><span class="surface-badge agent-api">Agent API</span><span class="surface-badge automatic">Automatic engine</span><span class="surface-badge internal">Internal policy</span>
           </div>
@@ -1071,11 +1071,11 @@
       </div>
       </div>
 
-      <noscript><p class="error-banner">JavaScript is required for the Nyx local interface. The terminal menu and CLI remain available.</p></noscript>
+      <noscript><p class="error-banner">JavaScript is required for the SubNyx local interface. The terminal menu and CLI remain available.</p></noscript>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/static/nyx.js?v=0.15.0" defer></script>
+  <script src="/static/nyx.js?v=0.21.0" defer></script>
   <script src="/static/playback-review.js?v=0.15.0" type="module"></script>
 </body>
 </html>

@@ -403,9 +403,9 @@ class ReviewSession:
         )
 
 
-REVIEW_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><title>Nyx Review</title>
+REVIEW_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><title>SubNyx Review</title>
 <style>body{font-family:system-ui;background:#0f1219;color:#edf2fa;margin:24px}button,input{padding:8px;margin:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #394357;padding:8px;vertical-align:top}textarea{width:100%;min-height:64px;background:#171d28;color:#fff}.warning{background:#3a2d13}.error{background:#481f25}.panel{background:#171d28;padding:12px;margin:12px 0;border-radius:8px}</style></head>
-<body><h1>Nyx subtitle review</h1><div class="panel"><button onclick="filter('all')">All</button><button onclick="filter('warning')">Warnings</button><button onclick="filter('error')">Errors</button><input id="search" placeholder="Search" oninput="filter(current)"><button id="save" onclick="save()">Save reviewed copy</button><span id="status"></span></div>
+<body><h1>SubNyx subtitle review</h1><div class="panel"><button onclick="filter('all')">All</button><button onclick="filter('warning')">Warnings</button><button onclick="filter('error')">Errors</button><input id="search" placeholder="Search" oninput="filter(current)"><button id="save" onclick="save()">Save reviewed copy</button><span id="status"></span></div>
 <table><thead><tr><th>ID / time</th><th>Source</th><th>Editable translation</th><th>QA</th></tr></thead><tbody id="cues"></tbody></table>
 <div class="panel"><h2>Translation memory approvals</h2><div id="tm"></div><h2>Glossary approvals</h2><div id="glossary"></div></div>
 <script>let data,current='all',saved={};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -528,7 +528,7 @@ def serve_review(session: ReviewSession, port: int = 8765) -> None:
     token = secrets.token_urlsafe(32)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(session, token))
     print(
-        f"Nyx review UI: http://127.0.0.1:{server.server_port}/?token={token}",
+        f"SubNyx review UI: http://127.0.0.1:{server.server_port}/?token={token}",
         flush=True,
     )
     server.serve_forever()

@@ -60,7 +60,7 @@ def terminology_matches(text: str, language: str, terms: list[dict[str, str]]) -
     try:
         import snowballstemmer  # type: ignore[import-untyped]
     except ImportError as exc:
-        raise ValueError("install Nyx GUI extras for local word-form suggestions") from exc
+        raise ValueError("install SubNyx GUI extras for local word-form suggestions") from exc
     # A fresh stemmer per invocation: Snowball instances are not thread safe.
     stemmer = snowballstemmer.stemmer(STEM_LANGUAGES[language])
     def normalize(word: str) -> str:
@@ -98,7 +98,7 @@ def spelling_scan(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         from spylls.hunspell import Dictionary  # type: ignore[import-untyped]
     except ImportError as exc:
-        raise ValueError("install Nyx GUI extras for local spelling checks") from exc
+        raise ValueError("install SubNyx GUI extras for local spelling checks") from exc
     language = str(payload.get("language", "")).lower().replace("_", "-")
     if not language or language == "auto":
         raise ValueError("select the subtitle language explicitly for spelling")

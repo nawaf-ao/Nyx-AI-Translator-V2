@@ -1,6 +1,6 @@
 """Web GUI endpoints for series memory, the season term pass and the cast draft (Phase 26).
 
-These expose engine features that were only on the command line (``nyx-translator series``,
+These expose engine features that were only on the command line (``subnyx series``,
 ``season-terms`` and ``cast-draft``). They call the same engine functions with the same limits:
 
 * Series memory, season terms and the local cast draft read and write files on this computer only.
@@ -56,7 +56,7 @@ def _new_file(value: Any, suffixes: set[str]) -> Path:
     if not str(path) or path.suffix.lower() not in suffixes:
         raise ValueError(f"Choose a file name ending in {' or '.join(sorted(suffixes))}.")
     if path.exists():
-        raise ValueError(f"{path.name} already exists. Choose a new file name; Nyx never overwrites it.")
+        raise ValueError(f"{path.name} already exists. Choose a new file name; SubNyx never overwrites it.")
     if not path.parent.is_dir():
         raise ValueError(f"The folder {path.parent} does not exist.")
     return path
@@ -280,7 +280,7 @@ def register_series_routes(
             ask: Ask | None = None
             if not local_only:
                 if payload.get("confirm_request") is not True:
-                    raise ValueError("Confirm the AI request before Nyx sends subtitle lines to OpenRouter.")
+                    raise ValueError("Confirm the AI request before SubNyx sends subtitle lines to OpenRouter.")
                 model = str(payload.get("model") or DEFAULT_CAST_MODEL).strip()
                 if not re.fullmatch(r"[\w.:/-]{3,120}", model):
                     raise ValueError("Enter a valid OpenRouter model ID.")

@@ -3,6 +3,7 @@ from __future__ import annotations
 from hashlib import sha256
 from pathlib import Path
 
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from nyx_ai_translator import core
@@ -42,7 +43,18 @@ def test_branded_shell_is_offline_local_and_sets_protected_session(tmp_path):
     client, _picker = client_for(tmp_path)
     response = client.get("/")
     assert response.status_code == 200
-    assert "Nyx AI Translator" in response.text
+    page = BeautifulSoup(response.text, "html.parser")
+    assert page.title.string == client.app.title == core.DISPLAY_NAME
+    brand = page.select_one("a.brand")
+    assert brand["aria-label"] == f"{core.DISPLAY_NAME} home"
+    assert brand.img["alt"] == f"{core.DISPLAY_NAME} official logo"
+    assert brand.strong.string == "SubNyx" and brand.small.string == "AI Subtitle Translator"
+    favicon = page.select_one('link[rel="icon"]')["href"]
+    assert favicon == brand.img["src"]
+    icon = client.get(favicon)
+    assert icon.status_code == 200 and icon.headers["cache-control"] == "no-store"
+    assert icon.content == client.get("/api/logo").content
+    assert favicon == f"/static/nyx-logo.png?v={sha256(icon.content).hexdigest()[:8]}"
     assert "Runs on this computer" in response.text
     assert 'type="file"' not in response.text
     assert "https://" not in response.text and "http://" not in response.text
@@ -144,7 +156,7 @@ def test_official_logo_is_packaged_unchanged():
     project = Path(__file__).parents[1]
     source = project / "assets" / "logo.png"
     packaged = project / "nyx_ai_translator" / "gui" / "static" / "nyx-logo.png"
-    expected = "de7a2498551501856894611988d8ddde731a67b12f0aa6dc4f8198a2dc6311e8"
+    expected = "e74ba08813eacc4848d7274301cf5c10e94ade7573d52ba77ef5ca9caddcdcba"
     assert sha256(source.read_bytes()).hexdigest() == expected
     assert sha256(packaged.read_bytes()).hexdigest() == expected
 

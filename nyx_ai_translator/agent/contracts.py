@@ -241,7 +241,7 @@ class AgentEnvelope:
         object.__setattr__(self, "status", AgentStatus(self.status))
         object.__setattr__(self, "request_id", _clean_identifier(self.request_id, "request ID"))
         if not self.nyx_version.strip():
-            raise ValueError("Nyx version is required")
+            raise ValueError("SubNyx version is required")
         if self.status in {AgentStatus.BLOCKED, AgentStatus.FAILED} and self.error is None:
             raise ValueError(f"{self.status.value} agent result requires an error")
         if self.status not in {AgentStatus.BLOCKED, AgentStatus.FAILED} and self.error is not None:

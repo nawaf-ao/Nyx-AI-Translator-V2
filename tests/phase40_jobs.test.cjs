@@ -282,7 +282,7 @@ test("authentication errors, failed validation and missing evidence cannot autho
     calls.at(-1).reply(payload,status);
     await lookup;
     const html = run("recoveryPanel(failed)");
-    assert.ok(html.includes(status===403 ? strings["Nyx was restarted after this page opened. Reload the page to reconnect, then try again."] : run("t(recoveryManual)")));
+    assert.ok(html.includes(status===403 ? strings["SubNyx was restarted after this page opened. Reload the page to reconnect, then try again."] : run("t(recoveryManual)")));
     assert.doesNotMatch(html,/data-recovery-save/);
   }
   for (const override of [{summary:{estimate_only:true}},{summary:{input_mode:"folder"}},{runnable:false},
@@ -294,7 +294,7 @@ test("authentication errors, failed validation and missing evidence cannot autho
 });
 
 test("uncertain recovery is localized with or without a recorded operation", () => {
-  const detail = "Nyx could not verify whether a complete copy was saved. Keep any recovery files and check local recovery before translating again.";
+  const detail = "SubNyx could not verify whether a complete copy was saved. Keep any recovery files and check local recovery before translating again.";
   const operation = "a".repeat(32);
   for (const lang of ["en","ar","da","es","fa","fr","id","it","pt-BR","vi"]) {
     const {run,ctx,strings} = page(lang);
@@ -304,7 +304,11 @@ test("uncertain recovery is localized with or without a recorded operation", () 
       const shown = run("jobMessage({error:text})");
       assert.ok(strings[detail] && shown.includes(strings[detail]) && shown.includes("WinError 87"), lang);
       assert.equal(shown.includes(operation), indexed);
-      if (lang !== "en") assert.doesNotMatch(shown, /could not verify|Recovery operation/);
+      if (lang !== "en") {
+        assert.doesNotMatch(shown, /could not verify|Recovery operation/);
+        ctx.text = ctx.text.replace("SubNyx", "Nyx");
+        assert.equal(run("jobMessage({error:text})"), shown);
+      }
     }
   }
 });

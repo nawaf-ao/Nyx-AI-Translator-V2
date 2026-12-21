@@ -32,6 +32,10 @@ def test_ui_catalog_contract(language):
     strings = data["strings"]
     source = catalog("en")["strings"]
     assert strings.keys() == source.keys()
+    assert strings["SubNyx"] == "SubNyx"
+    assert strings["AI Subtitle Translator"] == "AI Subtitle Translator"
+    for key in ("SubNyx — AI Subtitle Translator home", "SubNyx — AI Subtitle Translator official logo"):
+        assert "SubNyx — AI Subtitle Translator" in strings[key]
     for key, original in source.items():
         value = strings[key]
         assert isinstance(value, str) and value.strip(), key

@@ -230,14 +230,14 @@ def classify_exception(exc: BaseException) -> tuple[str, str]:
     if "timeout" in lowered or "timed out" in lowered or "timeouterror" in class_name:
         return "timeout", "The operation timed out"
     if isinstance(exc, PermissionError) or "permission denied" in lowered or "access is denied" in lowered:
-        return "permission", "Nyx could not access a required file or directory"
+        return "permission", "SubNyx could not access a required file or directory"
     if isinstance(exc, FileNotFoundError):
         return "missing_file", "A required file or component was not found"
     if isinstance(exc, (ValueError, UnicodeError)):
         return "invalid_input", "The supplied input could not be validated"
     if isinstance(exc, OSError):
         return "operating_system", "The operating system could not complete the operation"
-    return "internal", "Nyx encountered an unexpected error"
+    return "internal", "SubNyx encountered an unexpected error"
 
 
 @dataclass(frozen=True)
@@ -905,7 +905,7 @@ def support_bundle_preview(
         "included": [
             "bounded structured application events",
             "bounded structured installer events",
-            "Nyx/Python/operating-system versions",
+            "SubNyx/Python/operating-system versions",
             "boolean dependency readiness",
             "provider route/model/readiness labels",
             "selected job states/counts/usage without content" if job else "no selected job",
@@ -945,7 +945,7 @@ def export_support_bundle(
     installer_events = _read_sanitized_events(log_dir, "nyx-installer-events.jsonl")
     entries: dict[str, bytes] = {
         "README.txt": (
-            "Nyx privacy-safe support bundle\n\n"
+            "SubNyx privacy-safe support bundle\n\n"
             "This archive contains structured metadata only. It intentionally "
             "excludes subtitle dialogue, translations, prompts, provider response "
             "bodies, credentials, configuration values, databases, and full paths.\n"

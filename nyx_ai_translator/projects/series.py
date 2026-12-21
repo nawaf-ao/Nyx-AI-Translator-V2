@@ -119,7 +119,7 @@ def list_series(root: Path | None = None) -> list[dict[str, Any]]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="nyx-translator series",
+    parser = argparse.ArgumentParser(prog="subnyx series",
                                      description="Show, import or export one series' memory (JSON output).")
     parser.add_argument("--show", help="Show/media name (as used with --show-name); omit to list series")
     parser.add_argument("--import-cast", type=Path, help="Cast JSON or CSV to merge into the series cast")

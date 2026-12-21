@@ -99,7 +99,7 @@ def test_sanitized_diagnostics_setup_and_accessibility_shell(tmp_path: Path) -> 
     assert 'id="mainContent"' in page
     assert 'id="errorSummary"' in page and 'role="alert"' in page
     assert 'id="setupView"' in page and "Clean stale history" in page
-    assert "Not tested by Nyx" in page and "may fail" in page
+    assert "Not tested by SubNyx" in page and "may fail" in page
 
 
 def test_diagnostics_surfaces_safe_configuration_recovery_warning(tmp_path: Path) -> None:

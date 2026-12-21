@@ -1,4 +1,4 @@
-"""Secure localhost-only Nyx GUI application shell."""
+"""Secure localhost-only SubNyx GUI application shell."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ try:
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
     from fastapi.staticfiles import StaticFiles
 except ImportError as exc:  # pragma: no cover - exercised by launcher guidance
-    raise RuntimeError("Nyx GUI dependencies are missing; install nyx-ai-translator[gui]") from exc
+    raise RuntimeError("SubNyx GUI dependencies are missing; install nyx-ai-translator[gui]") from exc
 
 from nyx_ai_translator import core
 from nyx_ai_translator.models import add_observation, reported_metric
@@ -236,7 +236,7 @@ def create_app(
         runtime.jobs.shutdown()
 
     app = FastAPI(
-        title="Nyx AI Translator", version=core.VERSION,
+        title=core.DISPLAY_NAME, version=core.VERSION,
         docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
     )
     app.state.nyx_runtime = runtime
@@ -889,7 +889,7 @@ def create_app(
                 raise ValueError("settings import requires explicit confirmation")
             source = Path(str(payload.get("path") or "")).expanduser().resolve()
             if not source.is_file() or source.stat().st_size > MAX_API_BODY_BYTES:
-                raise ValueError("choose a Nyx settings JSON file up to 1 MB")
+                raise ValueError("choose a SubNyx settings JSON file up to 1 MB")
             imported = json.loads(source.read_text(encoding="utf-8-sig"))
             cfg = core.import_transferable_settings(
                 imported, runtime.config_loader(),
@@ -1292,7 +1292,7 @@ def create_app(
                 if existing.skip and skip_existing:
                     status, detail, selectable = "skipped-existing", existing.reason, False
                 elif suffix in {".sub", ".idx"}:
-                    status, detail, selectable = "unsupported-image", "DVD/VobSub is not supported by Standard Nyx OCR", False
+                    status, detail, selectable = "unsupported-image", "DVD/VobSub is not supported by Standard SubNyx OCR", False
                 elif suffix in core.IMAGE_SUBTITLE_EXTENSIONS:
                     status = "ready" if ocr_enabled else "needs-ocr"
                     detail = "external PGS/SUP; OCR enabled" if ocr_enabled else "external PGS/SUP requires OCR and a confirmed image language"
@@ -1499,8 +1499,8 @@ def create_app(
             steps = [
                 {
                     "title": "One-click release repair",
-                    "command": "1 - Install Nyx AI Translator.cmd",
-                    "detail": "Close Nyx, then run this file again from the extracted release folder. It repairs the isolated runtime and verified OCR components.",
+                    "command": "1 - Install SubNyx.cmd",
+                    "detail": "Close SubNyx, then run this file again from the extracted release folder. It repairs the isolated runtime and verified OCR components.",
                 },
                 {
                     "title": "PowerShell alternative",
@@ -1512,14 +1512,14 @@ def create_app(
             steps = [{
                 "title": "Install media and OCR tools",
                 "command": "brew install ffmpeg mkvtoolnix tesseract",
-                "detail": "Then reinstall Nyx with its GUI dependencies and reopen the local interface.",
+                "detail": "Then reinstall SubNyx with its GUI dependencies and reopen the local interface.",
             }]
         else:
             steps = [
                 {
                     "title": "Debian / Ubuntu",
                     "command": "sudo apt install ffmpeg mkvtoolnix tesseract-ocr",
-                    "detail": "Install system media/OCR tools, then reopen Nyx and run diagnostics again.",
+                    "detail": "Install system media/OCR tools, then reopen SubNyx and run diagnostics again.",
                 },
                 {
                     "title": "Fedora",
@@ -1530,7 +1530,7 @@ def create_app(
         return {
             "platform": platform.system() or "Unknown",
             "automatic_install": False,
-            "summary": "Nyx diagnoses missing system components here; installation remains an explicit operating-system action.",
+            "summary": "SubNyx diagnoses missing system components here; installation remains an explicit operating-system action.",
             "steps": steps,
         }
 

@@ -84,8 +84,8 @@ def test_gate4_gui_setup_and_feature_registry_expose_agent_integration():
     )
     setup = html.select_one("#agentIntegrationSetup")
     assert setup is not None
-    assert "nyx-translator agent" in setup.get_text(" ", strip=True)
-    assert "nyx-translator-mcp" in setup.get_text(" ", strip=True)
+    assert "subnyx agent" in setup.get_text(" ", strip=True)
+    assert "subnyx-mcp" in setup.get_text(" ", strip=True)
 
     features = {item["id"]: item for item in public_feature_exposures()}
     integration = features["agent-integration"]

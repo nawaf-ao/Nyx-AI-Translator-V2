@@ -45,7 +45,7 @@ class SystemCredentialStore:
             from keyring.backends.fail import Keyring as FailKeyring
         except ImportError as exc:  # pragma: no cover - dependency/packaging failure
             raise CredentialStoreError(
-                "The system credential helper is unavailable. Repair Nyx or use "
+                "The system credential helper is unavailable. Repair SubNyx or use "
                 "an environment variable/session-only credential."
             ) from exc
         backend = keyring.get_keyring()

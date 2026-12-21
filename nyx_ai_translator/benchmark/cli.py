@@ -1,4 +1,4 @@
-"""``nyx-translator benchmark``: import, verify, score and reproduce the private benchmark."""
+"""``subnyx benchmark``: import, verify, score and reproduce the private benchmark."""
 
 from __future__ import annotations
 
@@ -30,13 +30,13 @@ def _cap(value: str) -> Decimal:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="nyx-translator benchmark",
+        prog="subnyx benchmark",
         description="Private real-corrections benchmark. Data stays in the folder you choose; never distribute it.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
     imp = sub.add_parser("import", help="build items.jsonl + manifest.json from private evidence")
     imp.add_argument("--evidence-root", type=Path, required=True,
-                     help="Nyx checkout whose .certification and sibling evidence folders hold the sources")
+                     help="SubNyx checkout whose .certification and sibling evidence folders hold the sources")
     imp.add_argument("--out", type=Path, required=True, help="private benchmark folder (outside the distributable)")
     imp.add_argument("--sources", type=Path, help="private JSON file mapping source name to folder")
     imp.add_argument("--source", action="append", metavar="NAME=PATH",

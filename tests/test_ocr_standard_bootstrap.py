@@ -43,7 +43,7 @@ def test_missing_model_error_has_gui_and_cli_guidance(tmp_path):
         components.ensure_language_model(language, tmp_path, allow_download=False)
 
     message = str(caught.value)
-    assert "Allow Nyx-managed OCR components/language model download if missing" in message
+    assert "Download missing OCR components and language files" in message
     assert "--ocr-no-download" in message
 
 

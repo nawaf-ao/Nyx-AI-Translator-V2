@@ -9,7 +9,7 @@ from .bilingual import BilingualReview
 
 
 def main(argv):
-    p = argparse.ArgumentParser(prog="nyx-translator bilingual-review")
+    p = argparse.ArgumentParser(prog="subnyx bilingual-review")
     p.add_argument("--source", type=Path, required=True)
     p.add_argument("--draft", type=Path, required=True)
     p.add_argument(

@@ -76,9 +76,9 @@ bdi { unicode-bidi: isolate; }
   border-inline-end: 1px solid var(--nyx-line-soft);
   backdrop-filter: none;
 }
-.brand { gap: var(--s3); padding: 0 var(--s2); border-bottom: 0; }
-.brand img { width: 40px; height: 40px; border-radius: 50%; box-shadow: none; }
-.brand strong { font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+.brand { gap: var(--s3); padding: 0 var(--s1); border-bottom: 0; }
+.brand img { width: 44px; height: 44px; flex-shrink: 0; object-fit: contain; border-radius: 0; box-shadow: none; }
+.brand strong { font-size: var(--fs-lg); letter-spacing: -.02em; }
 .brand small { color: var(--nyx-muted); font-size: var(--fs-xs); letter-spacing: 0; text-transform: none; }
 .nav-list { gap: var(--s1); margin-top: 0; }
 .nav-item {

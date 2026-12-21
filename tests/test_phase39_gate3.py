@@ -164,9 +164,9 @@ def test_static_and_literal_arabic_coverage():
     # Product/command names, technical identifiers and literal examples.
     parser.labels -= {
         "Big5", "EUC-KR", "GBK", "Shift-JIS", "Windows-1251", "Windows-1253", "Windows-1255",
-        "Nyx AI Translator", "ar", "ar / en-US", "ar, fr", "en", "en, ar", "episode-01.en.srt",
+        "SubNyx — AI Subtitle Translator", "ar", "ar / en-US", "ar, fr", "en", "en, ar", "episode-01.en.srt",
         "docs/AGENT_INTEGRATION.md", "install-windows-full.ps1", "uninstall-windows-full.ps1",
-        "nyx-ai-translator[gui]", "nyx-translator agent", "nyx-translator-mcp",
+        "nyx-ai-translator[gui]", "subnyx agent", "subnyx-mcp",
         r"C:\Projects\One Piece.nyx-project", r"D:\Exports\one-piece-glossary.csv",
         r"D:\Shows\Detective\Season 1", "Luffy Zoro Nami", "Maya, Luffy",
         '[{"name":"Nami","gender":"female","aliases":[]}]',

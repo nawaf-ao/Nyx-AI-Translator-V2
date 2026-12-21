@@ -28,7 +28,7 @@ def test_mcp_launcher_only_diagnoses_missing_optional_package(tmp_path, missing)
     assert not result.stdout
     if missing == "mcp":
         assert "Traceback" not in result.stderr
-        assert "mcp package" in result.stderr
+        assert "SubNyx MCP requires the optional mcp package" in result.stderr
         assert 'python -m pip install "nyx-ai-translator[agent]"' in result.stderr
         assert 'python -m pip install ".[agent]"' in result.stderr
     else:

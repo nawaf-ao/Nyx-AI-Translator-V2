@@ -43,7 +43,7 @@ function page(saved = "en") {
       const language = url.split("/").pop().split(".")[0];
       const strings = language === "en" ? {} : {
         Open:language + "-Open", Save:language + "-Save",
-        "Complete the existing Nyx translation job {job}. Do not start another job.":"changed {job}",
+        "Complete the existing SubNyx translation job {job}. Do not start another job.":"changed {job}",
       };
       return {ok:true,json:async()=>({schema_version:1, language, strings, direction:"wrong"})};
     },
@@ -63,6 +63,8 @@ test("both native pickers use one exact registry, and the handoff and job fields
   const payload = () => run('JSON.stringify(providerJobOptions(["fr"]))');
   const instruction = () => run('agentInstruction("sample-job")');
   const before = payload(), english = instruction();
+  assert.match(english, /^subnyx agent agent-batch --job-id=sample-job$/m);
+  assert.match(english, /^subnyx agent submit-agent-batch --job-id=sample-job /m);
   await run("initializeLocalization()");
   assert.equal(document.documentElement.lang, "pt-BR");
   for (const id of ["#uiLanguage", "#uiLanguageToggle"]) {
@@ -94,7 +96,7 @@ test("both native pickers use one exact registry, and the handoff and job fields
   await select("../other");
   assert.equal(document.documentElement.lang, "en");
   assert.deepEqual(requests.map(item=>item.url), ["pt-BR", ...languages, "en"].map(code=>"/static/locales/" + code + ".json"));
-  assert.ok(requests.every(({options})=>!options.body && !options.method));
+  assert.ok(requests.every(({options})=>!options.body && !options.method && options.cache === "no-store"));
 });
 
 test("a late success or failure cannot replace a newer choice or persist it", async () => {

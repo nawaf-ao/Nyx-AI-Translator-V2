@@ -128,6 +128,14 @@ def test_preview_inspect_and_run_agree_and_never_touch_existing_files(tmp_path, 
         source, "ar", source.suffix if source.suffix in core.SUPPORTED_SUBTITLES else None, policy)
     assert decision.skip is skip, decision.reason
     assert (decision.path.name if decision.path else None) == (skipped_to if skip else None)
+    if policy == "nyx-only" and name in {"nyx-only", "nyx-incomplete", "downloaded-only"}:
+        expected_reason = {
+            "nyx-only": "SubNyx output already exists",
+            "nyx-incomplete": "earlier SubNyx output is incomplete; translating again",
+            "downloaded-only": "no complete SubNyx output; SubNyx adds its own file beside",
+        }
+        assert decision.reason.startswith(expected_reason[name])
+        assert decision.as_dict()["policy"] == "nyx-only" and "nyx_outputs" in decision.as_dict()
 
     # Web GUI preview: the JS sends skip_existing = policy != never-skip.
     app = create_app(session_token="r1", config_loader=core.default_config)

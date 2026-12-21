@@ -100,10 +100,10 @@ def test_review_rejects_unknown_session_and_shell_exposes_certification_warning(
     assert missing.status_code == 404
     assert benchmark.status_code == 200 and "rows" in benchmark.json()
     assert 'id="reviewView"' in page and "Save reviewed copy" in page
-    assert "Not tested by Nyx — may fail" in page
+    assert "Not tested by SubNyx — may fail" in page
     script = (Path(__file__).parents[1] / "nyx_ai_translator/gui/static/nyx.js").read_text(encoding="utf-8")
     assert 'route.certification === "not-tested"' in script
-    assert "Not tested by Nyx — may fail" in script
+    assert "Not tested by SubNyx — may fail" in script
     assert 'job.state.startsWith("completed")' in script
 
 

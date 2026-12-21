@@ -65,7 +65,7 @@ def test_bootstrap_and_shell_expose_warning_without_any_secret(monkeypatch):
     shell = client.get("/").text
     payload = client.get("/api/bootstrap")
     assert "Provider Center" in shell
-    assert "Not tested by Nyx" in shell
+    assert "Not tested by SubNyx" in shell
     assert 'type="file"' not in shell
     assert "gate4-secret" not in payload.text
     routes = payload.json()["provider_routes"]
@@ -205,7 +205,7 @@ def test_ready_but_uncertified_route_keeps_warning_event(tmp_path):
         while time.time() < deadline and service.get(job.id).state.value not in {"completed", "failed"}:
             time.sleep(0.01)
         public = service.get(job.id).public()
-        assert any("Not tested by Nyx" in event["message"] for event in public["events"])
+        assert any("Not tested by SubNyx" in event["message"] for event in public["events"])
     finally:
         service.shutdown()
 
