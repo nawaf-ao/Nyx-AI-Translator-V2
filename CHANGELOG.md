@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0 — SubNyx
+
+- Nyx AI Translator is now **SubNyx — AI Subtitle Translator**. Download `SubNyx-0.21.0-Public-Source.zip` for the full source and Windows launchers. The Python package remains `nyx-ai-translator`.
+- Use `subnyx`, `subnyx-gui` and `subnyx-mcp`. Existing commands and scripts still work. Windows setup checks for command conflicts and migrates its own Start menu and desktop shortcuts.
+- New default opening credits read `Translated by SubNyx`. Earlier versions may miss new SRT credits. Follow the [upgrade and rollback guide](docs/MIGRATION_V0.21.0.md) before resubmitting a folder.
+- Keep your existing profiles, keys, projects, automation and job history. The rename introduces no new translation provider or model.
+
 ## 0.20.4
 
 - Size newly generated opening credits at 70% of the `Default` style font size in ASS/SSA without changing shared styles. WebVTT uses 70% where the player supports cue styling. SRT credits are unchanged.

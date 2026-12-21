@@ -535,7 +535,7 @@ function Test-NyxShortcut {
   if ($Item.LinkType -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
   # Do not mistake a locked or inaccessible link for an unowned one and
   # accidentally leave a duplicate on upgrade or an orphan on uninstall.
-  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
+  $Probe = [IO.File]::Open($Path, 'Open', 'Read', 'None')
   $Probe.Dispose()
   try {
     $Link = $Shell.CreateShortcut($Path)
@@ -566,6 +566,7 @@ function Update-NyxShortcut {
     return
   }
   # A repair without -DesktopShortcut must still migrate a prior desktop link.
+  $Created = $false
   $Migrate = Test-NyxShortcut $Shell $Legacy $InstallRoot
   if (-not ($Create -or $Migrate)) { return }
   if (Test-Path -LiteralPath $Current) {
@@ -583,11 +584,23 @@ function Update-NyxShortcut {
       $Link.Description = "SubNyx local web interface"
       $Link.Save()
       [IO.File]::Move($Temp, $Current)
+      $Created = $true
     } finally {
       if (Test-Path -LiteralPath $Temp) { Remove-Item -LiteralPath $Temp -Force }
     }
   }
-  if (-not $CheckOnly -and $Migrate -and (Test-NyxShortcut $Shell $Legacy $InstallRoot)) {
-    Remove-Item -LiteralPath $Legacy -Force -ErrorAction Stop
+  if (-not $CheckOnly -and $Migrate) {
+    try {
+      if (Test-NyxShortcut $Shell $Legacy $InstallRoot) {
+        Remove-Item -LiteralPath $Legacy -Force -ErrorAction Stop
+      }
+    } catch {
+      # A reader may have locked the old link after preflight. Undo only
+      # the link this invocation published, after checking ownership again.
+      if ($Created -and (Test-NyxShortcut $Shell $Current $InstallRoot)) {
+        Remove-Item -LiteralPath $Current -Force -ErrorAction Stop
+      }
+      throw
+    }
   }
 }

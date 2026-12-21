@@ -1,5 +1,7 @@
 # Migration to the v0.3.1 package
 
+> See [the SubNyx migration guide](MIGRATION_V0.21.0.md) for the 0.21.0 rename.
+
 > Historical instructions for version 0.3.1. Current releases have optional OCR support. For today's installation steps and requirements, see the [installation guide](../README.md#install).
 
 Nyx-AI-Translator is installable from the project directory:

@@ -1,6 +1,6 @@
 # Contributing
 
-Nyx welcomes focused bug fixes, tests, documentation corrections, provider
+SubNyx welcomes focused bug fixes, tests, documentation corrections, provider
 adapters, and subtitle-format improvements.
 
 ## Before opening a change

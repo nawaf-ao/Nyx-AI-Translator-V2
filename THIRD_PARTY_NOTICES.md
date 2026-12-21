@@ -1,6 +1,6 @@
 # Third-party notices
 
-Nyx AI Translator is MIT-licensed software. It can install, call, or interoperate
+SubNyx is MIT-licensed software. It can install, call, or interoperate
 with independent third-party software and services. Those projects keep their
 own licenses, trademarks, privacy terms, and service terms.
 
@@ -9,7 +9,7 @@ own licenses, trademarks, privacy terms, and service terms.
 - Spylls 0.1.7 (MPL-2.0), https://github.com/zverok/spylls — installed through
   the GUI extra, not vendored. Its bundled en_US dictionary retains upstream
   dictionary notices. Additional user-selected Hunspell dictionaries keep their
-  own licenses; Nyx does not redistribute or automatically download them.
+  own licenses; SubNyx does not redistribute or automatically download them.
 - Snowballstemmer 3.1.1 (BSD-3-Clause), https://github.com/snowballstem/snowball —
   installed through the GUI extra, not vendored. Word-form matches are suggestions,
   not linguistic certification or automatic replacements.
@@ -49,12 +49,12 @@ Each distributed SVG retains its `@license` marker. The upstream license is:
 The Feather-derived portions are available under the MIT License shown in the
 upstream Lucide license file: <https://github.com/lucide-icons/lucide/blob/main/LICENSE>.
 
-### Nyx logo and project artwork
+### SubNyx logo and project artwork
 
-`assets/logo.png` is project-owner-provided Nyx branding. The remaining Nyx
+`assets/logo.png` is based on the original Nyx artwork supplied by the project owner. The remaining SubNyx
 workflow diagrams and screenshots are project-created documentation assets.
 The MIT software license does not grant permission to imply endorsement or use
-the Nyx name or logo as the identity of a different product.
+the Nyx or SubNyx name or logo as the identity of a different product.
 
 ### JASSUB and packaged fonts
 
@@ -73,8 +73,8 @@ remote font request, Node.js, or Docker dependency.
 
 ### Pure-Python PGS implementation
 
-Nyx contains its own PGS parser and renderer. Its behavior was independently
-cross-checked against Suptext and PGSRip during development; Nyx does not copy,
+SubNyx contains its own PGS parser and renderer. Its behavior was independently
+cross-checked against Suptext and PGSRip during development; SubNyx does not copy,
 import, or redistribute either project.
 
 ## Optional software downloaded or used separately
@@ -84,7 +84,7 @@ distribution. The Windows Full installer downloads pinned archives directly
 from the stated upstream sources after displaying the installation workflow;
 Linux and macOS users obtain them from their normal package managers.
 
-| Component | Nyx use | License / source |
+| Component | SubNyx use | License / source |
 |---|---|---|
 | Python | Isolated Windows runtime | PSF License: <https://www.python.org/about/legal/> |
 | FFmpeg / FFprobe | Media probing and subtitle extraction | The pinned Gyan essentials build is GPLv3; source and build details: <https://www.gyan.dev/ffmpeg/builds/> |
@@ -93,14 +93,14 @@ Linux and macOS users obtain them from their normal package managers.
 | tessdata_best models | OCR language data | Apache-2.0: <https://github.com/tesseract-ocr/tessdata_best> |
 | 7-Zip | Temporary Windows extraction helper | LGPL-2.1-or-later with documented BSD and unRAR portions: <https://www.7-zip.org/license.txt> |
 
-Downloaded archives retain their upstream notices where supplied. Nyx records
+Downloaded archives retain their upstream notices where supplied. SubNyx records
 the pinned version, source URL, size, and checksum in its installer/component
-manifests. Nyx does not modify those third-party binaries.
+manifests. SubNyx does not modify those third-party binaries.
 
 ## Optional local-provider stack
 
 The Docker files start independent services and models; they are not linked
-into Nyx and are removed separately by Docker.
+into SubNyx and are removed separately by Docker.
 
 | Component | License / source |
 |---|---|
@@ -115,7 +115,7 @@ Python dependencies are declared in `pyproject.toml` and pinned for
 certification in `constraints/release.txt`. Release candidates include a
 CycloneDX SBOM with exact resolved versions. Dependency licenses remain those
 published in each package's wheel metadata and source distribution; installing
-Nyx does not relicense those packages under MIT.
+SubNyx does not relicense those packages under MIT.
 
 The principal runtime dependencies use permissive or weak-copyleft licenses,
 including certifi (MPL-2.0), defusedxml (PSFL), keyring (MIT), Lingua
@@ -128,14 +128,14 @@ models have their own dependency/model notices.
 OpenRouter, OpenAI, Gemini, DeepL, Azure Translator, Google Cloud Translation,
 Google Translate, MyMemory, and public LibreTranslate servers are external
 services. Their API/service terms, privacy policies, quotas, and model licenses
-apply independently. Nyx does not grant rights to those services or models.
+apply independently. SubNyx does not grant rights to those services or models.
 
 ## Beacon tutorial
 
-The Beacon animation, dialogue and subtitle examples are original Nyx documentation materials distributed with the project under its MIT license. They illustrate editing and subtitle layout. They contain no footage from a film or series. The rendered examples use system fonts without distributing the font files.
+The Beacon animation, dialogue and subtitle examples are original SubNyx documentation materials distributed with the project under its MIT license. They illustrate editing and subtitle layout. They contain no footage from a film or series. The rendered examples use system fonts without distributing the font files.
 
 ## Anime examples in the English and Arabic READMEs
 
-The stills and brief dialogue excerpts from *Detective Conan* and *Let This Grieving Soul Retire!* illustrate how Nyx handles subtitle positioning, timing, context and editing. The original artwork, footage and dialogue belong to their respective rights holders. The Nyx MIT license does not cover that third-party material. No episode video or commercial subtitle file is included.
+The stills and brief dialogue excerpts from *Detective Conan* and *Let This Grieving Soul Retire!* illustrate how SubNyx handles subtitle positioning, timing, context and editing. The original artwork, footage and dialogue belong to their respective rights holders. The SubNyx MIT license does not cover that third-party material. No episode video or commercial subtitle file is included.
 
-تُستخدم اللقطات والمقتطفات القصيرة من الحوار في الدليلين العربي والإنجليزي لتوضيح مواضع الترجمة وتوقيتها وسياقها وطريقة تعديلها. تظل حقوق هذه المواد لأصحابها ولا يشملها ترخيص MIT الخاص ببرنامج Nyx. لا تتضمن الحزمة فيديو لأي حلقة أو ملف ترجمة تجاريًا.
+تُستخدم اللقطات والمقتطفات القصيرة من الحوار في الدليلين العربي والإنجليزي لتوضيح مواضع الترجمة وتوقيتها وسياقها وطريقة تعديلها. تظل حقوق هذه المواد لأصحابها ولا يشملها ترخيص MIT الخاص ببرنامج SubNyx. لا تتضمن الحزمة فيديو لأي حلقة أو ملف ترجمة تجاريًا.

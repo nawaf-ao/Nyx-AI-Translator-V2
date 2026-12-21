@@ -1,20 +1,22 @@
 # Known limitations
 
-## Upgrading to 0.20.4
+## Upgrading to 0.21.0
 
-The platform and provider results below describe earlier builds. They do not certify 0.20.4.
+Older versions may queue completed files again, especially SRT files with the new `Translated by SubNyx` opening credit. Review the [rollback safeguards](docs/MIGRATION_V0.21.0.md#before-a-rollback) before submitting a folder.
+
+The platform and provider results below describe earlier builds. They do not certify 0.21.0.
 Cast replacement warnings protect edits within the current page. Save or copy drafts
-before closing the tab, reloading or restarting Nyx. Older versions may be unable to
+before closing the tab, reloading or restarting SubNyx. Older versions may be unable to
 read updated data. Keep a private pre-upgrade backup and follow the
 [upgrade and rollback instructions](README.md#upgrade-an-existing-python-installation).
 
 ## Diagnostic log rotation
 
-If multiple jobs write diagnostics at the same time, Nyx can retain an extra log backup when it cannot confirm ownership of a file. This can use extra disk space. The observed cases showed no subtitle loss. Close Nyx before cleaning up old logs and leave unfamiliar files alone. See [diagnostics and support](docs/DIAGNOSTICS_AND_SUPPORT.md).
+If multiple jobs write diagnostics at the same time, SubNyx can retain an extra log backup when it cannot confirm ownership of a file. This can use extra disk space. The observed cases showed no subtitle loss. Close SubNyx before cleaning up old logs and leave unfamiliar files alone. See [diagnostics and support](docs/DIAGNOSTICS_AND_SUPPORT.md).
 
 ## Arabic listener count
 
-English “you” can refer to one, two or more people. Nyx requests a review of an Arabic
+English “you” can refer to one, two or more people. SubNyx requests a review of an Arabic
 dual form only when it recognizes a conflicting listener count in the same subtitle.
 If the number is clear only on screen, an incorrect dual may remain in the translation.
 This also applies to Best mode. Other checks can still select the cue, and a full
@@ -38,13 +40,13 @@ location. Keep private stages and recovery files away from shared players.
 
 Local ownership records do not travel with a copied cache. Unknown files,
 unverifiable partial writes, old draft receipts and ambiguous workspaces may
-require manual inspection. Close all Nyx processes and back up uncertain files.
+require manual inspection. Close all SubNyx processes and back up uncertain files.
 The Windows -RemoveUserData option removes only verified settings and their
 backup. Retained files, histories and recovery data need separate review.
 Build release staging in a fresh, separate directory without redirected
 ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
 
-- **Apple Silicon:** Nyx 0.19.1 was exercised on a physical arm64 Mac running macOS 26.4.1 with Python 3.12 and native media tools already installed. The pip install/launch/repair/uninstall lifecycle, WebKit navigation, ten Google Free translation cases and a subtitle agent handoff passed. Intel Macs, a clean prerequisite bootstrap, real Apple Keychain storage, and a signed Mac application were not certified.
+- **Apple Silicon:** SubNyx 0.19.1 was exercised on a physical arm64 Mac running macOS 26.4.1 with Python 3.12 and native media tools already installed. The pip install/launch/repair/uninstall lifecycle, WebKit navigation, ten Google Free translation cases and a subtitle agent handoff passed. Intel Macs, a clean prerequisite bootstrap, real Apple Keychain storage, and a signed Mac application were not certified.
 - **Linux has no one-click desktop installer.** Use a Python virtual environment
   and install FFmpeg/MKVToolNix/Tesseract through the distribution when needed.
 - **Hosted services can change.** Unofficial Google Translate and anonymous
@@ -58,15 +60,15 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   but the small `qwen2.5:3b` test model produced poor Arabic and mixed-script
   text. Choose a capable model for real media.
 - **OCR accuracy depends on the source.** Stylized, animated, low-resolution,
-  slanted, or overlapping image subtitles can require correction. Nyx does not
+  slanted, or overlapping image subtitles can require correction. SubNyx does not
   silently claim OCR text is authoritative. When reconstruction rules change,
-  Nyx may repeat local recognition instead of reusing an older cache entry.
+  SubNyx may repeat local recognition instead of reusing an older cache entry.
   A misread word can look like a name and pass without a warning.
   Check the recognized text before starting a paid translation.
-- **OCR language is user-confirmed.** Nyx can provision the selected language
+- **OCR language is user-confirmed.** SubNyx can provision the selected language
   model on demand, but it does not guess image text language from PGS pixels and
   download a model without confirmation.
-- **Subtitle synchronization is out of scope.** Nyx preserves input timings; it
+- **Subtitle synchronization is out of scope.** SubNyx preserves input timings; it
   does not align a badly synchronized subtitle to audio/video.
 - **Provider prices are advisory.** Token counts are primary; price estimates
   depend on user-supplied/current provider rates and may change. Estimates leave
@@ -77,7 +79,7 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   actual. The Best estimate still assumes every cue is reviewed, so it is high
   for the default risky-only review ($0.047 actual against $0.068).
 - **Best quality is experimental.** Its review gets stronger instructions and
-  more reasoning, so it costs more, but on Nyx's private benchmark neither change
+  more reasoning, so it costs more, but on SubNyx's private benchmark neither change
   reduced substantive errors (with Luna as reviewer the review changed only a few
   of the wrong lines). A stronger reviewer model may do better. The review and the
   Full review switch need an OpenRouter key and only suggest; nothing is applied
@@ -90,7 +92,7 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   `general.best_review_scope` to `all` to review every cue.
 - **Optional features measured without a gain stay off.** The cast sheet's
   scene list did not improve held-out results (it is an opt-in for unusual names); caching
-  saved nothing at Nyx's prompt size in the live check (logging is in place).
+  saved nothing at SubNyx's prompt size in the live check (logging is in place).
 - **Netflix-Arabic profile warnings are guidance.** They are dialogue-only
   warnings; optional shortening is one try per line and every shortened line
   is listed for review because small nuances can be lost.
@@ -98,7 +100,7 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   in an invisible RLE…PDF pair. Mixed Arabic/Latin lines showed in the right order
   in VLC (libass, the engine of Plex/Jellyfin web and Kodi) and PotPlayer, for SRT
   and ASS. TV apps and other players were not checked.
-- **Rechecking an existing subtitle can produce fewer warnings.** Nyx has
+- **Rechecking an existing subtitle can produce fewer warnings.** SubNyx has
   removed genre-specific checks and reduced false alarms for shared words
   and identifiers. Rechecking leaves the subtitle unchanged. Read short
   mixed-language lines yourself, since a real omission can still go undetected.
@@ -110,7 +112,7 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   media jobs and folder jobs, open Subtitle-only review and browse to the text
   subtitle that was translated.
 - **Agent-assisted translation is cooperative.** It requires a compatible,
-  signed-in agent to pull and return bounded batches; Nyx never borrows or reads
+  signed-in agent to pull and return bounded batches; SubNyx never borrows or reads
   subscription credentials itself.
 - **Playback review edits subtitle text only.** It intentionally does not alter
   cue timing, styles, audio, or video and is not a nonlinear video editor.
@@ -118,5 +120,5 @@ ancestors. Even --replace cannot authorize deletion of an earlier staging tree.
   codecs are converted to a temporary local H.264/AAC review proxy; the GUI
   shows progress and supports cancellation and later cache cleanup.
 - **DVD VobSub is not a playback-review OCR input.** PGS/SUP is supported through
-  Standard Nyx OCR; VobSub remains an honest unsupported/deferred path.
+  Standard SubNyx OCR; VobSub remains an honest unsupported/deferred path.
 - **macOS playback:** native WebKit navigation was tested; a full movie playback, subtitle edit and save round trip was not certified on macOS.

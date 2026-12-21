@@ -1,4 +1,4 @@
-# Nyx roadmap
+# SubNyx roadmap
 
 ## Phase 44 · Ten interface languages
 
@@ -22,7 +22,7 @@ to English restores left-to-right layout without changing any subtitle or previe
 ## Phase 43 · Inline formatting for dialogue
 
 Use the inline emphasis setting under **Advanced → Style and wording**.
-Nyx remembers the choice across restarts. Fast, Balanced, Refined, Best
+SubNyx remembers the choice across restarts. Fast, Balanced, Refined, Best
 and Smart context must all respect it.
 
 | Choice | Behavior for each subtitle target |

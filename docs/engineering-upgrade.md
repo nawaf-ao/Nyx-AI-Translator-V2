@@ -14,7 +14,7 @@ changed it; otherwise regenerate a preview rather than discard newer edits.
 Save reviewed copy writes a separate subtitle. Formatting and timing are protected
 by bulk correction. The original file is not overwritten.
 
-Attach an existing Nyx translation memory, enter its exact source/target language
+Attach an existing SubNyx translation memory, enter its exact source/target language
 codes and a cue ID, then Find memory suggestions. This read-only comparison
 returns up to three similar approved entries from the latest 5000 eligible
 entries. Similarity is not a confidence score for correctness. Numbers, negation,
@@ -74,7 +74,7 @@ review-edit and memory-suggest interfaces; the terminal menu remains simple.
   `--review-model`) uses its own configured provider/model without modifying
   the main translator. The model list is discoverable in pages of ten. Separate
   reviewer consent (`--reviewer-consent`) is required, and its destination is
-  included in the privacy receipt. Explicit review routing disables Nyx's
+  included in the privacy receipt. Explicit review routing disables SubNyx's
   cross-provider and Gemini model fallbacks. Selecting a reviewer does not
   enable semantic review: Refined quality or Smart gender checking must request
   it. OpenRouter's own configured upstream routing still applies.

@@ -1,4 +1,6 @@
-# Nyx local provider stack
+# SubNyx local provider stack
+
+Keep the Compose project name `nyx-local-providers` and existing `ollama-data`, `libretranslate-data` and `argos-data` volumes when upgrading. Use `down` without `-v` to retain the downloaded models.
 
 This optional Docker Compose stack keeps Ollama, LibreTranslate, Argos, and their models out of the host Python installation. Its ports bind only to localhost.
 

@@ -35,7 +35,7 @@ empty strings because the preset supplies the rules.
 Choose the **translated text's language** explicitly. GUI installs include the
 pure-Python Spylls engine and its en_US dictionary. For any other language,
 select a trusted Hunspell `.aff` file with its same-name `.dic` alongside it,
-then confirm the dictionary's language. Nyx never silently uses English instead.
+then confirm the dictionary's language. SubNyx never silently uses English instead.
 No dictionary is downloaded by the check. Obtain additional dictionaries from
 their maintainers (e.g. LibreOffice), respecting their licenses.
 
@@ -68,7 +68,7 @@ unindexed. Exact automatic reuse is unchanged and never uses fuzzy scores.
 ## Word-form terminology suggestions
 
 Load approved glossary JSON (or use the current review's approved terms), choose
-the **source** language, and enter a source cue ID. Nyx compares Unicode word
+the **source** language, and enter a source cue ID. SubNyx compares Unicode word
 spans with Snowball stems, ignoring markup and never joining across punctuation
 or styling boundaries. Results show the actual source wording, glossary form,
 approved target term and whether the match is exact or only a possible word form.

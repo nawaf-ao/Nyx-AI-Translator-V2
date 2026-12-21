@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are prepared for the latest released Nyx version. Older local
+Security fixes are prepared for the latest released SubNyx version. Older local
 milestones are rollback references, not supported public releases.
 
 ## Reporting a vulnerability
@@ -14,7 +14,7 @@ Before the public repository is created, report a suspected vulnerability
 privately to the project owner. After publication, use GitHub's **Security →
 Report a vulnerability** private-reporting form. Include:
 
-- the Nyx version and operating system;
+- the SubNyx version and operating system;
 - the affected interface (GUI, CLI, menu, agent, MCP, installer, or package);
 - minimal reproduction steps using synthetic subtitles;
 - the observed impact and whether credentials or private content may be

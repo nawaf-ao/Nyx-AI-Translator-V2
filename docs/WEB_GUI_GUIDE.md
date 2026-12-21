@@ -1,4 +1,4 @@
-# Nyx Local Web GUI Guide
+# SubNyx Local Web GUI Guide
 
 ## Interface language
 
@@ -17,13 +17,13 @@ Use the language selector at the top of the page or in Settings. The current bro
 | Spanish | Español |
 | Italian | Italiano |
 
-Arabic and Persian use right-to-left layout. File paths, timestamps, prices and editable subtitle content retain their own reading direction. If a catalog is missing or unusable, Nyx falls back to English. You can return to English from the same selector.
+Arabic and Persian use right-to-left layout. File paths, timestamps, prices and editable subtitle content retain their own reading direction. If a catalog is missing or unusable, SubNyx falls back to English. You can return to English from the same selector.
 
 ## Inline emphasis in dialogue
 
 In **Advanced → Style and wording**, choose how to handle bold, italics, underline and strikethrough inside dialogue.
 
-- **Remove** is the default for a fresh setup. Nyx removes safe inline emphasis locally before translation.
+- **Remove** is the default for a fresh setup. SubNyx removes safe inline emphasis locally before translation.
 - **Keep** uses the existing formatting workflow. Previously saved `off` preferences appear as Keep, including defaults saved by older versions.
 - **Automatic** checks the target script and removes risky emphasis, including markup inside words or joined characters. Safe whole words in Latin script can retain emphasis.
 
@@ -31,8 +31,8 @@ The choice persists across quality, Smart context and interface language changes
 
 ## Local operation
 
-Nyx runs a private web interface on `127.0.0.1`. The page receives local
-paths selected by Nyx's native picker; it does not upload a movie to a website.
+SubNyx runs a private web interface on `127.0.0.1`. The page receives local
+paths selected by SubNyx's native picker; it does not upload a movie to a website.
 Check **What is sent** before starting. A local translator can have a remote
 reviewer or a selected online backup. **Transfer details** shows the first-pass
 counts by target, applicable context and available terminology. Context files,
@@ -56,16 +56,16 @@ On compatible AI providers, automatic character-name formatting writes names in 
 
 ## Start and stop
 
-Install `nyx-ai-translator[gui]`, then run `nyx-translator-gui`. Windows users may
+From the extracted source folder, run `python -m pip install ".[gui]"` in your virtual environment, then run `subnyx-gui`. Windows users may
 instead use `install-windows-full.ps1`, which creates an isolated GUI/OCR runtime
 and Start-menu shortcut without Docker or Node.js. Close the launcher window or
 press Ctrl+C in its terminal to stop the local service.
 
 For the easiest Windows workflow, double-click
-`1 - Install Nyx AI Translator.cmd`. It installs requirements first, installs and
-verifies Nyx, creates shortcuts, and opens the browser. On later uses,
-double-click `2 - Open Nyx Web GUI.cmd`. Use
-`3 - Open Nyx CLI Menu.cmd` for the interactive terminal menu.
+`1 - Install SubNyx.cmd`. It installs requirements first, installs and
+verifies SubNyx, creates shortcuts, and opens the browser. On later uses,
+double-click `2 - Open SubNyx Web GUI.cmd`. Use
+`3 - Open SubNyx CLI Menu.cmd` for the interactive terminal menu.
 
 ## Translate workspace
 
@@ -80,7 +80,7 @@ Choose **From** before choosing an embedded track. Auto first looks for tracks l
 2. Use Browse or paste a local path, then Inspect input.
 3. For embedded media, keep Auto or choose a stable track. Image-based PGS/SUP
    displays the OCR panel; confirm the language visible in the images and consent
-   before Nyx downloads missing managed components.
+   before SubNyx downloads missing managed components.
 4. Choose source/target languages and a provider. `auto` source is resolved and
    locked before translation where possible.
 5. Choose Fast, Balanced, Refined or Best quality (experimental) and start the
@@ -88,7 +88,7 @@ Choose **From** before choosing an embedded track. Auto first looks for tracks l
    restart recovery.
 
 Opening another GUI leaves live workers alone. Stop prevents the next request
-and lets Nyx finish saving a completed subtitle. The job shows the saved path.
+and lets SubNyx finish saving a completed subtitle. The job shows the saved path.
 If a worker cannot finish stopping, open its job details and choose **Stop now**.
 A request already sent may still finish and incur a charge. Wait for the old
 worker to exit or close its process before retrying. If Retry stays blocked even
@@ -108,7 +108,7 @@ OpenRouter reviewer (default `openai/gpt-6-luna`, setting
 instructions (report only clear errors; for Arabic, check who is addressed and
 gender/number agreement) and more thinking time (`general.best_review_effort`:
 `low`, `medium` default, or `high`). It costs more and **is not guaranteed to make
-the translation better**: on Nyx's private benchmark (Phase 23) neither the
+the translation better**: on SubNyx's private benchmark (Phase 23) neither the
 stronger instructions nor more thinking beat the standard review with Luna, and
 Balanced stays the default. It is kept because a stronger reviewer model (for
 example a Gemini, DeepSeek or Claude model on OpenRouter) may do better; choose
@@ -127,8 +127,8 @@ same source and output to see the suggestions and accept or reject each one;
 accepted edits are saved to a new reviewed copy. The estimate lists the extra
 review requests, tokens and time before anything is sent.
 
-For an MKV or other media input, the subtitle Nyx extracted and reviewed is kept
-in Nyx's app data (`bilingual-reviews/sources`), because the extraction itself
+For an MKV or other media input, the subtitle SubNyx extracted and reviewed is kept
+in SubNyx's app data (`bilingual-reviews/sources`), because the extraction itself
 is temporary. The finished job's **Review** button in Jobs opens that kept copy
 with the output, so the suggestions are waiting. For a folder job, the job log
 prints the kept path ("Best quality review source kept for Review"); open
@@ -144,10 +144,10 @@ Provider Center separates three facts:
 
 - readiness: whether configuration appears usable now;
 - health: whether the endpoint responds to a current check;
-- certification: whether Nyx completed a recorded real translation.
+- certification: whether SubNyx completed a recorded real translation.
 
-**Not tested by Nyx — may fail** means the route is intentionally retained but
-Nyx lacked a real credential/endpoint for certification. It remains selectable
+**Not tested by SubNyx — may fail** means the route is intentionally retained but
+SubNyx lacked a real credential/endpoint for certification. It remains selectable
 and stops with an honest preflight message when configuration is absent. It is
 not equivalent to broken, configured, or tested.
 
@@ -164,8 +164,8 @@ structure and target script separately. This test leaves certification unchanged
 See [Provider status](PROVIDER_STATUS.md) for dates and scope.
 
 **Agent-assisted (Codex/Hermes subscription)** requires no provider API key.
-After Nyx starts the durable job, an active signed-in agent uses the displayed
-job ID to pull bounded cue batches and submit exact translations. Nyx never
+After SubNyx starts the durable job, an active signed-in agent uses the displayed
+job ID to pull bounded cue batches and submit exact translations. SubNyx never
 reads or stores the agent application's sign-in credentials, and a ChatGPT
 subscription is not represented as an OpenAI API credential. The agent consumes
 its own subscription or configured-model quota; token and price fields stay
@@ -186,29 +186,29 @@ provider call per target.
 
 ### Checking a project glossary
 
-For a preferred name or spelling, approve the term in your project glossary. Nyx ignores the retired Arabic pack in older jobs and does not convert its entries into project terms.
+For a preferred name or spelling, approve the term in your project glossary. SubNyx ignores the retired Arabic pack in older jobs and does not convert its entries into project terms.
 
 You can inspect project terminology and preview an import without changing project files. A TMX glossary or memory entry missing `x-nyx-status` appears as **Proposed**. Review it before approving it for use.
 
 The project manager shows the source and target languages and any restricted cue range. New entries and imports without a target use the first project target unless a cue scope supplies it. If an estimate reports skipped entries, check the language fields before translating. Older entries may have been saved with an Arabic default. Correct the label only after verifying the rendering. A count covers all file and target combinations in the estimate.
 
-If a glossary row is damaged, the manager shows its row number alongside valid entries. Repair the file before saving changes. Nyx exports preserve explicitly unlabelled targets across CSV, JSON and TMX transfers.
+If a glossary row is damaged, the manager shows its row number alongside valid entries. Repair the file before saving changes. SubNyx exports preserve explicitly unlabelled targets across CSV, JSON and TMX transfers.
 
 Under **Translation memory**, **Suggestion only** means the row lacks context for automatic reuse. A target edit keeps the context. A source or language change clears it. The default **Skip** counts and skips each incoming row if the project already has the same language pair, normalized source and context. This preserves the translation already approved for reuse. Distinct alternatives can arrive together for a new match. Use **Replace** to change one unambiguous match. Identical targets keep their existing status. An invalid import leaves all stored rows intact.
 
-The local consistency audit uses language suffixes such as `episode.en.srt` and `episode.fr.srt`, then unambiguous project defaults. Add language suffixes when the audit cannot confirm a pair. The audit recognizes a Nyx opening credit and shows the output cue number for corrections. Saving creates a separate reviewed copy.
+The local consistency audit uses language suffixes such as `episode.en.srt` and `episode.fr.srt`, then unambiguous project defaults. Add language suffixes when the audit cannot confirm a pair. The audit recognizes a SubNyx opening credit and shows the output cue number for corrections. Saving creates a separate reviewed copy.
 
 Scene-aware batching offers Tight (1 second), Normal (2 seconds), and Wide
 (4 seconds) pause boundaries plus a validated custom value. This changes where
 context batches break; it never changes cue timing. The optional reports and
 artifacts folder receives JSON reports, estimates, and review CSV files while the
-translated subtitle stays beside its source and OCR caches remain managed by Nyx.
+translated subtitle stays beside its source and OCR caches remain managed by SubNyx.
 
 ### New in v0.19 (all off or neutral by default)
 
 - **Cast sheet / Cast sheet file / Series memory**: names, genders and aliases of
   the people in a show (one per line: `name, gender, aliases;separated, note`).
-  Nyx sends a person only for lines where they are named and never guesses who is
+  SubNyx sends a person only for lines where they are named and never guesses who is
   spoken to. **Also send the cast list for each scene** (off by default) adds the
   sheet's people who appear nearby; it can help when names are unusual. Projects keep their own cast under **Projects → Project cast**
   (Preview changes, then Apply). See [PROJECT_CAST.md](PROJECT_CAST.md).
@@ -246,7 +246,7 @@ Job switches and default settings require JSON `true` or `false`. Quoted
 values and numbers are rejected. Omit the `ocr` object to use the defaults.
 An explicit `"ocr": null` is invalid.
 
-Nyx checks provider switches and OCR options before applying an import.
+SubNyx checks provider switches and OCR options before applying an import.
 Use JSON booleans for provider switches. Set OCR confidence between 0 and
 100, use a positive timeout in seconds and choose a positive whole number
 of workers. Use a directory name for a custom OCR location. If validation
@@ -255,7 +255,7 @@ fails, the previous settings remain in effect.
 If a saved OCR value is invalid, you can still estimate and translate
 ordinary text subtitles. Correct the reported setting before running OCR.
 
-If an existing settings file has invalid switches, Nyx disables the affected
+If an existing settings file has invalid switches, SubNyx disables the affected
 permissions and paid features. It uses the standard defaults for affected
 output options, including WebVTT formatting and automatic ASS direction.
 Explicit Boolean choices still apply. The workspace and System check list
@@ -268,11 +268,11 @@ control, correct that key in the settings file before saving other changes.
 
 Jobs with invalid saved options appear as **Read-only history**. Their original
 state and timestamps are retained. Submit a new job with valid settings to run
-the work. Nyx cannot retry, resume, stop or archive a read-only entry. Normal
+the work. SubNyx cannot retry, resume, stop or archive a read-only entry. Normal
 age and count limits still apply to terminal entries. Invalid nonterminal
 entries stay in history until a separate repair or retention operation is available.
 
-Features is the authoritative searchable capability catalog generated from Nyx's
+Features is the authoritative searchable capability catalog generated from SubNyx's
 code registry. Surface badges distinguish **Web GUI**, **Terminal menu**,
 **Direct CLI**, **Automatic engine**, and **Internal policy**. Automatic recovery,
 structure preservation, safe encoding, and same-format preservation are described
@@ -303,7 +303,7 @@ is missing, the workspace requires saved installation permission before acquirin
 With downloads disabled, both the installer and extractor must already be cached and
 pass verification. The selected language also needs an available local model.
 If a cached file fails verification, move the named file out of the components
-folder before retrying. Nyx leaves the failed file untouched.
+folder before retrying. SubNyx leaves the failed file untouched.
 
 Playback has its own download and installation controls. **Help → Tools** asks
 for separate confirmation to download and install the selected component.
@@ -313,13 +313,13 @@ After upgrading, check your saved installation choice. A checked download box al
 no longer permits installation. A saved installation permission can now take effect
 even with downloads off if both verified files are cached.
 
-Choose a new JSON filename when exporting settings. Nyx refuses to overwrite
+Choose a new JSON filename when exporting settings. SubNyx refuses to overwrite
 an existing file. Settings cleanup retains checkpoints, run manifests and
 unregistered playback folders. For logs, only verified inactive rotations are eligible.
 
 Playback keeps sessions with unsaved edits open. When all slots have edits,
 save or undo edits in one session before opening another video. If those tabs
-are already closed, save any other open work before restarting Nyx to free
+are already closed, save any other open work before restarting SubNyx to free
 the slots. Reopen the same media and subtitle track to restore one matching
 draft automatically. For OCR, recognize the same track again. When multiple
 drafts match, select one by its ID, revision and edit count. Saving a reviewed
@@ -327,11 +327,11 @@ copy or confirming **Discard draft** retires just the selected draft. Changed
 sources and unreadable drafts stay available for manual recovery. On Windows,
 find these files under `%LOCALAPPDATA%\Nyx-AI-Translator\drafts`.
 
-Playback follows a relocated user profile. Nyx checks ownership and refuses
+Playback follows a relocated user profile. SubNyx checks ownership and refuses
 redirects inside its own playback storage. On Windows, the default storage
 folders can also belong to Administrators after an elevated installation.
-An administrator can then start Nyx normally under the same user profile.
-Nyx waits
+An administrator can then start SubNyx normally under the same user profile.
+SubNyx waits
 for active workers and media streams before removing registered playback
 files. Files it cannot verify stay on disk. Settings shows the playback folder
 and estimates its size from at most 20,000 entries, skipping links. An
@@ -342,40 +342,40 @@ cleanup to remove verified, inactive playback and preparation files, including
 unfinished OCR staging files. Refresh the list if it changes. This never
 removes drafts, checkpoints, translation recovery files or retained subtitles.
 
-For older unregistered folders, exit every Nyx process before inspecting the folder shown in
+For older unregistered folders, exit every SubNyx process before inspecting the folder shown in
 Settings. On Windows the default is `%LOCALAPPDATA%\Nyx-AI-Translator\playback`.
 The cache path on other systems is configured under `$XDG_CACHE_HOME` or
 `~/.cache` in `nyx-ai-translator/playback`. Inside a session, remove only a
 generated video proxy you recognize in `media`. Keep the session folder,
 `tracks`, drafts and anything you cannot identify.
 
-OCR uses a private working file. When keeping an OCR subtitle, Nyx reuses
+OCR uses a private working file. When keeping an OCR subtitle, SubNyx reuses
 an identical copy or adds a number to preserve an edited file. Disabling
 retention leaves earlier copies alone. On Windows, a newly retained copy
 inherits the media folder's permissions. An interruption during publication
 may leave a `.nyx-ocr-*.srt.tmp` file beside the media.
-Nyx never deletes files on the strength of that name alone.
+SubNyx never deletes files on the strength of that name alone.
 
 In **Settings → Data**, confirm each OCR cleanup separately. For a dedicated
-custom location Nyx registers a new `.nyx-ocr-v1` folder on first use for
+custom location SubNyx registers a new `.nyx-ocr-v1` folder on first use for
 new cache entries or downloads. Legacy cache hits need no enrollment.
-Nyx never adopts existing custom `cache` or `Downloads` folders. The runtime,
+SubNyx never adopts existing custom `cache` or `Downloads` folders. The runtime,
 language models and adjacent files stay protected. A redirected folder, a broad
 profile location or an overlap with protected data can prevent registration.
 
-Without registration, Nyx cannot download a missing Windows runtime installer
+Without registration, SubNyx cannot download a missing Windows runtime installer
 or extractor into that folder. After a profile reset or a move to another PC,
-Nyx can still reuse compatible cache entries. It cannot add entries to or
+SubNyx can still reuse compatible cache entries. It cannot add entries to or
 clean the old managed folder without its local records. Choose the default
 location or a new dedicated local folder for new downloads and cache entries.
 
-Nyx checks up to 20,000 entries per category. Cleanup recognizes verified
+SubNyx checks up to 20,000 entries per category. Cleanup recognizes verified
 default cache pairs and installer packages. A half-written cache pair or
 interrupted download needs the matching local creation record. For older
 unregistered leftovers, close all jobs, inspect the displayed folder and keep
 anything you cannot identify. A filename alone proves nothing. For mixed contents,
-review the count of unverified files Nyx will keep. The result shows how many
-it preserved. Nyx keeps their containing folders and removes only verified
+review the count of unverified files SubNyx will keep. The result shows how many
+it preserved. SubNyx keeps their containing folders and removes only verified
 items. Unsafe paths, active users and unsupported filesystems block cleanup.
 Viewing Data can run alongside OCR and downloads. Cleanup checks again for
 active users when you confirm. If cleanup has already started, new users of
@@ -383,14 +383,14 @@ that folder wait up to 30 seconds per cleanup lock. Recognition, downloads
 and installation can take longer. Other jobs waiting for those operations
 check for a reusable result after the first job finishes. You can stop a
 waiting job. An unused default OCR location shows zero files. A folder with
-unrecognized contents can still show its size if Nyx completed a safe scan.
+unrecognized contents can still show its size if SubNyx completed a safe scan.
 If contents change after inventory, refresh Settings and review the new
-inventory before confirming again. A partial result means Nyx removed some
+inventory before confirming again. A partial result means SubNyx removed some
 verified items before it had to stop. Review the remaining items in Settings.
 
 ## Folder batches
 
-Nyx includes TS and M2TS. Select individual Blu-ray clips under `BDMV/STREAM` directly. Folder scans leave OCR intermediates and reviewed copies unselected, including numbered copies. Check an individual copy to include it where available. A bare `.hi` suffix needs Hindi dialogue evidence. Use `.hin` or `.hindi` for explicit Hindi and `.en.hi` for English hearing-impaired subtitles.
+SubNyx includes TS and M2TS. Select individual Blu-ray clips under `BDMV/STREAM` directly. Folder scans leave OCR intermediates and reviewed copies unselected, including numbered copies. Check an individual copy to include it where available. A bare `.hi` suffix needs Hindi dialogue evidence. Use `.hin` or `.hindi` for explicit Hindi and `.en.hi` for English hearing-impaired subtitles.
 
 Select the files to include, enable **Estimate only** and click **Estimate cost**.
 The local preview counts selected text subtitles and shows how many videos or
@@ -403,14 +403,14 @@ does not price pending extraction or OCR. A folder, video or SUP cannot be
 submitted as a saved estimate. An ordinary preview writes no report.
 
 For an external text subtitle, **Estimate cost** saves a report. You can stop
-a queued or scanning estimate. Once validation starts, Nyx finishes writing the
+a queued or scanning estimate. Once validation starts, SubNyx finishes writing the
 report. Estimates have no pause, continue or connected-agent handoff.
 
 In **Jobs**, look for **Estimate** under the filename. **Target language**
 shows what you estimated. The translator column stays blank (—).
 **Estimate again** repeats the saved estimate without starting a translation.
 
-Nyx saves completed reports beside the subtitle or in the chosen artifacts
+SubNyx saves completed reports beside the subtitle or in the chosen artifacts
 folder. If `Episode.en.nyx-estimate.json` exists, the next report uses
 `Episode.en.nyx-estimate.2.json`, then `.3.json` and so on. Reports omit
 dialogue previews. If the folder prevents safe publication, choose another
@@ -426,15 +426,15 @@ before opening an editable track. Generated OCR text stays UTF-8.
 Use **Check folder again** after changing the source language or encoding.
 With `nyx-only`, a complete matching SRT can show `skipped-existing`.
 The default three-second credit travels with the file. For custom or disabled
-credits, Nyx checks the published bytes against local records. If Nyx cannot
+credits, SubNyx checks the published bytes against local records. If SubNyx cannot
 recognize a copy, inspect it before starting another paid job. `any-valid`
 also accepts a complete matching downloaded subtitle. `never-skip` requests
 another translation. When a folder run translates again, even with
-`overwrite=always`, Nyx keeps an existing marker-free SRT and writes a
+`overwrite=always`, SubNyx keeps an existing marker-free SRT and writes a
 numbered copy such as `Episode.ar.2.srt`. This includes SRTs with the exact
 default credit. A credit or a local receipt alone cannot authorize replacement.
 
-Older SRTs with the standalone Nyx marker and a custom opening credit
+Older SRTs with the standalone SubNyx marker and a custom opening credit
 still align in review and audit. Saving a reviewed copy keeps the credit
 and records the new file locally after removing the old marker.
 
@@ -442,7 +442,7 @@ Live Review leaves older drafts separate when a different reading could move
 an edit to the wrong cue. Keep the previous review CSV if you need its earlier
 rows. A saved warning for different source or translated text does not carry
 over to a corrected cue. Review uses the timing in the current subtitle.
-Review saves preserve dialogue and remove standalone legacy Nyx notes
+Review saves preserve dialogue and remove standalone legacy SubNyx notes
 from SRT copies.
 
 A warning identifies control characters, inherited Unicode replacement
@@ -450,13 +450,13 @@ characters, zero-duration ASS events, mismatched event fields, mixed ASS
 drawing events left intact, and readable WebVTT files missing a header or
 using comma timestamps. Repair invalid time ranges or merged WebVTT cues
 in the source before opening them. Previously skipped indented ASS dialogue
-now appears in the cue list. Nyx keeps incompatible drafts and progress
+now appears in the cue list. SubNyx keeps incompatible drafts and progress
 separate. Repeat a project audit after a cue or encoding change.
 
 Single-file previews detect embedded text encodings, including Arabic
-Windows-1256. Nyx retries cleanup after brief file locks. A persistent lock
+Windows-1256. SubNyx retries cleanup after brief file locks. A persistent lock
 or a forced shutdown can leave subtitle text or images in a `nyx-estimate-*`
-folder in the system temporary directory. Nyx does not delete folders by name
+folder in the system temporary directory. SubNyx does not delete folders by name
 on startup because another preview may still be using them.
 
 Set the visible language for a standalone SUP. For embedded images, **Auto** uses
@@ -484,7 +484,7 @@ attempt can recover on another image variant. The cache retains recognized text,
 including partial results, and skips runs with timeouts or engine errors. Pre-Phase-37 entries may include paths and remain on
 disk unused. **Settings → Data** offers cleanup for verified files.
 
-For translations, Nyx selects a free numbered output and warns you if the
+For translations, SubNyx selects a free numbered output and warns you if the
 generated name would replace its source, even with overwrite enabled.
 Turn off overwrite for an unrelated linked destination. Choose a new file
 when exporting. Automatic reviews, glossaries and reports can have different
@@ -505,8 +505,8 @@ skipped-existing, not-queued and no-subtitle items before work begins, and shows
 the reason beside each file.
 
 **Existing subtitles** decides when a file is skipped. The default, *Skip only
-files Nyx already translated*, skips an episode only when Nyx's own valid output
-is already there; a downloaded subtitle is kept unchanged and Nyx adds its own
+files SubNyx already translated*, skips an episode only when SubNyx's own valid output
+is already there; a downloaded subtitle is kept unchanged and SubNyx adds its own
 file under the next free name (for example `.ar.2.srt`). *Skip when any valid
 subtitle exists* also skips when a valid downloaded subtitle for this episode is
 present (one for another episode, or with different cues, does not count).
@@ -514,7 +514,7 @@ present (one for another episode, or with different cues, does not count).
 edited, and the preview uses the same decision as the run.
 
 **One source per episode.** When an episode has several inputs (for example an
-MKV with an English track plus `.en.srt`, `.en.sdh.srt` and `.ja.srt`), Nyx
+MKV with an English track plus `.en.srt`, `.en.sdh.srt` and `.ja.srt`), SubNyx
 queues one: your explicit pick, else the embedded full-dialogue track in the
 source language, else a matching sidecar, else other languages. SDH, forced and
 signs-only tracks are not auto-picked when a full track exists. The others are
@@ -525,14 +525,14 @@ Folder usage includes recorded requests from failed and stopped attempts,
 even with optional reports disabled. JSON and HTML are independent. Either
 selection writes a jobs CSV. The batch results JSON is saved separately.
 After **Retry selected failures**, ordinary **Retry** stays within that selection.
-While Nyx submits a retry and briefly after it succeeds, **Retry**, **Retry selected
+While SubNyx submits a retry and briefly after it succeeds, **Retry**, **Retry selected
 failures** and **Run again** are unavailable for that job in this tab. Wait for the
 buttons to return before making another request. If the connection drops, check
 Jobs and provider usage before retrying.
 If all selected files succeeded, no new job starts. To retry a different failure,
 open **Jobs → Details → Per-file results** on the retry job, check the remaining
 files and choose **Retry selected failures**. If another file was interrupted,
-use **Retry** on the original stopped job. If Nyx cannot verify the saved
+use **Retry** on the original stopped job. If SubNyx cannot verify the saved
 run, check the output files before starting a new job for the remaining work.
 Translated subtitles are written beside each source and displayed as individual
 output links. `.nyx-runs` (or a custom run metadata directory) contains manifests,
@@ -564,17 +564,17 @@ return to ordinary navigation. OCR issues and unresolved review decisions keep
 their own controls. No provider request is needed for these checks.
 
 Choose **With video** and **Open video** to review a local movie. Pick a track
-in **Subtitle to edit**. Nyx ignores cover pictures and uses the default usable
+in **Subtitle to edit**. SubNyx ignores cover pictures and uses the default usable
 audio stream, otherwise the first available one. A video without audio plays
 silently. Browser-ready files play directly. When preparing a local copy,
-Nyx copies compatible video and converts unsupported audio to AAC. Video such
+SubNyx copies compatible video and converts unsupported audio to AAC. Video such
 as 10-bit H.264 needs a full proxy. You can cancel preparation.
 
 Click a cue to pause and seek, edit
 its text, and apply to refresh the player immediately. Follow mode centres the
 current cue until you scroll, search, or edit. Save subtitle/Save all edited write
 separate UTF-8-BOM `.reviewed` files and never alter the movie or source subtitle.
-If another save takes the same filename, Nyx tries `.reviewed-2` and later
+If another save takes the same filename, SubNyx tries `.reviewed-2` and later
 numbers. If a source has changed or validation fails, the edits stay unsaved.
 Save All keeps successful copies and names the tracks still needing attention.
 
@@ -582,14 +582,14 @@ Use **Apply edit** before refreshing. Only applied edits have a recovery draft.
 Ctrl+Z in the text box undoes typing. The Undo and Redo buttons operate on the
 track. A duplicated tab cannot take over the original tab’s live session. If
 the browser cannot resume the session, close playback in the original tab or
-restart Nyx and reopen the same media and subtitle. Choose a draft if prompted.
+restart SubNyx and reopen the same media and subtitle. Choose a draft if prompted.
 **Check recovered cues** identifies older edits whose visible text may have
 changed. Compare each with the original, correct it and select **Apply edit**
 before saving. Unresolved cues preview the original in the styled ASS player.
 
-In **Jobs**, progress updates automatically. Open details stay expanded when you refresh. Pending usage means the count has not been reported. A zero means Nyx received a zero count.
+In **Jobs**, progress updates automatically. Open details stay expanded when you refresh. Pending usage means the count has not been reported. A zero means SubNyx received a zero count.
 
-If a single-file translation fails to save, expand the job and choose **Find recovered copies**. Check the language, operation and episode before selecting a copy. Nyx can verify the subtitle bytes but cannot confirm the original episode or track. Enter a full path with the same extension or leave the destination blank to save beside the source. Choose **Save recovered copy** and check the returned path. Nyx keeps both the failed job and the recovery data. Existing files are preserved. A matching file counts as already saved and a different file gets a numbered neighbor. Saving a copy uses no provider requests. **Retry** can cost money.
+If a single-file translation fails to save, expand the job and choose **Find recovered copies**. Check the language, operation and episode before selecting a copy. SubNyx can verify the subtitle bytes but cannot confirm the original episode or track. Enter a full path with the same extension or leave the destination blank to save beside the source. Choose **Save recovered copy** and check the returned path. SubNyx keeps both the failed job and the recovery data. Existing files are preserved. A matching file counts as already saved and a different file gets a numbered neighbor. Saving a copy uses no provider requests. **Retry** can cost money.
 
 If translation finishes but the file cannot be published, check the reported
 recovery path before repeating a paid run. Settings → Data shows the protected
@@ -606,7 +606,7 @@ simultaneous lines without styling or positioning. A cue ends at its end time.
 The latest start takes focus in the list, with file order breaking ties.
 A missing comparison leaves a dash. You can continue editing the primary track.
 PGS/SUP remains image-based until you confirm the visible language and run
-Standard Nyx OCR; a successful OCR result becomes a new editable SRT tab.
+Standard SubNyx OCR; a successful OCR result becomes a new editable SRT tab.
 Information help opens only from the small `i` control beside each playback
 field. Playback itself makes no provider request and consumes no tokens.
 
@@ -616,10 +616,10 @@ Open the original and translated SRT/ASS/SSA/VTT. Optionally attach the cue-revi
 CSV and translation-memory SQLite file. Filter QA severity/search, edit cues in
 automatic RTL/LTR fields, approve or reject memory/glossary proposals, and save.
 All four input paths use native Browse buttons and their information buttons
-explain the expected file and how Nyx creates/manages translation-memory SQLite.
-Nyx writes a separate `.reviewed` UTF-8-BOM copy; it does not overwrite the first
+explain the expected file and how SubNyx creates/manages translation-memory SQLite.
+SubNyx writes a separate `.reviewed` UTF-8-BOM copy; it does not overwrite the first
 translation. **Dismiss warning** on a cue hides that cue's QA warnings, and they
-stay hidden when the same line is translated again (Nyx stores only fingerprints
+stay hidden when the same line is translated again (SubNyx stores only fingerprints
 of the line and warning, never the text; a changed line shows its warnings again).
 The benchmark matrix summarizes observed local job history and is
 not a promise of provider quality.
@@ -652,17 +652,17 @@ rewriting the subtitle.
   diagnostics, close the media, and retry; include a sanitized support bundle if
   the same local remux/proxy route fails again.
 - **PGS/SUP is not editable:** confirm the language visible in the images and run
-  OCR; Nyx does not silently guess/download an OCR language.
+  OCR; SubNyx does not silently guess/download an OCR language.
 - **Not tested / needs configuration:** the route was not live-certified; provide
   the required key/endpoint or choose a tested route.
-- **Needs OCR:** enable Standard Nyx OCR and confirm the image language. DVD
+- **Needs OCR:** enable Standard SubNyx OCR and confirm the image language. DVD
   VobSub `.sub/.idx` remains unsupported; PGS/SUP is supported.
 - **No subtitle track:** choose another media file or supply a synchronized
   external subtitle.
-- **Wrong symbols in playback:** use the BOM-encoded Nyx output and a player that
+- **Wrong symbols in playback:** use the BOM-encoded SubNyx output and a player that
   honors Unicode; do not re-save it using an ANSI editor.
 - **Interrupted job.** Check saved files and provider usage before choosing **Retry**. Folder retries use the prior run manifest. If the reply was lost, a manual retry could be billed again, including completed DeepL groups in the unfinished batch.
-- **FFmpeg missing:** run Setup/Windows installer, then reopen Nyx.
+- **FFmpeg missing:** run Setup/Windows installer, then reopen SubNyx.
 
 For evidence and limitations, consult the phase acceptance reports under
 `Media test/test-runs`. Pipeline compatibility and translation quality are always
@@ -674,7 +674,7 @@ In folder mode, **Files at a time** sets the maximum number of files translated 
 
 OpenRouter, OpenAI, custom OpenAI-compatible endpoints and Gemini support concurrent episodes. Each file keeps its own Smart context, translation batches, checkpoints and output. In concurrent mode each file processes one batch at a time. The files share request spacing and rate-limit backoff. A failed file is reported separately. Use resume for interrupted jobs and explicitly retry failed files.
 
-Nyx uses sequential files for other provider routes (including agent-assisted translation), OCR, shared series or translation memory, and files with overlapping output names. Ordinary read-only glossaries can be used concurrently.
+SubNyx uses sequential files for other provider routes (including agent-assisted translation), OCR, shared series or translation memory, and files with overlapping output names. Ordinary read-only glossaries can be used concurrently.
 
 ## Checking a translation and saving corrections
 
@@ -682,6 +682,6 @@ Open the completed job in Text Review. Keep every cue nonempty and remove blank 
 
 In English-to-Arabic review, a possible-name note asks you to check whether a word really refers to a person. Speaker labels can also be ordinary words, and names can have several valid Arabic spellings. The note alone leaves the draft unchanged and incurs no charge.
 
-Selective review can correct a mistaken number or addressee. Nyx keeps the draft when an edit introduces a number mismatch, loses a speaker or contradicts protected evidence. A reviewer can keep numbers already written as words. Optional Netflix-Arabic shortening checks for a shorter line, retained names, numbers, negation and address signals, then rechecks the revised output. Inspect flagged lines for meaning.
+Selective review can correct a mistaken number or addressee. SubNyx keeps the draft when an edit introduces a number mismatch, loses a speaker or contradicts protected evidence. A reviewer can keep numbers already written as words. Optional Netflix-Arabic shortening checks for a shorter line, retained names, numbers, negation and address signals, then rechecks the revised output. Inspect flagged lines for meaning.
 
-A failed job may list a separate `.failed` subtitle. Inspect it before retrying. A compatible checkpoint can reuse saved cues. Nyx preserves incompatible checkpoints, including those affected by changes to how source lines or ASS fields are read. Starting fresh can incur new charges. Check provider usage first.
+A failed job may list a separate `.failed` subtitle. Inspect it before retrying. A compatible checkpoint can reuse saved cues. SubNyx preserves incompatible checkpoints, including those affected by changes to how source lines or ASS fields are read. Starting fresh can incur new charges. Check provider usage first.

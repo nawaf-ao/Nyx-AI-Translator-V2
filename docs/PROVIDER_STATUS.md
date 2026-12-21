@@ -14,27 +14,27 @@ Multi-cue model replies must identify their cues. Positional translation service
 
 English-to-Arabic speaker-name guesses are local review notes. They add no provider calls. Other checks can still select the same cue. Offline replay and simulated responses cover this change. Live provider certification is unchanged.
 
-Nyx honors individual rate-limit delays up to ten minutes. Longer delays stop the run. Check provider usage before resuming. Local rewrite checks make no requests. Existing targeted repairs and optional review passes can be billed. These checks use simulated replies and do not change provider certification.
+SubNyx honors individual rate-limit delays up to ten minutes. Longer delays stop the run. Check provider usage before resuming. Local rewrite checks make no requests. Existing targeted repairs and optional review passes can be billed. These checks use simulated replies and do not change provider certification.
 
 ### Provider failures and usage
 
-Nyx reduces a batch on an explicit size rejection. An outage or a generic HTTP 400 stops after eligible transport attempts without splitting the dialogue. Translation GET requests and ordinary generation requests allow up to two transport retries for eligible temporary failures. OpenRouter’s upstream HTTP 400 (`Provider returned error`) can retry twice without splitting. A specific context-length rejection reduces the batch immediately. Error details show bounded identifiers and omit upstream messages. Discovery and pricing checks make one attempt per request. Paid full review still makes one attempt and keeps uncertain deliveries blocked for manual inspection.
+SubNyx reduces a batch on an explicit size rejection. An outage or a generic HTTP 400 stops after eligible transport attempts without splitting the dialogue. Translation GET requests and ordinary generation requests allow up to two transport retries for eligible temporary failures. OpenRouter’s upstream HTTP 400 (`Provider returned error`) can retry twice without splitting. A specific context-length rejection reduces the batch immediately. Error details show bounded identifiers and omit upstream messages. Discovery and pricing checks make one attempt per request. Paid full review still makes one attempt and keeps uncertain deliveries blocked for manual inspection.
 
-On the combined Free route, Google throttling or exhausted temporary failures may lead to MyMemory for the rest of that batch only when the source language is locked. With an unresolved source Nyx reports the failure. DeepL reports quota exhaustion separately. Gemini can discover a replacement for a missing model after a real HTTP 404 when model substitution is enabled. This leaves your saved selection intact. Recovery is per file and target. A second target can incur another failed request and discovery. Discovery fetches up to ten pages of 1,000 models, removes duplicates and stops with an incomplete-list error if a page token repeats or exceeds the bound.
+On the combined Free route, Google throttling or exhausted temporary failures may lead to MyMemory for the rest of that batch only when the source language is locked. With an unresolved source SubNyx reports the failure. DeepL reports quota exhaustion separately. Gemini can discover a replacement for a missing model after a real HTTP 404 when model substitution is enabled. This leaves your saved selection intact. Recovery is per file and target. A second target can incur another failed request and discovery. Discovery fetches up to ten pages of 1,000 models, removes duplicates and stops with an incomplete-list error if a page token repeats or exceeds the bound.
 
-For filtered replies, Nyx keeps independently validated cues. A fully blocked request can use an explicitly configured backup. When authorized routes still return a block, Nyx can make up to six additional isolation requests per file and target, including transport retries. Unresolved cues keep their source for review. Two wholly blocked batches stop further scheduling after the current wave. Check saved progress before resuming. A fresh invocation has a fresh recovery allowance.
+For filtered replies, SubNyx keeps independently validated cues. A fully blocked request can use an explicitly configured backup. When authorized routes still return a block, SubNyx can make up to six additional isolation requests per file and target, including transport retries. Unresolved cues keep their source for review. Two wholly blocked batches stop further scheduling after the current wave. Check saved progress before resuming. A fresh invocation has a fresh recovery allowance.
 
-In usage reports, `request_count` counts logical requests and `retry_count` counts additional transport attempts actually started. Their sum is `network_attempt_count`. Model discovery is separate. A parameter correction starts a new logical request. `missing_usage_requests` counts requests with no usable metrics and is unknown for older saved usage. Metrics listed in `incomplete_metrics` are reported subtotals. The provider may bill work for which Nyx received no usage.
+In usage reports, `request_count` counts logical requests and `retry_count` counts additional transport attempts actually started. Their sum is `network_attempt_count`. Model discovery is separate. A parameter correction starts a new logical request. `missing_usage_requests` counts requests with no usable metrics and is unknown for older saved usage. Metrics listed in `incomplete_metrics` are reported subtotals. The provider may bill work for which SubNyx received no usage.
 
 ### Glossary selection
 
-Nyx selects approved terms locally for the active language pair. Prompt-capable routes can receive relevant renderings within the existing context limits. Project audits and glossary transfers are local. Offline request capture covers selection and does not change live provider qualification.
+SubNyx selects approved terms locally for the active language pair. Prompt-capable routes can receive relevant renderings within the existing context limits. Project audits and glossary transfers are local. Offline request capture covers selection and does not change live provider qualification.
 
 ### DeepL and estimates
 
-DeepL sends up to 50 consecutive texts with identical native context in one form, up to 128 KiB after encoding. Nearby sends adjacent source dialogue and can prevent grouping. Nyx runs grouped ASS boundary checks before sending the full texts. A failed boundary check therefore leaves no full group to resend. Other repairs depend on the reply. With Nearby and an explicit backup, Nyx keeps the scheduler batch together for checkpointing and sends only outstanding cues to the backup in a batch. Otherwise compatible checkpoints retain each completed DeepL group. Unsaved work, including a successful boundary check before a failed translation, may be billed again.
+DeepL sends up to 50 consecutive texts with identical native context in one form, up to 128 KiB after encoding. Nearby sends adjacent source dialogue and can prevent grouping. SubNyx runs grouped ASS boundary checks before sending the full texts. A failed boundary check therefore leaves no full group to resend. Other repairs depend on the reply. With Nearby and an explicit backup, SubNyx keeps the scheduler batch together for checkpointing and sends only outstanding cues to the backup in a batch. Otherwise compatible checkpoints retain each completed DeepL group. Unsaved work, including a successful boundary check before a failed translation, may be billed again.
 
-In Provider Center, use `https://api-free.deepl.com/v2/translate` for Free (the default) or `https://api.deepl.com/v2/translate` for Pro. Verify the destination before confirming use of an existing key. Nyx never switches the host automatically. No native glossary is submitted to DeepL, Google Cloud or Azure.
+In Provider Center, use `https://api-free.deepl.com/v2/translate` for Free (the default) or `https://api.deepl.com/v2/translate` for Pro. Verify the destination before confirming use of an existing key. SubNyx never switches the host automatically. No native glossary is submitted to DeepL, Google Cloud or Azure.
 
 Estimates use local heuristics for messages and schemas. The request total includes the selected glossary call and review allowances once. Actual review, history, output length, retries, marker repairs and backups can change usage. The runtime comparison uses a fixed token rule and counts first-pass translation requests. Its observed window includes repairs and selective review, with transport retries separate. It excludes the earlier glossary and later full review.
 
@@ -42,9 +42,9 @@ For a fee estimate, enter both current token prices. Explicit zero rates and kno
 
 ## Interrupted requests
 
-If the connection fails while Nyx waits for a reply to a translation POST or reads a successful reply, Nyx reports `delivery-uncertain`. The provider may have billed the request. Nyx does not automatically resend it or forward it to a backup. Check the provider's usage records before deciding whether to retry manually. Completed batches remain in saved progress. A manual retry can repeat successful DeepL groups within an unfinished batch. Connection setup errors, failures while writing the request and explicit rate-limit rejections have separate retry rules. A network error during a write can be indistinguishable from a connection failure, so delivery cannot always be confirmed.
+If the connection fails while SubNyx waits for a reply to a translation POST or reads a successful reply, SubNyx reports `delivery-uncertain`. The provider may have billed the request. SubNyx does not automatically resend it or forward it to a backup. Check the provider's usage records before deciding whether to retry manually. Completed batches remain in saved progress. A manual retry can repeat successful DeepL groups within an unfinished batch. Connection setup errors, failures while writing the request and explicit rate-limit rejections have separate retry rules. A network error during a write can be indistinguishable from a connection failure, so delivery cannot always be confirmed.
 
-Recovery checks local records without contacting a provider. Before retrying, check provider usage for requests that may have completed before Nyx recorded the result. A missing optional report alone is no reason to translate a saved subtitle again. Offline recovery tests do not certify a provider or guarantee a refund.
+Recovery checks local records without contacting a provider. Before retrying, check provider usage for requests that may have completed before SubNyx recorded the result. A missing optional report alone is no reason to translate a saved subtitle again. Offline recovery tests do not certify a provider or guarantee a refund.
 
 ## Local qualification boundary
 
@@ -67,7 +67,7 @@ The following OpenRouter checks used `openai/gpt-6-luna`. The Phase 21 qualifica
 | Fast | 1 | $0.0004 |
 | Balanced after restart | 2 | $0.0004 |
 
-With `--batch-tokens 100`, Nyx planned three batches. The run stopped after the first four cues were checkpointed. The restart reused those four translations and requested only the remaining five cues and then the last cue. The restart cost excludes the interrupted portion.
+With `--batch-tokens 100`, the v0.20.0 CLI planned three batches. The run stopped after the first four cues were checkpointed. The restart reused those four translations and requested only the remaining five cues and then the last cue. The restart cost excludes the interrupted portion.
 
 All three runs left the source unchanged and preserved cue IDs, timings, positions and tags. Outputs used UTF-8 with a BOM and included Arabic direction marks. Balanced and Fast flagged the low Arabic ratio caused by Latin fixture labels. This check covers only this model, sample and CLI workflow. Provider certification is unchanged.
 
@@ -98,20 +98,20 @@ rejected. Versions 1–3 remain available for local receipt checks only.
 
 Phase 30C — English to Arabic QA flags standalone lowercase English words copied into Arabic dialogue. This advisory adds no translation requests or edits. Existing checks for longer script leaks remain in effect. Provider certification is unchanged.
 
-Phase 30B — In model name modes, the prompt requests quotation marks for named places, groups, organizations and departments in Arabic, Persian, Urdu, Hebrew, Chinese, Japanese and Korean. Nyx does not insert these marks or adjust wrapping for them. Provider certification is unchanged.
+Phase 30B — In model name modes, the prompt requests quotation marks for named places, groups, organizations and departments in Arabic, Persian, Urdu, Hebrew, Chinese, Japanese and Korean. SubNyx does not insert these marks or adjust wrapping for them. Provider certification is unchanged.
 
 Phase 30A — Model translation prompts display known language names with their language tags. Address rules use the source context across languages. Older model checkpoints restart when the prompt revision changes. Provider certification is unchanged.
 
 Phase 30D — Simple single-break ASS dialogue with a speaker can use sentence-first layout in prefixed and compound dialogue styles. This removes the break from the model input and restores layout locally. Complex or unidentified styles retain their original handling. Provider certification is unchanged.
 
-Nyx separates **configured**, **healthy**, and **certified**. A configured route
-can still be offline; a healthy endpoint can still be untested by Nyx; and a
+SubNyx separates **configured**, **healthy**, and **certified**. A configured route
+can still be offline; a healthy endpoint can still be untested by SubNyx; and a
 pipeline test does not guarantee translation quality.
 
 The v0.6.2 matrix ran on 2026-07-15. Its historical rows describe that release only.
 Later audits below retain their own limits. No row establishes current release certification.
 
-| Route | Credential/account | Nyx status | Notes |
+| Route | Credential/account | SubNyx status | Notes |
 |---|---|---|---|
 | Automatic | Depends on configured default | Historical v0.6.2 | Uses the configured default only. The revised failure behavior has offline regression coverage. |
 | Agent-assisted | Signed-in compatible agent | Historical | Signed-in Codex, ten-cue SRT runs through the durable CLI and Web GUI on 2026-07-24. |
@@ -129,11 +129,11 @@ Later audits below retain their own limits. No row establishes current release c
 | Custom OpenAI-compatible API / local server | Endpoint/model; key may be required | Partial, loopback only. Remote unverified. | Hosted-route selector: 9/10 Windows and 10/10 Linux against the local test server. Local selector: 10/10 Windows and 9/10 Linux. The two unsuccessful embedded ASS runs returned invalid JSON. |
 | Ollama | Local server/model | Partial | qwen2.5:3b passed 9/10 on each of Windows and Linux; embedded ASS did not pass. The small test model also produced poor Arabic. |
 | Argos Translate | Local package or server | Historical v0.6.2 | Offline machine translation. |
-| LibreTranslate local | Local server | Historical v0.6.2 | Docker stack is optional, not required by Nyx. |
+| LibreTranslate local | Local server | Historical v0.6.2 | Docker stack is optional, not required by SubNyx. |
 
 Use **Providers & models** in the Web GUI to store credentials in the operating
 system vault, check readiness/health, and discover models. Provider transaction
-tests send only a tiny synthetic fixture and never change Nyx's recorded
+tests send only a tiny synthetic fixture and never change SubNyx's recorded
 certification label. They require a recorded route and a matching configured model
 where applicable, exact cue IDs and placeholder order, and an Arabic letter in
 each cue. Usage is retained even on failure. A recorded attempt does not prove
@@ -168,7 +168,7 @@ A supplied mapping exercises the exchange only. Even a passing matrix needs
 a recorded live run and review before a release claim changes.
 
 Without a system vault you can clear session or plaintext keys and import
-keyless endpoints. If Nyx has a record of a stored system key and the vault is
+keyless endpoints. If SubNyx has a record of a stored system key and the vault is
 unavailable, restore vault access to verify its removal.
 
 Do not put credentials in command histories, issue reports, screenshots, or

@@ -1,8 +1,8 @@
-# Windows Quick Start
+# SubNyx Windows Quick Start
 
 ## Before retrying or removing files
 
-Check the reported subtitle and each report path first. Nyx numbers occupied
+Check the reported subtitle and each report path first. SubNyx numbers occupied
 names. Keep the completed recovery file if publishing failed. Follow the
 [save-only recovery steps](README.md#when-a-job-goes-wrong)
 before retrying a paid translation. Keep the original
@@ -15,37 +15,39 @@ If Python is not found, your Windows machine does not have Python on PATH or Mic
 
 ## One-click setup — recommended
 
-For an upgrade or repair, first [save your work, stop Nyx and back up your profile](README.md#upgrade-an-existing-python-installation). Extract the new full source ZIP into a fresh folder and run the installer there. Keep the old installer and backup for rollback.
+Get `SubNyx-0.21.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest). Check its SHA-256 against `SHA256-DOWNLOADS.txt` before extracting it. Keep all the files together, including the older launchers used by the new commands.
 
-Open the Nyx folder and double-click:
+For an upgrade or repair, first [save your work, stop SubNyx and back up your profile](README.md#upgrade-an-existing-python-installation). Extract the new full source ZIP into a fresh folder and run the installer there. Keep the old installer and backup for rollback.
+
+Open the SubNyx folder and double-click:
 
 ```text
-1 - Install Nyx AI Translator.cmd
+1 - Install SubNyx.cmd
 ```
 
 That single file:
 
 1. Installs/checks Python and downloads verified portable FFmpeg/MKVToolNix builds.
-2. Installs Nyx with the web GUI and Standard OCR support in an isolated folder.
+2. Installs SubNyx with the web GUI and Standard OCR support in an isolated folder.
 3. Extracts the verified OCR runtime and installs the default English OCR model without administrator access.
-4. Runs the Nyx requirement check and creates Start-menu and desktop shortcuts.
-5. Opens Nyx in the browser when installation finishes.
+4. Runs the SubNyx requirement check and creates Start-menu and desktop shortcuts.
+5. Opens SubNyx in the browser when installation finishes.
 
 The Python launcher may already exist even when Python itself is not installed.
-Nyx checks its supported versions silently and installs Python 3.12 when none is
+SubNyx checks its supported versions silently and installs Python 3.12 when none is
 available; messages such as `No runtime installed that matches 3.12` are handled
 as a normal missing-requirement result.
 Clean x64 and ARM64 systems use the matching official Python 3.12 installer;
 both downloads are pinned and SHA-256 verified before execution.
 
 Windows 11 ARM64 uses native ARM64 Python and built-in x64 emulation for the
-pinned FFmpeg, MKVToolNix, Tesseract, and 7-Zip components. Nyx retries bounded
+pinned FFmpeg, MKVToolNix, Tesseract, and 7-Zip components. SubNyx retries bounded
 short-lived `WinError 5`, 32, and 33 failures that can remain briefly after an
 emulated helper process exits.
 
 The OCR payload is copied into a new staging directory beside the final runtime
 before an atomic rename. This makes installed files inherit the current user's
-Nyx component permissions instead of carrying temporary extractor ACLs into
+SubNyx component permissions instead of carrying temporary extractor ACLs into
 `%LOCALAPPDATA%`.
 
 The repaired installer uses a `-nyx2` managed-runtime layout. Repair runs bypass
@@ -54,8 +56,8 @@ permissions, or deleting it.
 
 The Full installer provisions the pinned, checksum-verified `eng.traineddata`
 model because English is the GUI's default visible image language. Other OCR
-languages remain opt-in: enable **Allow Nyx-managed OCR components/language
-model download if missing** for the job before Nyx downloads their pinned
+languages remain opt-in: enable **Allow SubNyx-managed OCR components/language
+model download if missing** for the job before SubNyx downloads their pinned
 models.
 
 The one-click installer does not depend on Winget, Docker, or Node.js. On a
@@ -64,12 +66,12 @@ Python, the Lingua language detector, FFmpeg, MKVToolNix, and the managed
 Tesseract OCR runtime and default English model. It does not require administrator privileges. Component
 downloads are checksum-verified before use.
 
-For custom OCR storage, choose a dedicated local folder. Nyx verifies the installer
+For custom OCR storage, choose a dedicated local folder. SubNyx verifies the installer
 and extractor again and keeps protected copies open while unpacking. If a runtime
-folder is already occupied, Nyx preserves it. Inspect the existing installation
+folder is already occupied, SubNyx preserves it. Inspect the existing installation
 or choose another folder before retrying.
 
-Nyx cannot download missing runtime packages into a folder it cannot register,
+SubNyx cannot download missing runtime packages into a folder it cannot register,
 such as Downloads, a redirected folder or a location overlapping protected data.
 Use the default location or a new dedicated local folder in that case.
 
@@ -84,18 +86,24 @@ FFmpeg and MKVToolNix stay inside:
 %LOCALAPPDATA%\Programs\Nyx-AI-Translator\tools
 ```
 
-They do not modify the global Windows PATH and are removed with Nyx. Running the
-installer again reuses the installed requirements and safely repairs the Nyx
+They do not modify the global Windows PATH and are removed with SubNyx. Running the
+installer again reuses the installed requirements and safely repairs the SubNyx
 runtime without downloading the media tools again.
 
 After installation, use:
 
 ```text
-2 - Open Nyx Web GUI.cmd
-3 - Open Nyx CLI Menu.cmd
+2 - Open SubNyx Web GUI.cmd
+3 - Open SubNyx CLI Menu.cmd
 ```
 
-You can also launch **Nyx AI Translator** from the Start menu or desktop.
+You can also launch **SubNyx** from the Start menu or desktop. Setup updates its own old shortcuts and uses the existing `nyx-translator-gui.exe` in the private runtime. This target also works after a wheel downgrade. The earlier `1 - Install Nyx AI Translator.cmd`, `2 - Open Nyx Web GUI.cmd` and `3 - Open Nyx CLI Menu.cmd` files remain available.
+
+### If setup reports a conflict
+
+In PowerShell, run `Get-Command subnyx, subnyx-gui, subnyx-mcp -All -ErrorAction SilentlyContinue` and check which installation owns each result. Deactivate any unrelated virtual environment, then retry from a fresh terminal. The full installer keeps its private runtime off the global PATH. If a command in that runtime cannot be verified, inspect its origin before making changes. Leave other applications and unfamiliar files in place.
+
+If an unrelated `SubNyx.lnk` occupies the requested location, choose a different name for that shortcut only if it belongs to you. Close programs holding locked shortcuts and retry. See [migration and rollback](docs/MIGRATION_V0.21.0.md) before going back to an earlier version.
 
 ## PowerShell setup alternative
 
@@ -122,10 +130,10 @@ Add `-DesktopShortcut` if you also want a desktop shortcut.
 ## Run the tool
 
 For a one-click or Windows Full installation, check the private runtime in PowerShell.
-Expect version 0.20.4.
+Expect version 0.21.0.
 
 ```powershell
-$nyx = "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\nyx-translator.exe"
+$nyx = "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\subnyx.exe"
 & $nyx --version
 & $nyx --check
 ```
@@ -157,9 +165,9 @@ Then reopen PowerShell and run:
 
 ```powershell
 py -3 -m pip install ".[gui,agent]"
-nyx-translator --check
-nyx-translator
-nyx-translator-gui
+subnyx --check
+subnyx
+subnyx-gui
 ```
 
 ## Microsoft Store Python problem
@@ -192,11 +200,11 @@ ffprobe -version
 ffmpeg -version
 ```
 
-The one-click installation keeps these tools private to Nyx, so they might not
+The one-click installation keeps these tools private to SubNyx, so they might not
 appear in a normal PowerShell PATH. Use this instead:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\nyx-translator.exe" --check
+& "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\subnyx.exe" --check
 ```
 
 If embedded subtitle mode is unavailable there, run the one-click installer
@@ -204,12 +212,12 @@ again to repair the bundled tools.
 
 ## Uninstall Windows Full
 
-Run the copied uninstaller from `%LOCALAPPDATA%\Programs\Nyx-AI-Translator`:
+Keep `windows-install-common.ps1` beside the uninstaller. Run the copied uninstaller from `%LOCALAPPDATA%\Programs\Nyx-AI-Translator`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\uninstall-windows-full.ps1"
 ```
 
 By default it keeps provider settings and job history. Use `-RemoveUserData`
-to remove verified Nyx settings and their backup. Recoveries, job history,
+to remove verified SubNyx settings and their backup. Recoveries, job history,
 diagnostics, OCR components and unverified files stay on disk.

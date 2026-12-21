@@ -1,23 +1,25 @@
-# Nyx AI Translator V2
+# SubNyx — AI Subtitle Translator
+
+**Formerly Nyx AI Translator.** [See what changed in 0.21.0](docs/MIGRATION_V0.21.0.md).
 
 **English** · [العربية](docs/README.ar.md) · [Features](#features) · [Live Review](#live-review) · [Install](#install) · [AI agent guide](docs/AGENT_INTEGRATION.md)
 
-**Nyx is an AI subtitle translator for movies and series.** Translate an SRT, ASS or WebVTT file, a subtitle track inside a video or a whole season. Use the local Web GUI, command line or an AI agent on Windows, macOS and Linux.
+**SubNyx is an AI subtitle translator for movies and series.** Translate an SRT, ASS or WebVTT file, a subtitle track inside a video or a whole season. Use the local Web GUI, command line or an AI agent on Windows, macOS and Linux.
 
-Nyx keeps the timing, styles and positions on your computer. It gives each line an ID, sends the dialogue and selected context to the translator, then matches the answers to the original lines. If a reply skips a line, Nyx can request just that missing translation.
+SubNyx keeps the timing, styles and positions on your computer. It gives each line an ID, sends the dialogue and selected context to the translator, then matches the answers to the original lines. If a reply skips a line, SubNyx can request just that missing translation.
 
-![Nyx reads subtitles, separates the dialogue, translates batches, checks replies, rebuilds the file and opens it for review](assets/nyx/workflow-en.svg)
+![SubNyx reads subtitles, separates the dialogue, translates batches, checks replies, rebuilds the file and opens it for review](assets/nyx/workflow-en.svg)
 
 ## Features
 
 [See Live Review in action](#live-review) · [Feature and command reference](docs/FEATURES.md) · [Guide for AI agents](docs/AGENT_INTEGRATION.md)
 
-### What sets Nyx apart
+### What sets SubNyx apart
 
 - **[Live Review](#live-review)** · Follow the video line by line, click a subtitle to jump to its scene and see edits immediately.
-- **[Translate the dialogue, keep the timing](#how-a-subtitle-becomes-a-translation)** · Nyx separates dialogue from file structure, then puts each translation back into its original timed cue.
+- **[Translate the dialogue, keep the timing](#how-a-subtitle-becomes-a-translation)** · SubNyx separates dialogue from file structure, then puts each translation back into its original timed cue.
 - **[Keep signs in place](#what-happens-to-a-sign)** · Translate signs alongside dialogue while preserving their ASS and SSA positions, layers, timing and effects.
-- **[Recover missing translations](#when-a-reply-skips-a-line)** · When a reply is incomplete, Nyx can keep valid translations and request just the missing lines.
+- **[Recover missing translations](#when-a-reply-skips-a-line)** · When a reply is incomplete, SubNyx can keep valid translations and request just the missing lines.
 - **[Four quality presets](#fast-balanced-refined-and-best-quality)** · Choose Fast, Balanced, Refined or experimental Best quality to set batch size, context and review depth.
 - **[Compare translators on your dialogue](#compare-translators-and-choose-backups)** · Run the same 3–20 cues through selected providers, rate the results and set a project default.
 - **[Cross-episode consistency checks](#check-a-season-for-inconsistencies)** · Compare original and translated episodes locally to find missing approved terms and source words that may remain untranslated.
@@ -44,8 +46,8 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Find warnings during playback](#follow-playback-or-jump-to-a-line)** · Step through style or readability warnings. Searching, scrolling or editing pauses auto-scroll so you can stay on a line.
 - **[Recover review drafts](#recover-a-review-draft)** · Reopen the same video and track, choose a matching draft and compare flagged edits with the original before confirming them.
 - **[Edit history by track](#apply-an-edit-and-save-a-copy)** · Restore an original line or undo and redo edits separately for each track. Outside text fields, use Ctrl+Z and Ctrl+Y.
-- **[Save reviewed copies](#apply-an-edit-and-save-a-copy)** · Save one track with Ctrl+S or all edited tracks together. Nyx leaves the original subtitles and video unchanged.
-- **[Playback in the browser](#video-playback-and-track-matching)** · When the browser cannot play a video directly, Nyx can prepare a temporary local copy. You can cancel preparation.
+- **[Save reviewed copies](#apply-an-edit-and-save-a-copy)** · Save one track with Ctrl+S or all edited tracks together. SubNyx leaves the original subtitles and video unchanged.
+- **[Playback in the browser](#video-playback-and-track-matching)** · When the browser cannot play a video directly, SubNyx can prepare a temporary local copy. You can cancel preparation.
 
 </details>
 
@@ -56,8 +58,8 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Reusable bulk corrections](#fix-repeated-wording-and-check-spelling)** · Preview ordered replacements on selected cues, filtered results or the whole file. Undo them together or save up to 50 rules in JSON.
 - **[Filter and dismiss warnings](#review-two-files-without-video)** · Search both texts and filter by severity or readability. Dismissed warnings stay hidden on later runs for unchanged text.
 - **[Reading speed and line length](#check-the-translation-before-delivery)** · Both editors compare characters per second, longest line and line count with your limits.
-- **[Local spellcheck](#fix-repeated-wording-and-check-spelling)** · Check up to 100 cues with the bundled US English dictionary or your own Hunspell dictionary. Nyx skips approved glossary words and names you exclude.
-- **[Find word forms](#fix-repeated-wording-and-check-spelling)** · In 12 source languages, Nyx suggests possible forms of approved glossary terms for you to verify.
+- **[Local spellcheck](#fix-repeated-wording-and-check-spelling)** · Check up to 100 cues with the bundled US English dictionary or your own Hunspell dictionary. SubNyx skips approved glossary words and names you exclude.
+- **[Find word forms](#fix-repeated-wording-and-check-spelling)** · In 12 source languages, SubNyx suggests possible forms of approved glossary terms for you to verify.
 - **[Approve terms while editing](#glossary-series-memory-and-translation-memory)** · Compare proposed names and terms with the translation and approve or reject each suggestion in the editor.
 - **[Edit subtitle tags](#review-two-files-without-video)** · Use Text only to adjust ASS positioning or ruby pronunciation guides. Live Review protects hidden formatting while you edit.
 - **[Standalone review page](#review-two-files-without-video)** · Launch the local editor from the command line with an original, its translation and an optional review CSV.
@@ -69,9 +71,9 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 
 - **[Choose how much dialogue to share](#how-smart-context-works)** · Nearby adds up to three cues per side. Full extends Smart when space allows. None still permits notes, terminology and speaker hints.
 - **[Context budget and usage](#how-smart-context-works)** · Allow 100–20,000 estimated tokens per request for context. Matching terms take priority. Check how many earlier translations fit or were left out.
-- **[Speaker names in subtitle files](#cast-lists-and-speaker-labels)** · Nyx reads names from the Name or Actor field in ASS and SSA files and from WebVTT voice tags.
+- **[Speaker names in subtitle files](#cast-lists-and-speaker-labels)** · SubNyx reads names from the Name or Actor field in ASS and SSA files and from WebVTT voice tags.
 - **[Known speakers in SRT](#cast-lists-and-speaker-labels)** · Confirm which names in square brackets to separate from the start of single-speaker dialogue, or leave the field blank to keep them.
-- **[Dialogue turns in one cue](#who-speaks-and-who-is-listening)** · Nyx counts lines that start with a dash to tell compatible models how many dialogue turns a cue may contain.
+- **[Dialogue turns in one cue](#who-speaks-and-who-is-listening)** · SubNyx counts lines that start with a dash to tell compatible models how many dialogue turns a cue may contain.
 - **[Clues about the listener](#who-speaks-and-who-is-listening)** · For some English replies translated into Arabic, a speaker change and a title used in direct address can help identify the listener.
 
 </details>
@@ -80,13 +82,13 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 <summary><strong>Cast and projects</strong></summary>
 
 - **[Build a cast list locally](#build-a-cast-list-from-subtitles)** · Collect recurring capitalized names from a subtitle file on your computer. Each character’s gender stays unknown until you specify it.
-- **[AI suggestions for the cast](#build-a-cast-list-from-subtitles)** · Set a spending limit and authorize Nyx to send selected lines to OpenRouter for suggestions about each character’s gender. Review them before use.
+- **[AI suggestions for the cast](#build-a-cast-list-from-subtitles)** · Set a spending limit and authorize SubNyx to send selected lines to OpenRouter for suggestions about each character’s gender. Review them before use.
 - **[Preview cast changes](#cast-lists-and-speaker-labels)** · Check additions, edits, removals and aliases shared by several characters before replacing the project cast list.
 - **[Gender hints for each line](#cast-lists-and-speaker-labels)** · For supported target languages, a matching name or alias can tell the model the gender of a speaker or someone mentioned in the dialogue.
 - **[Cast for the current scene](#cast-lists-and-speaker-labels)** · Include known characters who speak or are mentioned in the batch or within two cues on either side.
 - **[Portable series projects](#keep-a-series-consistent)** · Keep terminology, notes and episode history in a `.nyx-project` folder. Change the languages, style or output for one job without replacing project defaults.
 - **[Manage project folders](#manage-and-recover-a-project)** · Duplicate, move, archive or restore a project. Marking it deleted leaves your media and translated files in place.
-- **[Project checks and recovery](#manage-and-recover-a-project)** · Project Doctor checks for missing files and damaged databases. Nyx can restore unreadable settings, cast or glossary files from valid backups.
+- **[Project checks and recovery](#manage-and-recover-a-project)** · Project Doctor checks for missing files and damaged databases. SubNyx can restore unreadable settings, cast or glossary files from valid backups.
 
 </details>
 
@@ -108,10 +110,10 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 <details>
 <summary><strong>Translation memory and season checks</strong></summary>
 
-- **[Reuse approved dialogue](#reuse-a-line-or-compare-similar-wording)** · Nyx can reuse an approved translation automatically when the normalized source text, language pair and surrounding context match.
-- **[Repeated dialogue in one scene](#reuse-a-line-or-compare-similar-wording)** · Nyx can translate a repeated line just once when the surrounding dialogue, speakers and other clues match.
+- **[Reuse approved dialogue](#reuse-a-line-or-compare-similar-wording)** · SubNyx can reuse an approved translation automatically when the normalized source text, language pair and surrounding context match.
+- **[Repeated dialogue in one scene](#reuse-a-line-or-compare-similar-wording)** · SubNyx can translate a repeated line just once when the surrounding dialogue, speakers and other clues match.
 - **[Compare similar phrases](#reuse-a-line-or-compare-similar-wording)** · Check similarity scores and differences in numbers, capitalization or English negation before copying an approved translation.
-- **[Local translation memory](#reuse-a-line-or-compare-similar-wording)** · Choose a new or existing SQLite file and review the translations Nyx saves as proposals before approving them for reuse.
+- **[Local translation memory](#reuse-a-line-or-compare-similar-wording)** · Choose a new or existing SQLite file and review the translations SubNyx saves as proposals before approving them for reuse.
 - **[Correct a saved translation](#reuse-a-line-or-compare-similar-wording)** · Editing the translation preserves its context. Changing the wording of the source or the language pair leaves the entry available only as a suggestion.
 - **[Faster memory searches](#reuse-a-line-or-compare-similar-wording)** · Build or refresh a local index to speed up searches in large translation memories without changing approved entries.
 - **[Build a season glossary](#check-a-season-for-inconsistencies)** · Set a minimum episode count for recurring names and phrases. Translate selected terms and save them to series memory or export the draft as JSON.
@@ -119,25 +121,25 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Update the series cast](#share-terminology-across-episodes)** · See how many names a project cast will add or update before merging it. Import or export cast lists as JSON or CSV.
 - **[Series glossary files](#share-terminology-across-episodes)** · Preview counts of new and changed terms before import, or export approved terms by language pair as JSON.
 - **[Older series terms](#share-terminology-across-episodes)** · Copy terms saved without language labels to a chosen language pair while keeping its existing approvals.
-- **[Resolve season warnings](#check-a-season-for-inconsistencies)** · Search by episode, cue or wording. Accept a variant, dismiss a warning or correct a separate copy after Nyx verifies the files are unchanged.
+- **[Resolve season warnings](#check-a-season-for-inconsistencies)** · Search by episode, cue or wording. Accept a variant, dismiss a warning or correct a separate copy after SubNyx verifies the files are unchanged.
 
 </details>
 
 <details>
 <summary><strong>Formatting, names and language</strong></summary>
 
-- **[Protect tags and line breaks](#how-nyx-protects-subtitle-formatting)** · Nyx substitutes temporary markers for protected tags and breaks, then checks their order when rebuilding each cue.
-- **[Preserve WebVTT structure](#how-nyx-protects-subtitle-formatting)** · Translate visible text while keeping cue identifiers, timing settings, voice tags, style blocks and notes.
-- **[ASS drawings](#how-nyx-protects-subtitle-formatting)** · Nyx preserves vector drawings. If an event mixes drawing commands with dialogue, Nyx leaves it untranslated and warns you.
-- **[Inline emphasis](#italics-and-other-inline-styles)** · Nyx removes safe inline bold, italics, underline and strikethrough by default. Keep them or let Nyx decide by script.
-- **[Match emphasis to the translation](#italics-and-other-inline-styles)** · Compatible models can translate eligible sentences as a whole. Nyx restores emphasis where it can identify the translated phrase unambiguously.
+- **[Protect tags and line breaks](#how-subnyx-protects-subtitle-formatting)** · SubNyx substitutes temporary markers for protected tags and breaks, then checks their order when rebuilding each cue.
+- **[Preserve WebVTT structure](#how-subnyx-protects-subtitle-formatting)** · Translate visible text while keeping cue identifiers, timing settings, voice tags, style blocks and notes.
+- **[ASS drawings](#how-subnyx-protects-subtitle-formatting)** · SubNyx preserves vector drawings. If an event mixes drawing commands with dialogue, SubNyx leaves it untranslated and warns you.
+- **[Inline emphasis](#italics-and-other-inline-styles)** · SubNyx removes safe inline bold, italics, underline and strikethrough by default. Keep them or let SubNyx decide by script.
+- **[Match emphasis to the translation](#italics-and-other-inline-styles)** · Compatible models can translate eligible sentences as a whole. SubNyx restores emphasis where it can identify the translated phrase unambiguously.
 - **[Format character names](#names-text-direction-and-credits)** · Add quotes or parentheses to approved or AI-detected names, or leave names unmarked. Compatible models default to parentheses, direct machine translation to no formatting.
 - **[Tone and forms of address](#tone-formality-and-arabic-agreement)** · Choose Natural, Formal, Anime or Literal. Where supported, request formal or familiar address or let the model judge each scene.
 - **[Language profiles](#tone-formality-and-arabic-agreement)** · Use automatic guidance for Arabic, German, French, Spanish, Russian or Hebrew, or select the Universal profile.
 - **[Arabic gender agreement](#tone-formality-and-arabic-agreement)** · For English to Arabic with compatible models, use context, request a recheck of doubtful lines or prefer masculine forms when evidence is unclear.
-- **[Right-to-left text and hidden marks](#names-text-direction-and-credits)** · Nyx removes direction overrides, preserves joining controls and adds direction marks for right-to-left text. Compatible ASS players can choose direction per line.
-- **[Arabic, Persian and Urdu punctuation](#names-text-direction-and-credits)** · Nyx adjusts punctuation in these languages while preserving numeric separators and English-only lines.
-- **[Nyx credit line](#names-text-direction-and-credits)** · Keep the three-second opening credit, write your own or turn it off to preserve the original cue count.
+- **[Right-to-left text and hidden marks](#names-text-direction-and-credits)** · SubNyx removes direction overrides, preserves joining controls and adds direction marks for right-to-left text. Compatible ASS players can choose direction per line.
+- **[Arabic, Persian and Urdu punctuation](#names-text-direction-and-credits)** · SubNyx adjusts punctuation in these languages while preserving numeric separators and English-only lines.
+- **[SubNyx credit line](#names-text-direction-and-credits)** · Keep the three-second opening credit, write your own or turn it off to preserve the original cue count.
 
 </details>
 
@@ -147,33 +149,33 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Check strictness](#check-the-translation-before-delivery)** · Choose Relaxed, Normal or Professional for local checks independently of the translation quality preset.
 - **[Numbers and dialogue turns](#check-the-translation-before-delivery)** · Local checks flag changes in numbers, unmatched brackets and exchanges where two speakers may have merged into one.
 - **[Untranslated passages](#check-the-translation-before-delivery)** · Spot words that may still be in the source language and unexpected writing systems in the translation.
-- **[Unexpected model replies](#check-the-translation-before-delivery)** · Nyx checks for assistant commentary, error messages, stray JSON and suspiciously identical translations of different lines.
+- **[Unexpected model replies](#check-the-translation-before-delivery)** · SubNyx checks for assistant commentary, error messages, stray JSON and suspiciously identical translations of different lines.
 - **[Reading limits and line balance](#check-the-translation-before-delivery)** · Set reading speed, duration and line limits, and flag uneven lines or translations that grow too long compared with the source.
-- **[Balance line breaks](#check-the-translation-before-delivery)** · Let Nyx redistribute words across two lines where safe while preserving the cue’s timing and style.
-- **[Misplaced breaks](#check-the-translation-before-delivery)** · Nyx flags lines left empty or reduced to punctuation and can repair misplaced breaks in simple two-line SRT dialogue.
-- **[Netflix Arabic checks](#check-arabic-dialogue-in-context)** · Flag dialogue that exceeds reading limits or breaks punctuation and speaker formatting rules. Nyx skips recognized signs, songs and titles.
-- **[Shorten Arabic dialogue](#check-arabic-dialogue-in-context)** · With Netflix Arabic checks on, request one shorter version per long cue. Nyx checks names, numbers, negation and forms of address before accepting.
+- **[Balance line breaks](#check-the-translation-before-delivery)** · Let SubNyx redistribute words across two lines where safe while preserving the cue’s timing and style.
+- **[Misplaced breaks](#check-the-translation-before-delivery)** · SubNyx flags lines left empty or reduced to punctuation and can repair misplaced breaks in simple two-line SRT dialogue.
+- **[Netflix Arabic checks](#check-arabic-dialogue-in-context)** · Flag dialogue that exceeds reading limits or breaks punctuation and speaker formatting rules. SubNyx skips recognized signs, songs and titles.
+- **[Shorten Arabic dialogue](#check-arabic-dialogue-in-context)** · With Netflix Arabic checks on, request one shorter version per long cue. SubNyx checks names, numbers, negation and forms of address before accepting.
 - **[Arabic names and forms of address](#check-arabic-dialogue-in-context)** · Local English-to-Arabic checks flag possibly missing names and conflicting titles, gender or dual forms without rewriting the draft.
-- **[Final subtitle check](#how-nyx-protects-subtitle-formatting)** · Nyx rechecks the text and cue structure after changes such as formatting names or adding a credit.
+- **[Final subtitle check](#how-subnyx-protects-subtitle-formatting)** · SubNyx rechecks the text and cue structure after changes such as formatting names or adding a credit.
 
 </details>
 
 <details>
 <summary><strong>Revisions and second opinions</strong></summary>
 
-- **[Selective revisions](#choose-a-reviewer-or-check-an-existing-draft)** · Refined and Best quality can automatically revise flagged lines before saving. Nyx keeps the draft if a revision drops protected details.
-- **[Separate reviewer](#choose-a-reviewer-or-check-an-existing-draft)** · Choose a different service or model for selective revisions. Nyx needs your explicit consent to send it the original and draft.
-- **[Limit selective revisions](#choose-a-reviewer-or-check-an-existing-draft)** · Cap the total number of cue reviews, including stricter rechecks. Nyx remembers usage when you resume.
-- **[Best quality second opinion](#fast-balanced-refined-and-best-quality)** · After saving, experimental Best quality sends higher-risk cues to OpenRouter for paid review. If Nyx cannot determine the source language, it sends every eligible cue.
+- **[Selective revisions](#choose-a-reviewer-or-check-an-existing-draft)** · Refined and Best quality can automatically revise flagged lines before saving. SubNyx keeps the draft if a revision drops protected details.
+- **[Separate reviewer](#choose-a-reviewer-or-check-an-existing-draft)** · Choose a different service or model for selective revisions. SubNyx needs your explicit consent to send it the original and draft.
+- **[Limit selective revisions](#choose-a-reviewer-or-check-an-existing-draft)** · Cap the total number of cue reviews, including stricter rechecks. SubNyx remembers usage when you resume.
+- **[Best quality second opinion](#fast-balanced-refined-and-best-quality)** · After saving, experimental Best quality sends higher-risk cues to OpenRouter for paid review. If SubNyx cannot determine the source language, it sends every eligible cue.
 - **[Full review](#fast-balanced-refined-and-best-quality)** · Request a paid OpenRouter opinion on every eligible cue with any preset. With Best quality, you get one enhanced review.
 - **[Second opinion model](#fast-balanced-refined-and-best-quality)** · Choose an OpenRouter reviewer for Best quality or Full review. For Best quality, you can also set reasoning effort in the configuration file.
 - **[Review an existing draft](#choose-a-reviewer-or-check-an-existing-draft)** · Send flagged cues, a range or all eligible cues to OpenRouter for paid review with nearby source dialogue.
 - **[Review budget and usage](#choose-a-reviewer-or-check-an-existing-draft)** · Set a request limit and an estimated token allowance for each file pair. Usage carries over between sessions. Stop after the current request if needed.
 - **[Resume a blocked review](#choose-a-reviewer-or-check-an-existing-draft)** · Recheck a stored reply locally or clear a rejection after fixing a credit, sign-in or rate limit issue. Neither action resends the text.
-- **[Review with your own agent](#decide-which-suggestions-to-keep)** · Copy up to ten original cues and their translations to your agent, then paste its JSON reply into Nyx for validation.
+- **[Review with your own agent](#decide-which-suggestions-to-keep)** · Copy up to ten original cues and their translations to your agent, then paste its JSON reply into SubNyx for validation.
 - **[Review suggestions during playback](#decide-which-suggestions-to-keep)** · Pause to compare a suggestion with the scene, jump to the next unresolved cue or preview the approved copy.
 - **[Linked corrections](#decide-which-suggestions-to-keep)** · When a suggestion moves words between cues, accept or reject the related changes together to avoid losing or repeating a phrase.
-- **[Uncertain suggestions](#decide-which-suggestions-to-keep)** · Inspect cues where the reviewer lacked clear evidence of an error. Nyx keeps the draft for those cues.
+- **[Uncertain suggestions](#decide-which-suggestions-to-keep)** · Inspect cues where the reviewer lacked clear evidence of an error. SubNyx keeps the draft for those cues.
 - **[Save review decisions](#decide-which-suggestions-to-keep)** · Read each explanation and accept or reject the suggested edit. Reopen the same files to resume and save accepted changes in a separate subtitle file.
 
 </details>
@@ -181,14 +183,14 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 <details>
 <summary><strong>Files, video tracks and OCR</strong></summary>
 
-- **[Input checks](#start-with-a-file-or-a-season)** · Nyx flags damaged characters and stray text, and stops before translation if it finds invalid time ranges.
+- **[Input checks](#start-with-a-file-or-a-season)** · SubNyx flags damaged characters and stray text, and stops before translation if it finds invalid time ranges.
 - **[Encoding preview](#choose-a-track-and-read-picture-subtitles)** · Compare up to three samples of garbled text before choosing an encoding such as Windows-1256 for Arabic.
 - **[Check the source language](#start-with-a-file-or-a-season)** · Compare track labels with local dialogue samples and override an incorrect language guess.
-- **[Find the dialogue track](#choose-a-track-and-read-picture-subtitles)** · See why Nyx prefers a full dialogue track over signs, inspect languages and formats, or select a track by number.
+- **[Find the dialogue track](#choose-a-track-and-read-picture-subtitles)** · See why SubNyx prefers a full dialogue track over signs, inspect languages and formats, or select a track by number.
 - **[MP4 and MOV text tracks](#protect-existing-subtitles)** · Extract a timed SRT from a `mov_text` track without changing the video.
-- **[OCR for difficult images](#choose-a-track-and-read-picture-subtitles)** · Choose from 13 OCR languages and scripts, including Arabic and both Chinese scripts. Nyx can retry unclear images with different contrast and layout settings.
+- **[OCR for difficult images](#choose-a-track-and-read-picture-subtitles)** · Choose from 13 OCR languages and scripts, including Arabic and both Chinese scripts. SubNyx can retry unclear images with different contrast and layout settings.
 - **[Verify OCR against the picture](#choose-a-track-and-read-picture-subtitles)** · Jump to uncertain readings during playback. Compare the original image and correct blank lines or missing end times in the SRT.
-- **[Reuse recognized text](#choose-a-track-and-read-picture-subtitles)** · Nyx stores OCR results separately so a different translation can reuse the same recognized text.
+- **[Reuse recognized text](#choose-a-track-and-read-picture-subtitles)** · SubNyx stores OCR results separately so a different translation can reuse the same recognized text.
 
 </details>
 
@@ -196,7 +198,7 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 <summary><strong>Seasons, languages and output</strong></summary>
 
 - **[Choose one source per episode](#folder-filters-and-multilingual-output)** · Scan subfolders, including TS and M2TS files. Check each episode’s track or subtitle file and select those ready to translate.
-- **[Skip translated episodes](#folder-filters-and-multilingual-output)** · Skip only verified Nyx outputs, skip any valid matching subtitle or translate again.
+- **[Skip translated episodes](#folder-filters-and-multilingual-output)** · Skip only verified SubNyx outputs, skip any valid matching subtitle or translate again.
 - **[Multiple target languages](#folder-filters-and-multilingual-output)** · Use a separate translation pass and output file per language, including supported language codes missing from the menu.
 - **[Bilingual subtitles](#folder-filters-and-multilingual-output)** · Show the original line above its translation in the same subtitle file without another translation request.
 - **[Never overwrite](#protect-existing-subtitles)** · Keep the source intact and save a numbered copy beside it if the language-specific filename is already taken.
@@ -210,9 +212,9 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Direct translation services](#choose-a-translation-service)** · Connect DeepL, Google Cloud Translation, Azure or LibreTranslate. Supported languages and context controls vary by service.
 - **[Online translation without a key](#choose-a-translation-service)** · Use unofficial Google Translate with MyMemory as a fallback where available, or choose one service explicitly.
 - **[Offline translation](#choose-a-translation-service)** · Use an installed Argos language pair, Ollama or a local server. Check that optional reviewers and backups stay local too.
-- **[Translate through an agent session](#use-nyx-with-an-ai-agent)** · A signed-in Codex, Hermes or Claude Code session translates batches using its own quota while Nyx checks and rebuilds the file.
+- **[Translate through an agent session](#use-subnyx-with-an-ai-agent)** · A signed-in Codex, Hermes or Claude Code session translates batches using its own quota while SubNyx checks and rebuilds the file.
 - **[Check a provider before a full episode](#check-a-provider-before-translating)** · Distinguish saved settings, a current connection and a past translation test. An optional three-cue test can use quota.
-- **[Credential storage](#check-a-provider-before-translating)** · Keep a key for one Nyx session or save it in the operating system’s credential vault where available.
+- **[Credential storage](#check-a-provider-before-translating)** · Keep a key for one SubNyx session or save it in the operating system’s credential vault where available.
 - **[OpenRouter host selection](#check-a-provider-before-translating)** · Order hosts, allow or block host switching and prioritize price, response time or output speed.
 - **[Reasoning effort](#check-a-provider-before-translating)** · Choose a reasoning level for supported OpenRouter models and account for extra time and token use.
 
@@ -233,9 +235,9 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 <details>
 <summary><strong>Reply checks, retries and backup translators</strong></summary>
 
-- **[Reject unexpected cue IDs](#how-a-subtitle-becomes-a-translation)** · If a reply contains an unknown ID, Nyx can detect it before rebuilding the file instead of assigning text by position.
-- **[Recover from a failed batch](#when-a-reply-skips-a-line)** · Nyx can explain the error on retry or split a failed request. Unresolved lines can keep the original text and a warning.
-- **[Automatic backoff](#when-a-job-goes-wrong)** · When a supported service limits requests, Nyx waits, reduces concurrency and gradually increases it as requests succeed.
+- **[Reject unexpected cue IDs](#how-a-subtitle-becomes-a-translation)** · If a reply contains an unknown ID, SubNyx can detect it before rebuilding the file instead of assigning text by position.
+- **[Recover from a failed batch](#when-a-reply-skips-a-line)** · SubNyx can explain the error on retry or split a failed request. Unresolved lines can keep the original text and a warning.
+- **[Automatic backoff](#when-a-job-goes-wrong)** · When a supported service limits requests, SubNyx waits, reduces concurrency and gradually increases it as requests succeed.
 - **[Backup translators](#compare-translators-and-choose-backups)** · Set the order of fallback services and check which provider actually received the dialogue if the first one failed.
 
 </details>
@@ -247,9 +249,9 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Stop safely or force a stop](#job-history-reports-and-benchmarks)** · Pause and resume a running job, let the current request finish before stopping or force a stop if it stalls.
 - **[Retry counts](#when-a-reply-skips-a-line)** · See separate counts for network retries, repeated batches and batch splits in job details when available.
 - **[Find a previous result](#job-history-reports-and-benchmarks)** · Search jobs by filename or status, inspect each episode’s output path and archive or restore finished jobs.
-- **[Check interrupted jobs on restart](#resume-a-season-or-retry-selected-files)** · When Nyx reopens, it looks for saved results without automatically resending translation requests.
+- **[Check interrupted jobs on restart](#resume-a-season-or-retry-selected-files)** · When SubNyx reopens, it looks for saved results without automatically resending translation requests.
 - **[Resume by language](#when-a-job-goes-wrong)** · With checkpoints enabled, resume each target language from compatible progress saved for the same input and settings.
-- **[Retry an interrupted job](#resume-a-season-or-retry-selected-files)** · When you choose Retry, Nyx checks which completed translations it can safely reuse before sending more work.
+- **[Retry an interrupted job](#resume-a-season-or-retry-selected-files)** · When you choose Retry, SubNyx checks which completed translations it can safely reuse before sending more work.
 - **[Resume a season or retry selected files](#resume-a-season-or-retry-selected-files)** · Use the previous run ID for unfinished episodes or retry only selected files that failed or needed OCR.
 - **[Repeat a completed job](#resume-a-season-or-retry-selected-files)** · Start a separate translation using the completed job’s original output settings.
 - **[Recover a failed save](#when-a-job-goes-wrong)** · After a failed single-file save, check the recovered copy against the episode and track before saving it without retranslating.
@@ -262,8 +264,8 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Cue and job reports](#job-history-reports-and-benchmarks)** · Export timing, source, translation and warning severity by cue in CSV, or save a JSON job summary with file paths and languages.
 - **[Folder reports](#job-history-reports-and-benchmarks)** · Filter an HTML report by status or open the accompanying jobs CSV to compare results across files.
 - **[Report and progress folders](#job-history-reports-and-benchmarks)** · Choose separate locations for reports and progress files while keeping translations beside the originals.
-- **[Terminal menu and scripting](#use-nyx-with-an-ai-agent)** · Use numbered prompts for one file or video track, or script repeatable translations across folders with the CLI.
-- **[JSON and MCP automation](#use-nyx-with-an-ai-agent)** · Let an agent inspect files, estimate, start jobs, monitor progress and retrieve reports through structured commands or 23 MCP tools.
+- **[Terminal menu and scripting](#use-subnyx-with-an-ai-agent)** · Use numbered prompts for one file or video track, or script repeatable translations across folders with the CLI.
+- **[JSON and MCP automation](#use-subnyx-with-an-ai-agent)** · Let an agent inspect files, estimate, start jobs, monitor progress and retrieve reports through structured commands or 23 MCP tools.
 - **[Track automated jobs](#reconnect-to-an-automated-job)** · Reuse the same submission key for an identical start request and reconnect by job ID after a disconnect.
 - **[Preview edits from an agent](#reconnect-to-an-automated-job)** · Inspect matches first, then use the returned preview ID to apply the change to a separate file.
 - **[Benchmark saved corrections](#job-history-reports-and-benchmarks)** · Compare results against your own correction records with the benchmark CLI and reuse cached judgments.
@@ -276,11 +278,11 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 - **[Ten interface languages](#more-help)** · Switch languages without changing translation settings, with right-to-left layouts for Arabic and Persian.
 - **[Keyboard navigation](#more-help)** · Skip to the main content, move between controls by keyboard and read errors in a text summary.
 - **[Searchable help](#more-help)** · Find a feature in Help and jump to its control when it is available.
-- **[Windows setup and repair](#install)** · Set up Python, media tools and English OCR together. Rerun setup to repair Nyx or uninstall while keeping preferences and history by default.
+- **[Windows setup and repair](#install)** · Set up Python, media tools and English OCR together. Rerun setup to repair SubNyx or uninstall while keeping preferences and history by default.
 - **[Check and repair dependencies](#settings-tools-and-support)** · Identify missing tools such as FFmpeg or MKVToolNix, install them where supported or see commands for your system.
 - **[Prepare OCR for offline work](#settings-tools-and-support)** · Download verified language files before going offline. Manage the Windows OCR installation separately.
 - **[Transfer job defaults](#settings-tools-and-support)** · Override preferences for one job or move them to another computer as JSON without transferring or replacing saved keys.
-- **[Settings recovery](#settings-tools-and-support)** · Nyx can upgrade older settings and restore a valid backup if the current file becomes unreadable.
+- **[Settings recovery](#settings-tools-and-support)** · SubNyx can upgrade older settings and restore a valid backup if the current file becomes unreadable.
 - **[Storage and history cleanup](#settings-tools-and-support)** · Inspect disk usage, clear eligible caches, old logs and temporary files, and trim job history without deleting finished subtitles.
 - **[Trace a failure without sending dialogue](#trace-a-failed-job)** · Use a support ID to find local log entries. Preview a support ZIP that excludes subtitle text and keys.
 
@@ -288,13 +290,17 @@ Nyx keeps the timing, styles and positions on your computer. It gives each line 
 
 </details>
 
-[How translation works](#how-a-subtitle-becomes-a-translation) · [Install Nyx](#install)
+[How translation works](#how-a-subtitle-becomes-a-translation) · [Install SubNyx](#install)
 
 ## Live Review
 
 **Watch the episode and fix a line as soon as you spot a mistake.** Open the video, choose the translation under **Subtitle to edit** and the original under **Compare with**. The player, original line and editable translation share one view.
 
-https://github.com/user-attachments/assets/52649e0c-0ee8-4e84-befd-06bd055114e1
+[Watch or download the Live Review walkthrough (MP4)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
+
+[![Watch SubNyx jump to a line, compare English and Arabic, edit the translation and save a copy](assets/nyx/subnyx-review.jpg)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
+
+**Reviewing an episode.** The original screenshot below shows the earlier Nyx branding.
 
 ![The player at 06:45.750, cue 125 selected in the list, the English original and editable Arabic translation](assets/nyx/live-review.png)
 
@@ -302,9 +308,9 @@ https://github.com/user-attachments/assets/52649e0c-0ee8-4e84-befd-06bd055114e1
 
 ### Video playback and track matching
 
-Choose from embedded tracks and matching subtitles beside the video, or use **Add subtitle** to open a separate file. If one track splits a sentence into two lines, its cue numbers can drift away from the other track. Nyx uses timing to pair the two sides. A dash means there is no reliable match. Check the track and timing before editing.
+Choose from embedded tracks and matching subtitles beside the video, or use **Add subtitle** to open a separate file. If one track splits a sentence into two lines, its cue numbers can drift away from the other track. SubNyx uses timing to pair the two sides. A dash means there is no reliable match. Check the track and timing before editing.
 
-Nyx can prepare a temporary playback copy locally when the browser needs one. ASS and SSA use libass to display styled text. Missing fonts can change how it looks. Overlapping SRT and WebVTT lines stack as plain text.
+SubNyx can prepare a temporary playback copy locally when the browser needs one. ASS and SSA use libass to display styled text. Missing fonts can change how it looks. Overlapping SRT and WebVTT lines stack as plain text.
 
 ### Follow playback or jump to a line
 
@@ -312,7 +318,7 @@ With **Auto-scroll** on, the list follows the video and keeps the current cue in
 
 ### Apply an edit and save a copy
 
-Correct the translation and click **Apply edit**. The player shows the change immediately and Nyx stores a local recovery draft. Replay the line or use **Undo** and **Redo**. Choose **Save subtitle** to write a separate `.reviewed` file, or **Save all edited** for several tracks. The original subtitle and video stay unchanged.
+Correct the translation and click **Apply edit**. The player shows the change immediately and SubNyx stores a local recovery draft. Replay the line or use **Undo** and **Redo**. Choose **Save subtitle** to write a separate `.reviewed` file, or **Save all edited** for several tracks. The original subtitle and video stay unchanged.
 
 ### Recover a review draft
 
@@ -334,7 +340,7 @@ In *Detective Conan* episode 1223, Ran realizes she left her phone in the room. 
 
 ![Ran’s line “Oh, no! I left my phone in the room!” becomes “أوه، لا! تركت هاتفي في الغرفة!” at the same time with the same ASS style.](assets/nyx/parse-en.svg)
 
-The model gets Ran’s line, her speaker label and the ID `312`. Nyx uses that ID to put the Arabic translation back into the same timed event with its original `DCMain` style. With **Smart** enabled, the request can also include nearby lines. Some cues need protected formatting markers.
+The model gets Ran’s line, her speaker label and the ID `312`. SubNyx uses that ID to put the Arabic translation back into the same timed event with its original `DCMain` style. With **Smart** enabled, the request can also include nearby lines. Some cues need protected formatting markers.
 
 <details>
 <summary>See the exact model input for this line</summary>
@@ -359,13 +365,13 @@ for example in this episode, character reads a letter aloud. Three subtitles sit
 
 ![Arabic track on the same frame with the company at the upper left, محامٍ beside the Japanese text and the blue name beneath the signature](assets/nyx/conan-letter-ar.png)
 
-Look at **ATTORNEY** and **محامٍ**. The shorter Arabic word ends at the same point beside the Japanese text. The name below the signature keeps its blue color and tilt. Nyx preserves each label’s position and style separately from the dialogue.
+Look at **ATTORNEY** and **محامٍ**. The shorter Arabic word ends at the same point beside the Japanese text. The name below the signature keeps its blue color and tilt. SubNyx preserves each label’s position and style separately from the dialogue.
 
-### How Nyx protects subtitle formatting
+### How SubNyx protects subtitle formatting
 
-Nyx keeps file structure locally. For example, a WebVTT track can have cue identifiers, voice tags, styles and notes. The translator works on the dialogue. When a tag or line break must travel with a sentence, Nyx can substitute a marker and check where it comes back. A missing marker is a formatting problem even if the words read well.
+SubNyx keeps file structure locally. For example, a WebVTT track can have cue identifiers, voice tags, styles and notes. The translator works on the dialogue. When a tag or line break must travel with a sentence, SubNyx can substitute a marker and check where it comes back. A missing marker is a formatting problem even if the words read well.
 
-An ASS drawing can contain coordinates instead of words. Nyx preserves the drawing and warns about mixed events that may still contain untranslated dialogue. Check the final result in a player with the intended fonts.
+An ASS drawing can contain coordinates instead of words. SubNyx preserves the drawing and warns about mixed events that may still contain untranslated dialogue. Check the final result in a player with the intended fonts.
 
 ### Italics and other inline styles
 
@@ -373,9 +379,9 @@ Under **Advanced settings → Style and wording**, **Remove** is the fresh-insta
 
 ### Names, text direction and credits
 
-Under **Style and wording**, choose how character names appear. Ask a compatible model to use parentheses or quotes, format only approved names locally or turn wrapping off. For right-to-left subtitles, check automatic ASS direction and punctuation in a player. The three-second opening credit is optional. Disable it to keep the original event count.
+Under **Style and wording**, choose how character names appear. Ask a compatible model to use parentheses or quotes, format only approved names locally or turn wrapping off. For right-to-left subtitles, check automatic ASS direction and punctuation in a player. The optional three-second opening credit reads `Translated by SubNyx` by default. You can customize the wording. To keep the original event count, disable the credit.
 
-In ASS/SSA, Nyx sets only the new opening credit to 70% of the font size in the `Default` style. Shared styles stay unchanged. In WebVTT, the credit appears at 70% of the usual size in players that support cue styling. SRT credits are unchanged.
+In ASS/SSA, SubNyx sets only the new opening credit to 70% of the font size in the `Default` style. Shared styles stay unchanged. In WebVTT, the credit appears at 70% of the usual size in players that support cue styling. SRT credit styling is unchanged.
 
 ## How Smart context works
 
@@ -390,10 +396,10 @@ Open **Advanced settings → Context and memory → Context the translator sees*
 
 Provider and job settings can lower these limits. Free takes dialogue only. DeepL has a separate Nearby option for adjacent source dialogue. Neither uses Smart history or cast instructions.
 
-**How Smart fills a request.** The first batch has no earlier translations. As Nyx accepts batches in order, it keeps recent pairs, favouring the latest occurrence of a repeated source line. These are working drafts. A human may still need to correct them.
+**How Smart fills a request.** The first batch has no earlier translations. As SubNyx accepts batches in order, it keeps recent pairs, favouring the latest occurrence of a repeated source line. These are working drafts. A human may still need to correct them.
 
-1. Nyx fits matching approved glossary terms first, then accounts for style, title and notes. Put essential facts first in **Notes for the translator** or a text file. Long notes may be shortened. If matching glossary terms alone overflow, increase **Context size limit** or reduce the batch size.
-2. Nyx reserves room for the most recent pair that fits, then adds nearby source cues, nearest first. At **200 tokens or less**, one nearby cue gets priority if it fits.
+1. SubNyx fits matching approved glossary terms first, then accounts for style, title and notes. Put essential facts first in **Notes for the translator** or a text file. Long notes may be shortened. If matching glossary terms alone overflow, increase **Context size limit** or reduce the batch size.
+2. SubNyx reserves room for the most recent pair that fits, then adds nearby source cues, nearest first. At **200 tokens or less**, one nearby cue gets priority if it fits.
 3. If you enabled summaries, up to three recent ones take priority over older pairs. Full tries one extra layer of source dialogue before older pairs and expands farther with any remaining room.
 
 The context allowance starts at **800 estimated tokens per request** and can be set from 100 to 20,000. A large allowance can repeat a lot of text across requests. Check **What is sent → Transfer details** before starting, especially if you enabled the title, genre and plot from a nearby `.nfo` file.
@@ -410,11 +416,11 @@ You supply these facts. Entering a title alone does not fetch a synopsis. Type t
 
 ### Read a synopsis from a local media file
 
-If Kodi or Jellyfin already saved a `.nfo` file beside your video, turn on **Read title, genre and plot** to use that file. This option starts off. Nyx reads the file locally. The selected details can then go to the translation service as context. Check **What is sent → Transfer details** before starting.
+If Kodi or Jellyfin already saved a `.nfo` file beside your video, turn on **Read title, genre and plot** to use that file. This option starts off. SubNyx reads the file locally. The selected details can then go to the translation service as context. Check **What is sent → Transfer details** before starting.
 
 ### Carry the story across batches
 
-With **Smart** or **Full**, turn on **Running story summary** to let a supported model return a short recap alongside the translated batch. As the episode progresses, Nyx can include up to three recent summaries if space allows. This works as translation proceeds. It adds tokens and a mistaken recap can influence later lines. Put confirmed facts in your notes.
+With **Smart** or **Full**, turn on **Running story summary** to let a supported model return a short recap alongside the translated batch. As the episode progresses, SubNyx can include up to three recent summaries if space allows. This works as translation proceeds. It adds tokens and a mistaken recap can influence later lines. Put confirmed facts in your notes.
 
 ## Keep a series consistent
 
@@ -432,7 +438,7 @@ In **Names and cast → Project cast list**, enter names and aliases or load a c
 
 *We entered Krai, Tino and Liz by hand for this file. Leave uncertain facts unknown.*
 
-Nyx can read speaker names from ASS and WebVTT. For SRT, enter only confirmed names under **Known speakers in this SRT**. Nyx can separate a confirmed leading speaker label from the dialogue. In the phone scene, `RAN` tells us who spoke. Identifying the listener takes other evidence. Leave the SRT field blank to keep labels in the dialogue.
+SubNyx can read speaker names from ASS and WebVTT. For SRT, enter only confirmed names under **Known speakers in this SRT**. SubNyx can separate a confirmed leading speaker label from the dialogue. In the phone scene, `RAN` tells us who spoke. Identifying the listener takes other evidence. Leave the SRT field blank to keep labels in the dialogue.
 
 For [supported target languages](docs/PROJECT_CAST.md), a cast match can supply gender information about a named person or speaker. Unknown entries supply no gender hint. The optional scene list includes matching people who speak or are named in the batch or within two cues of it.
 
@@ -442,7 +448,7 @@ Start with a local draft of recurring capitalized names. Check each candidate an
 
 ### Who speaks and who is listening
 
-Two dash-led lines in one cue can represent two speakers. Nyx can tell a compatible model how many dialogue turns it found. For some English exchanges translated into Arabic, a form of address followed by a speaker change also provides a clue about the listener. A cast match alone cannot establish who is being addressed.
+Two dash-led lines in one cue can represent two speakers. SubNyx can tell a compatible model how many dialogue turns it found. For some English exchanges translated into Arabic, a form of address followed by a speaker change also provides a clue about the listener. A cast match alone cannot establish who is being addressed.
 
 ### Glossary, series memory and translation memory
 
@@ -458,7 +464,7 @@ Use project terminology to preview CSV, JSON or TMX imports and decide which con
 
 ### Reuse a line or compare similar wording
 
-A short reply can mean different things in two scenes. Automatic memory reuse requires an approved entry, matching normalized source, language pair and surrounding context. Within a scene Nyx can also avoid translating an identical exchange twice when the relevant clues agree.
+A short reply can mean different things in two scenes. Automatic memory reuse requires an approved entry, matching normalized source, language pair and surrounding context. Within a scene SubNyx can also avoid translating an identical exchange twice when the relevant clues agree.
 
 For a near match, inspect differences in numbers, capitalization or negation before copying. A search index speeds up lookups in a large local SQLite memory. Changing the source or languages of a saved entry leaves it available as a suggestion only.
 
@@ -470,22 +476,22 @@ Use the same show name with **Series memory** enabled. Preview cast updates and 
 
 Use the local season term pass to collect recurring names and approve the spellings you want. After translation, run the consistency audit on the project to find missed terms or untranslated lines. Check the surrounding dialogue before applying corrections to separate copies.
 
-Filter by file or wording. If two spellings are intentional, record an accepted variant or dismiss the warning. For an actual mistake, check the flagged cue. Nyx verifies the audited files before writing a corrected copy.
+Filter by file or wording. If two spellings are intentional, record an accepted variant or dismiss the warning. For an actual mistake, check the flagged cue. SubNyx verifies the audited files before writing a corrected copy.
 
 ## Fast, Balanced, Refined and Best quality
 
-Start with **Translate → Quality → Balanced** for an episode. If you need a quick draft to spot missing dialogue after OCR, try **Fast**. The presets change how Nyx groups dialogue, what a compatible AI translator sees and how Nyx checks the draft.
+Start with **Translate → Quality → Balanced** for an episode. If you need a quick draft to spot missing dialogue after OCR, try **Fast**. The presets change how SubNyx groups dialogue, what a compatible AI translator sees and how SubNyx checks the draft.
 
 | Preset | Tokens per batch¹ | Context | Local checks | When to use it |
 | --- | ---: | --- | --- | --- |
 | **Fast** | 1,500 | None | Relaxed | First read of a long file. Larger batches can cut the number of requests and repeated instructions. |
 | **Balanced** | 900 | Smart | Normal | Everyday dialogue. A reply at the start of a batch can still draw on the question that came before it. |
-| **Refined** | 600 | Smart | Professional | A closer pass before editing. Nyx can ask for revisions to flagged cues and automatically keep revisions that pass its checks. Smaller batches and retries can cost more. |
-| **Best quality (experimental)** | 600 | Smart | Professional | You want to judge a second opinion. After Refined, Nyx saves the subtitle and sends selected higher-risk originals and drafts to an OpenRouter reviewer. |
+| **Refined** | 600 | Smart | Professional | A closer pass before editing. SubNyx can ask for revisions to flagged cues and automatically keep revisions that pass its checks. Smaller batches and retries can cost more. |
+| **Best quality (experimental)** | 600 | Smart | Professional | You want to judge a second opinion. After Refined, SubNyx saves the subtitle and sends selected higher-risk originals and drafts to an OpenRouter reviewer. |
 
 ¹ Approximate dialogue budget. Instructions, context and replies also count toward usage. The table shows preset defaults for models that accept instructions. Check the actual values when using a project or saved settings.
 
-**How much should the reviewer read?** Best expands to every eligible cue if Nyx cannot resolve the source language. **Quality checks → Full review** also selects every eligible cue. With Best you get one enhanced review of that set. With other presets you get a standard review. Both options require an OpenRouter key and can add charges even with a local translator. Choose a reviewer model or leave the field blank for the configured one. Open **Review** to accept or reject suggestions and save a separate copy. Extra review can still miss a change of speaker or a joke.
+**How much should the reviewer read?** Best expands to every eligible cue if SubNyx cannot resolve the source language. **Quality checks → Full review** also selects every eligible cue. With Best you get one enhanced review of that set. With other presets you get a standard review. Both options require an OpenRouter key and can add charges even with a local translator. Choose a reviewer model or leave the field blank for the configured one. Open **Review** to accept or reject suggestions and save a separate copy. Extra review can still miss a change of speaker or a joke.
 
 ![English to Arabic with OpenRouter and Balanced selected](assets/nyx/quality-en.png)
 
@@ -533,14 +539,14 @@ For existing drafts, review usage can carry over between sessions. Check the rem
 
 When a reviewer moves words between adjacent cues, accepting only half the correction could repeat a phrase or drop it entirely. Review linked changes together. Pause the scene to compare the draft, suggestion and reason. You can leave uncertain lines for later, reopen the same files and save your accepted changes in a new subtitle.
 
-To consult your own agent, copy a group of up to ten source and translated lines. Check where you are sending them. Paste the JSON reply back into Nyx for validation before deciding what to keep.
+To consult your own agent, copy a group of up to ten source and translated lines. Check where you are sending them. Paste the JSON reply back into SubNyx for validation before deciding what to keep.
 
 ## Start with a file or a season
 
 1. In **Translate**, choose **Subtitle file**, **Subtitle inside a video** or **Folder of files**. Pick the source and select **Check**. For an episode, verify that the chosen track contains the full dialogue. A forced track may contain only signs.
 2. Set the source and target languages. If a track is mislabeled, choose it explicitly. For picture subtitles, check local OCR and the language data first. A misread name can reach every later step.
 3. Choose a translator and a quality preset. Inspect the batch plan and the information that may leave the computer. For a planning run, select **Only estimate the cost, don't translate**. To translate, clear that option and start after checking the destination and cost.
-4. For a season, review the selected files, existing subtitles and skip reasons. Choose **Never overwrite** to preserve other copies. Watch each episode in **Jobs**. Afterward open the output path Nyx reports, especially if a numbered copy was needed.
+4. For a season, review the selected files, existing subtitles and skip reasons. Choose **Never overwrite** to preserve other copies. Watch each episode in **Jobs**. Afterward open the output path SubNyx reports, especially if a numbered copy was needed.
 
 ### Choose a track and read picture subtitles
 
@@ -548,17 +554,17 @@ Set **From** before choosing a video track. **Auto** looks for a matching langua
 
 For PGS or SUP, choose the language visible in the images. In **Live Review → With video**, select the picture track and choose **Run OCR**. Use **Next OCR issue** and **Inspect original bitmap** to check doubtful words. Fill blank cues, save the corrected SRT and use it as your translation source.
 
-For difficult images Nyx can retry with different contrast and layout settings. Choose the language printed on screen, including the correct Chinese script. Reuse saved OCR results for another translation, or use your corrected SRT to avoid repeating a recognition error.
+For difficult images SubNyx can retry with different contrast and layout settings. Choose the language printed on screen, including the correct Chinese script. Reuse saved OCR results for another translation, or use your corrected SRT to avoid repeating a recognition error.
 
 ### Folder filters and multilingual output
 
-Choose whether to include subfolders and when to skip existing translations. After scanning, filter by status to see why Nyx skipped an episode. Hiding a checked file keeps it selected. Return to **All statuses** to check the full selection.
+Choose whether to include subfolders and when to skip existing translations. After scanning, filter by status to see why SubNyx skipped an episode. Hiding a checked file keeps it selected. Return to **All statuses** to check the full selection.
 
 Set **Files at a time** to 1–4. OCR, shared translation memory and some providers require sequential processing. Enter codes such as `fr, ja` in **More target languages**. Each language adds a translation pass and a separate file. Under **Style and wording**, show the original above each translation without extra provider requests.
 
 ### Protect existing subtitles
 
-Nyx normally writes a UTF-8 subtitle beside the source, using the target language in the filename. A text subtitle keeps its format. Picture subtitles and extracted mov_text use SRT. With **Never overwrite**, look for a numbered copy if the planned filename is already taken. Check the path shown for each target before opening it.
+SubNyx normally writes a UTF-8 subtitle beside the source, using the target language in the filename. A text subtitle keeps its format. Picture subtitles and extracted mov_text use SRT. With **Never overwrite**, look for a numbered copy if the planned filename is already taken. Check the path shown for each target before opening it.
 
 ## Choose a translation service
 
@@ -584,7 +590,7 @@ Under **Translator, speed and cost**, list **Backup translators** separated by c
 
 ### Estimate costs and see what leaves your computer
 
-**A real estimate for 522 cues.** With English → Arabic, OpenRouter, Balanced and Smart, Nyx estimated **35 first-pass batches** for episode 15 of *Let This Grieving Soul Retire!*. No price was supplied, so Nyx left cost unknown. This screen was captured before dispatch. A different model, context, extra target or retry can change the total.
+**A real estimate for 522 cues.** With English → Arabic, OpenRouter, Balanced and Smart, SubNyx estimated **35 first-pass batches** for episode 15 of *Let This Grieving Soul Retire!*. No price was supplied, so SubNyx left cost unknown. This screen was captured before dispatch. A different model, context, extra target or retry can change the total.
 
 ![Local estimate of 35 batches for 522 cues. Price is unknown and only estimate is checked.](assets/nyx/estimate-en.png)
 
@@ -594,7 +600,7 @@ For custom pricing, enter separate rates per million input and output tokens. Af
 
 ## When a job goes wrong
 
-| What happened | What Nyx does | What to check next |
+| What happened | What SubNyx does | What to check next |
 | --- | --- | --- |
 | One translation is missing | Keeps valid answers where possible and targets the missing IDs. A failed batch can be split. | Check unresolved cues and retry counts. Repeated calls can cost money. |
 | A service throttled requests | Supported routes respect retry delays and reduce concurrency. | Check quota and enabled backups before trying again. A backup can be another recipient. |
@@ -607,13 +613,13 @@ For custom pricing, enter separate rates per million input and output tokens. Af
 
 ### When a reply skips a line
 
-If a batch comes back with a gap, the remaining answers still carry their own IDs. Nyx can keep valid answers, ask for the missing IDs and split a failing request into smaller groups. It also checks for unexpected IDs, damaged markers and stray model commentary. Inspect unresolved lines for original text that still needs translation.
+If a batch comes back with a gap, the remaining answers still carry their own IDs. SubNyx can keep valid answers, ask for the missing IDs and split a failing request into smaller groups. It also checks for unexpected IDs, damaged markers and stray model commentary. Inspect unresolved lines for original text that still needs translation.
 
 Check the job’s retry counts. A network retry repeats a request, a validation retry asks for a usable answer and a split creates smaller requests. Any of them may affect the bill.
 
 ### Resume a season or retry selected files
 
-After a restart, check completed files and recovery copies first. For an interrupted folder, use the earlier run ID and keep the same inputs and settings. Nyx checks saved progress before continuing. If only a few episodes failed, select those files after resolving problems such as missing OCR data. Running a completed job again starts a separate translation.
+After a restart, check completed files and recovery copies first. For an interrupted folder, use the earlier run ID and keep the same inputs and settings. SubNyx checks saved progress before continuing. If only a few episodes failed, select those files after resolving problems such as missing OCR data. Running a completed job again starts a separate translation.
 
 ### Job history, reports and benchmarks
 
@@ -621,13 +627,13 @@ While translation runs, open the job to preview the draft and check progress for
 
 Search **Jobs** by filename or filter by status. Expand a job for its files and costs. Before translating, choose CSV, JSON or HTML reports where available under **Output files**. In a project, **Compare translators → Provider benchmark matrix** shows recorded requests, tokens and costs by provider. Unknown usage can still incur charges.
 
-For a [private benchmark](docs/BENCHMARK.md) built from correction records, run `nyx-translator benchmark verify --data FOLDER` before comparing scores. Scoring uses cached judgments by default. A positive `--max-usd` allows paid OpenRouter requests.
+For a [private benchmark](docs/BENCHMARK.md) built from correction records, run `subnyx benchmark verify --data FOLDER` before comparing scores. Scoring uses cached judgments by default. A positive `--max-usd` allows paid OpenRouter requests.
 
 ## Install
 
-Choose `Nyx-0.20.4-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/Nyx-AI-Translator-V2/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
+Choose `SubNyx-0.21.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
 
-**Windows** · Double-click `1 - Install Nyx AI Translator.cmd`. It installs dependencies and opens the local Web GUI. Later use `2 - Open Nyx Web GUI.cmd` or `3 - Open Nyx CLI Menu.cmd`. See the [Windows quick start](WINDOWS_QUICK_START.md).
+**Windows** · Double-click `1 - Install SubNyx.cmd`. It installs dependencies and opens the local Web GUI. Later use `2 - Open SubNyx Web GUI.cmd` or `3 - Open SubNyx CLI Menu.cmd`. See the [Windows quick start](WINDOWS_QUICK_START.md).
 
 **macOS and Linux** · Use CPython 3.11–3.13 with `venv`. On macOS with Homebrew, use `brew install python@3.12` and substitute `python3.12` for `python3` below. On Debian with a supported Python, install `python3-venv`. Run from the extracted folder.
 
@@ -636,17 +642,21 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade -c constraints/release.txt pip setuptools
 python -m pip install -c constraints/release.txt ".[gui,ocr,agent]"
-nyx-translator --version
-nyx-translator-gui
+subnyx --version
+subnyx-gui
 ```
 
 For video and embedded tracks add FFmpeg and FFprobe. MKVToolNix is optional. PGS/SUP picture subtitles need Tesseract and the matching language data for local OCR to SRT. Windows full setup includes these tools and English OCR. See [native tools](docs/ADVANCED_USAGE.md#native-media-tools) and [platform limits](KNOWN_LIMITATIONS.md).
 
-For Python packaging, choose `nyx_ai_translator-0.20.4-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.20.4.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
+For Python packaging, choose `nyx_ai_translator-0.21.0-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.21.0.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
 
 ### Upgrade an existing Python installation
 
-Save drafts, stop Nyx and privately back up your profile, projects, subtitles and progress. Keep the previous installer. Follow [upgrade, repair and rollback](docs/ADVANCED_USAGE.md#upgrade-an-existing-python-installation) and check saved preferences before resuming. See [legacy migration](docs/MIGRATION_V0.3.1.md) and [release notes](CHANGELOG.md).
+The new commands `subnyx`, `subnyx-gui` and `subnyx-mcp` run alongside `nyx-translator`, `nyx-translator-gui` and `nyx-translator-mcp`. Existing launchers, profiles, projects and history stay in place. Keep the Python package name `nyx-ai-translator` and your existing folder names.
+
+**Rolling back to 0.20.4?** The older reader may miss new SRT credits, especially after a move to another machine. Keep overwrite off, exclude completed files and preview the batch before sending anything. See [migration and rollback](docs/MIGRATION_V0.21.0.md) to avoid repeat charges.
+
+Save drafts, stop SubNyx and privately back up your profile, projects, subtitles and progress. Keep the previous installer. Follow [upgrade, repair and rollback](docs/ADVANCED_USAGE.md#upgrade-an-existing-python-installation) and check saved preferences before resuming. See [legacy migration](docs/MIGRATION_V0.3.1.md) and [release notes](CHANGELOG.md).
 
 ### Settings, tools and support
 
@@ -658,15 +668,15 @@ Open **Help → Optional tools** to check media tools and download OCR languages
 
 Copy the support ID shown for the failed job to locate its events in local logs. Review the support bundle before sharing it. Keep translation reports separate because those can contain dialogue and file paths.
 
-## Use Nyx with an AI agent
+## Use SubNyx with an AI agent
 
-Choose whether the agent manages the job or also translates the dialogue. With a signed-in Claude Code, Codex or Hermes session as translator, the agent takes small batches and returns answers by ID. Nyx validates them and rebuilds the subtitle. The session uses the service’s quota and data policy.
+Choose whether the agent manages the job or also translates the dialogue. With a signed-in Claude Code, Codex or Hermes session as translator, the agent takes small batches and returns answers by ID. SubNyx validates them and rebuilds the subtitle. The session uses the service’s quota and data policy.
 
-Give the agent the **[Nyx operating guide for AI agents](docs/AGENT_INTEGRATION.md)**. It covers the machine CLI, JSON options, all 23 MCP tools, cost and privacy checks, jobs, recovery and how to verify outputs. An agent can operate Nyx even if a different service translates the dialogue.
+Give the agent the **[SubNyx operating guide for AI agents](docs/AGENT_INTEGRATION.md)**. It covers the machine CLI, JSON options, all 23 MCP tools, cost and privacy checks, jobs, recovery and how to verify outputs. An agent can operate SubNyx even if a different service translates the dialogue.
 
 > Inspect the subtitle tracks in this folder. Estimate an Arabic translation of the English dialogue. Show which episodes would be skipped, which services could receive text, uncertain charges and planned output files. Stop before sending dialogue or starting a translation.
 
-For a terminal menu run `nyx-translator`. For machine-readable discovery use `nyx-translator agent capabilities`. See the [command reference](examples/COMMANDS.md), [agent skill](agent-skills/nyx-translate-subtitles/SKILL.md) and [schemas](nyx_ai_translator/agent/schemas).
+For a terminal menu run `subnyx`. For machine-readable discovery use `subnyx agent capabilities`. See the [command reference](examples/COMMANDS.md), [agent skill](agent-skills/nyx-translate-subtitles/SKILL.md) and [schemas](nyx_ai_translator/agent/schemas).
 
 ### Reconnect to an automated job
 

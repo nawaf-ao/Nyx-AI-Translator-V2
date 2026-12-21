@@ -77,7 +77,8 @@ $Link.TargetPath = $Gui
 $Link.WorkingDirectory = $Install
 $Link.Description = "Nyx AI Translator local web interface"
 $Link.Save()
-$Lock = [IO.File]::Open($Legacy, 'Open', 'Read', 'None')
+foreach ($Share in @('None', 'Read')) {
+$Lock = [IO.File]::Open($Legacy, 'Open', 'Read', $Share)
 try {
   try {
     Update-NyxShortcut $Shell $Folder $Install -Create
@@ -87,6 +88,7 @@ try {
   }
 } finally {
   $Lock.Dispose()
+}
 }
 Update-NyxShortcut $Shell $Folder $Install -CheckOnly
 if ((Test-Path -LiteralPath $Current) -or !(Test-Path -LiteralPath $Legacy)) { throw 'preflight wrote files' }
@@ -102,6 +104,15 @@ Update-NyxShortcut $Shell $Folder $Install -Create
 $Shell = New-NyxShortcutShell
 $Shortcut = $Shell.CreateShortcut($Current)
 if ($Shortcut.TargetPath -ine $Gui -or !(Test-Path -LiteralPath $Shortcut.TargetPath)) { throw 'broken target' }
+$Held = [IO.File]::Open($Current, 'Open', 'Read', 'Read')
+try {
+  try {
+    Update-NyxShortcut $Shell $Folder $Install -Uninstall -CheckOnly
+    throw 'accepted a shortcut held open without delete sharing'
+  } catch [IO.IOException] {
+    if (!(Test-Path -LiteralPath $Current)) { throw 'removed held shortcut' }
+  }
+} finally { $Held.Dispose() }
 Update-NyxShortcut $Shell $Folder $Install -Uninstall -CheckOnly
 if (!(Test-Path -LiteralPath $Current)) { throw 'uninstall preflight removed shortcut' }
 # The uninstaller removes the runtime before removing the shortcuts.
@@ -232,3 +243,36 @@ def test_uninstall_checks_both_shortcut_folders_and_preserves_links_on_runtime_f
         command = f"Update-NyxShortcut $Shell ${folder} $InstallRoot -Uninstall"
         assert script.index(command + " -CheckOnly") < stop < remove < script.index(command + "\n")
 
+@windows
+def test_reader_arriving_after_shortcut_preflight_preserves_only_old_link(tmp_path):
+    (tmp_path / "links").mkdir()
+    (tmp_path / "install/runtime/Scripts").mkdir(parents=True)
+    (tmp_path / "install/runtime/Scripts/nyx-translator-gui.exe").touch()
+    run_helper(tmp_path, r"""
+$Shell = New-NyxShortcutShell
+$Link = $Shell.CreateShortcut($Legacy)
+$Link.TargetPath = $Gui
+$Link.WorkingDirectory = $Install
+$Link.Description = "Nyx AI Translator local web interface"
+$Link.Save()
+$OriginalTest = (Get-Command Test-NyxShortcut).ScriptBlock
+function Test-NyxShortcut($Shell, $Path, $InstallRoot) {
+  $Verified = & $OriginalTest $Shell $Path $InstallRoot
+  if ($Path -eq $Legacy -and -not $script:Reader) {
+    $script:Reader = [IO.File]::Open($Path, 'Open', 'Read', 'Read')
+  }
+  return $Verified
+}
+try {
+  try {
+    Update-NyxShortcut $Shell $Folder $Install -Create
+    throw 'migration succeeded with locked link'
+  } catch [IO.IOException] {
+    if (Test-Path -LiteralPath $Current) { throw 'duplicate after late lock' }
+    if (!(Test-Path -LiteralPath $Legacy)) { throw 'lost existing link' }
+  }
+} finally {
+  if ($script:Reader) { $script:Reader.Dispose() }
+}
+""")
+    assert [p.name for p in (tmp_path / "links").iterdir()] == ["Nyx AI Translator.lnk"]

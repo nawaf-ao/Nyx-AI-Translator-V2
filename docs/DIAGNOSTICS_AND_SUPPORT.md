@@ -2,19 +2,19 @@
 
 ## Rotation and delayed logging
 
-Nyx keeps local records for the active log and its rotated backups. After a
+SubNyx keeps local records for the active log and its rotated backups. After a
 restart it checks the directory and file identities, sizes and modification
 times before reusing backup names. It leaves unmatched files in place and
 chooses another numeric suffix. Those preserved files can take additional space.
 
 If the storage lock is busy or rotation is unsafe, Diagnostics shows a delay
-warning. At the size limit Nyx may omit events. When the same handler resumes
+warning. At the size limit SubNyx may omit events. When the same handler resumes
 writing, it records how many it omitted. That count is lost if the process
 exits first. Check the saved output and recovery paths before retrying a paid
 job. Never include subtitles, pending files or recovery contents in a support
 request.
 
-Nyx v0.15.0 records bounded technical metadata so a failed translation or
+SubNyx v0.15.0 records bounded technical metadata so a failed translation or
 playback preparation can be
 diagnosed without collecting subtitle dialogue, translations, prompts, provider
 responses, credentials, configuration values, databases, or full media paths.
@@ -24,8 +24,8 @@ responses, credentials, configuration values, databases, or full media paths.
 Settings counts only verified inactive application logs in the default
 folder, including matching rotations from earlier sessions. Cleanup keeps the folder, active
 logs, installer logs, older unverified rotations and other files. A custom
-log directory disables this action. After restarting Nyx you may see no
-eligible files even when older logs are present. While Nyx rotates logs or
+log directory disables this action. After restarting SubNyx you may see no
+eligible files even when older logs are present. While SubNyx rotates logs or
 reads them for a support bundle, cleanup may be busy. Refresh the inventory
 after that operation finishes. If cleanup starts first, support collection
 waits for it to finish. Viewing Data does not reserve the logs for deletion.
@@ -40,7 +40,7 @@ Default locations:
 - Windows: `%APPDATA%\Nyx-AI-Translator\logs`
 - Linux and macOS: `${XDG_CONFIG_HOME:-~/.config}/nyx-ai-translator/logs`
 
-Nyx maintains:
+SubNyx maintains:
 
 - `nyx.log`: compact human-readable stage and state metadata.
 - `nyx-events.jsonl`: versioned structured application events.
@@ -95,8 +95,8 @@ and support ID.
 CLI:
 
 ```powershell
-nyx-translator --diagnostics
-nyx-translator --export-support-bundle "C:\Temp\nyx-support.zip"
+subnyx --diagnostics
+subnyx --export-support-bundle "C:\Temp\nyx-support.zip"
 ```
 
 Automation may isolate logs with `--log-dir` and select `--log-level` as
@@ -107,7 +107,7 @@ Automation may isolate logs with `--log-dir` and select `--log-level` as
 The ZIP can include:
 
 - Bounded structured application and installer events.
-- Nyx, Python, operating-system, and architecture versions.
+- SubNyx, Python, operating-system, and architecture versions.
 - Boolean media/OCR dependency readiness.
 - Playback route/state/progress labels and bounded cache byte counts, without
   movie names, subtitle dialogue, edit text, or full paths.
@@ -136,8 +136,8 @@ Include:
 - The exported support ZIP.
 - What you expected and what happened.
 - Whether the input was external text, embedded text, or PGS/SUP OCR.
-- For playback review, whether Nyx chose direct, remux, or proxy preparation.
+- For playback review, whether SubNyx chose direct, remux, or proxy preparation.
 
-Do not send a movie, subtitle, API key, configuration file, or Nyx database
+Do not send a movie, subtitle, API key, configuration file, or SubNyx database
 unless a maintainer explicitly explains why it is required and how it will be
 protected.

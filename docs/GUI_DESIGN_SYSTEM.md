@@ -1,9 +1,9 @@
-# Nyx Local GUI Design System
+# SubNyx Local GUI Design System
 
-The official Nyx logo at `assets/logo.png` is the visual source of truth.
+The official SubNyx logo at `assets/logo.png` is the visual source of truth.
 
 - Dimensions: 1254 x 1254
-- SHA256: `de7a2498551501856894611988d8ddde731a67b12f0aa6dc4f8198a2dc6311e8`
+- SHA256: `e74ba08813eacc4848d7274301cf5c10e94ade7573d52ba77ef5ca9caddcdcba`
 - Product promises carried into the interface: privacy, structure preserving,
   subtitle focused.
 

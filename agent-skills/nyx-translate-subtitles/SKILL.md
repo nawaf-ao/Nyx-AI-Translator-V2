@@ -19,7 +19,9 @@ Use fresh export and event paths. Leave cleanup to confirmed SubNyx actions.
 ## Choose the interface
 
 - Prefer the local SubNyx MCP tools when connected through `subnyx-mcp`.
-- Otherwise use `subnyx agent ...`.
+- Otherwise use `subnyx agent ...`. Older installations use `nyx-translator agent ...`.
+  Keep existing `nyx_*` tool names. After a downgrade, exclude completed files
+  when the older reader cannot recognize a new SRT credit.
 - Never scrape the Web GUI or parse the human terminal menu.
 - Never request, print, or pass provider API keys. The user configures providers
   inside SubNyx.

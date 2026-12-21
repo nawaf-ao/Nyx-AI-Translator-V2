@@ -1,8 +1,8 @@
-# Nyx feature reference
+# SubNyx feature reference
 
 [Back to the README](../README.md)
 
-The 0.20.3 Help registry groups 105 command-line flags into 56 entries covering controls and automatic policies. Some features share a flag. Built-in policies apply without a switch.
+The 0.21.0 Help registry groups 105 command-line flags into 56 entries covering controls and automatic policies. Some features share a flag. Built-in policies apply without a switch.
 
 [Browse all features by task](../README.md#features)
 
@@ -24,7 +24,7 @@ The 0.20.3 Help registry groups 105 command-line flags into 56 entries covering 
 
 In practice · [System check](../README.md#trace-a-failed-job)
 
-Prints the installed Nyx version for support, scripts, and release verification.
+Prints the installed SubNyx version for support, scripts, and release verification.
 
 Web GUI · CLI · `--version`
 
@@ -98,7 +98,7 @@ Web GUI · CLI · Agent API · `--folder` · `--episode-workers` · `--recursive
 
 ## OCR
 
-### Standard Nyx PGS/SUP OCR
+### Standard SubNyx PGS/SUP OCR
 
 In practice · [Read picture subtitles with OCR](../README.md#choose-a-track-and-read-picture-subtitles)
 
@@ -144,7 +144,7 @@ Web GUI · Terminal menu · CLI · `--provider`
 
 ### Agent-assisted provider
 
-In practice · [Translate through an agent session](../README.md#use-nyx-with-an-ai-agent)
+In practice · [Translate through an agent session](../README.md#use-subnyx-with-an-ai-agent)
 
 Lets an active signed-in agent translate bounded cue batches with its own subscription or configured model access.
 
@@ -456,7 +456,7 @@ Web GUI · Terminal menu
 
 In practice · [Storage cleanup](../README.md#settings-tools-and-support)
 
-Inventories local Nyx data, exports secret-free settings, imports compatible settings with backups, archives job history, and cleans only explicitly disposable data.
+Inventories local SubNyx data, exports secret-free settings, imports compatible settings with backups, archives job history, and cleans only explicitly disposable data.
 
 Web GUI · Automatic
 
@@ -464,7 +464,7 @@ Web GUI · Automatic
 
 ### Structure preservation
 
-In practice · [Protected formatting](../README.md#how-nyx-protects-subtitle-formatting)
+In practice · [Protected formatting](../README.md#how-subnyx-protects-subtitle-formatting)
 
 Preserves cue identity, timing, ASS/SSA shell, tags, positioning, and WebVTT structure.
 
