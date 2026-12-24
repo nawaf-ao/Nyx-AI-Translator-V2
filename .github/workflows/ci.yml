@@ -16,6 +16,10 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    # Stop at the first failed command in multi-command steps on every OS.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +49,6 @@ jobs:
           ruff mypy bandit pip-audit build twine
       - name: Full Python suite
         # Let Windows PowerShell load its own modules in subprocesses.
-        shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then unset PSModulePath; fi
           python -m pytest -q

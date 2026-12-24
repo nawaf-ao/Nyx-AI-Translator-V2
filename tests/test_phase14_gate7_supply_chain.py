@@ -193,6 +193,20 @@ def test_public_ci_matrix_covers_windows_linux_and_representative_macos() -> Non
         assert command in workflow
 
 
+def test_ci_matrix_stops_on_failed_commands_including_dependency_audit() -> None:
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    matrix = workflow.split("\n  test:\n", 1)[1].split("\n  package:\n", 1)[0]
+    defaults, steps = matrix.split("\n    steps:\n", 1)
+    assert "    defaults:\n      run:\n        shell: bash\n" in defaults
+    assert "          python -m pip_audit" in steps.splitlines()
+    assert "continue-on-error: true" not in matrix
+    for step in steps.split("      - ")[1:]:
+        if "run: |" in step:
+            shell = next((line.split(":", 1)[1].strip() for line in step.splitlines()
+                          if line.startswith("        shell:")), "bash")
+            assert shell == ("powershell" if "::ParseFile(" in step else "bash")
+
+
 def test_release_candidate_workflow_cannot_publish_or_upload() -> None:
     workflow = (
         ROOT / ".github" / "workflows" / "release-candidate.yml"

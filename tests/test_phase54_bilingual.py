@@ -35,6 +35,18 @@ FRENCH = [
     "Il y a dix personnes dans le bâtiment.", "Vous pouvez acheter les billets à l’extérieur.",
     "Nous avons trouvé une carte dans la boutique.", "Demain est un autre jour.",
 ]
+ARABIC = [
+    "وصلنا إلى محطة القطارات قبل أن يحين موعد انطلاق أول قطار منها بساعة كاملة.",
+    "تركت حقيبتي في الغرفة التي كنت أقيم فيها في الفندق.",
+    "كان الوقت قد تأخر إلى حد لم يعد معه بوسعنا أن نعود أدراجنا إلى البلدة.",
+    "وبدلًا من ذلك، بقينا ننتظر إلى أن تأتي الحافلة التالية.",
+    "تلقيت اتصالًا هاتفيًا من أختي بينما كنت في محطة القطار.",
+    "من المقرر أن ينطلق القطار من المحطة عند الساعة الثانية عشرة ظهرًا.",
+    "يبلغ عدد الأشخاص الموجودين في هذا المبنى عشرة أشخاص.",
+    "يمكنك أن تشتري تذاكر السفر من خارج المحطة.",
+    "عثرنا على خريطة بينما كنا في داخل المتجر.",
+    "عندما يحل الغد، سنكون أمام يوم جديد.",
+]
 
 
 def _srt(lines):
@@ -190,20 +202,35 @@ def test_different_complete_authored_pairs_skip_to_newest_on_every_scan(route, t
     assert not core.existing_subtitle_decision(source, "fr", policy="any-valid", bilingual=True).skip
 
 
-@pytest.mark.parametrize("layout", [True, False, None])
-@pytest.mark.parametrize("damage", ["source-only", "truncated", "target-only", "alternating"])
-def test_missing_arabic_target_is_not_a_complete_monolingual_output(tmp_path, layout, damage):
+def _write_arabic_pair(tmp_path, lines):
     source = tmp_path / "Station.en.srt"
     output = tmp_path / "Station.ar.srt"
     source.write_text(_srt(SOURCE), encoding="utf-8")
-    lines = _paired(SOURCE, (NYX * 4)[:10])
+    output.write_text(nyx(_srt(lines), "srt", credit=True), encoding="utf-8")
+    return source, output
+
+
+def test_complete_arabic_pairs_skip_bilingual_translation(tmp_path):
+    source, output = _write_arabic_pair(tmp_path, _paired(SOURCE, ARABIC))
+    decision = core.existing_subtitle_decision(source, "ar", bilingual=True)
+    assert decision.skip and decision.path == output
+
+
+@pytest.mark.parametrize("strong", [False, True], ids=["short", "strong"])
+@pytest.mark.parametrize("layout", [True, False, None])
+@pytest.mark.parametrize("damage", ["source-only", "truncated", "target-only", "alternating"])
+def test_missing_arabic_target_is_not_a_complete_monolingual_output(tmp_path, layout, damage, strong):
+    arabic = ARABIC if strong else (NYX * 4)[:len(SOURCE)]
+    lines = _paired(SOURCE, arabic)
     if damage == "alternating":
         for index in range(1, len(lines), 2):
-            lines[index] = SOURCE[index] if index % 4 == 1 else NYX[index % 3]
+            lines[index] = SOURCE[index] if index % 4 == 1 else arabic[index]
     else:
-        lines[3] = {"source-only": SOURCE[3], "truncated": "It was too late", "target-only": NYX[0]}[damage]
-    output.write_text(nyx(_srt(lines), "srt", credit=True), encoding="utf-8")
-    if damage != "alternating":
+        lines[3] = {"source-only": SOURCE[3], "truncated": "It was too late", "target-only": arabic[3]}[damage]
+    source, output = _write_arabic_pair(tmp_path, lines)
+    # Lingua versions disagree on the short mixed lines. With strong Arabic
+    # evidence, prove that broken pairing alone prevents a folder skip.
+    if strong and damage != "alternating":
         assert core.valid_existing_translation(output, "ar")
     assert not core.existing_subtitle_decision(source, "ar", bilingual=layout).skip
 
