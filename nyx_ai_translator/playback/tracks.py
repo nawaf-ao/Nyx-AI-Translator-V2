@@ -8,19 +8,20 @@ import os
 import re
 import threading
 import secrets
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from collections.abc import Iterator
 from nyx_ai_translator.playback.proxy import media_fingerprint
 from nyx_ai_translator.storage.leases import Lease, lease, state_directory
 from nyx_ai_translator.storage.ownership import binding
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from nyx_ai_translator.media.extract import extract_embedded_subtitle
 from nyx_ai_translator.storage import publication
 from nyx_ai_translator.models import SubtitleDocument
 from nyx_ai_translator.playback.contracts import SubtitleCandidate
+from nyx_ai_translator.playback.discovery import embedded_id, file_reference
 from nyx_ai_translator.pipeline.readability import cue_reading, review_limits
 from nyx_ai_translator.subtitles.credits import authored_credit_id
 from nyx_ai_translator.subtitle_encoding import embedded_encoding, read_subtitle_text
@@ -34,6 +35,9 @@ from nyx_ai_translator.reports.review_layout import (
 from nyx_ai_translator.reports.editing import validate_payload
 from nyx_ai_translator.subtitles.common import rendered_payloads
 from nyx_ai_translator.subtitles.ass import physical_lines
+
+if TYPE_CHECKING:
+    from nyx_ai_translator.playback.sessions import PlaybackSession
 
 
 SUPPORTED_EDITABLE = frozenset({".srt", ".ass", ".ssa", ".vtt", ".webvtt"})
@@ -184,8 +188,10 @@ class TrackDocument:
         media_path: Path,
         draft_root: Path,
         *, durable: bool = False, input_encoding: str = "auto",
+        session: PlaybackSession | None = None,
     ) -> None:
         self.candidate = candidate
+        self._session = session
         self.reading_profile, self.arabic_style = review_limits(candidate.language or "auto", {})
         self.source_path = source_path.expanduser().resolve()
         self._original_source = self.source_path
@@ -222,7 +228,10 @@ class TrackDocument:
         track = candidate.id if candidate.origin in {"ocr", "embedded"} else str(self.source_path)
         # Keep historical drafts discoverable. New OCR drafts additionally bind the
         # effective recognition settings and source, even for identical transcripts.
-        if candidate.manual_ocr_identity:
+        if candidate.origin == "embedded" and candidate.track is not None:
+            # A second view of the stream has a new session ID but the same drafts.
+            track = embedded_id(self.media_path, candidate.track)
+        elif candidate.manual_ocr_identity:
             track = candidate.manual_ocr_identity
         elif candidate.origin == "ocr" and candidate.derived_from:
             track = "ocr-" + candidate.derived_from
@@ -452,7 +461,10 @@ class TrackDocument:
         self, output_path: Path | None = None, *, allow_overwrite: bool = False,
         expected_revision: int | None = None,
     ) -> Path:
-        with self._lock:
+        # Match session removal's lock order. Add/select must not observe a file
+        # between its publication and the update to the track that owns it.
+        session = self._session
+        with session._lock if session else nullcontext(), self._lock:
             revision = self.revision if expected_revision is None else expected_revision
 
             def recheck() -> None:
@@ -464,9 +476,13 @@ class TrackDocument:
                 raise ValueError("Fill the blank OCR cues before saving a reviewed copy.")
             recheck()
             replacement = None
-            protected = (self._original_source, self.source_path, self.media_path, self._draft_path)
+            protected: tuple[Path, ...] = (self._original_source, self.source_path, self.media_path, self._draft_path)
             if output_path is not None:
                 requested = output_path.expanduser().absolute()
+                if session is not None:
+                    protected += tuple(item.path for item in session.candidates.values() if item.path is not None)
+                    # Published tracks now point at their copies. Their input files remain protected.
+                    protected += tuple(doc._original_source for doc in session.documents.values())
                 if publication.protected_path(requested, protected):
                     raise ValueError("playback review never overwrites the selected subtitle")
                 if requested.suffix.casefold() != self.source_path.suffix.casefold():
@@ -490,9 +506,16 @@ class TrackDocument:
                 raise ValueError("reviewed subtitle changed after publication")
             self.document = verified
             self._refresh_review_units()
-            self.source_path = destination
+            self.source_path = destination.resolve()
             self.source_fingerprint = fingerprint
-            self.candidate.path = destination
+            if self.candidate.origin == "embedded":
+                if session is not None:
+                    session.keep_embedded_source(self.candidate)
+                self.candidate.origin = "sidecar"
+                self.candidate.track = None
+                self.candidate.codec = self.format
+            self.candidate.path = self.source_path
+            self.candidate.source_ref = file_reference(self.source_path)
             self.edits.clear()
             self.draft_restored = False
             self._undo.clear()
@@ -509,9 +532,12 @@ class TrackDocument:
                     try:
                         _mark_saved(self._draft_path, self._draft_version, fingerprint)
                     except (ValueError, OSError):
-                        pass  # The warning covers read-only draft volumes too.
+                        # Even on a read-only draft volume the current session
+                        # knows this exact draft was saved. Keep explicit recovery.
+                        if session is not None:
+                            session._saved_drafts.add((self._draft_path, self._draft_version.digest))
             self._held.close()
-            self._open_drafts(str(destination) + self.document.interpretation)
+            self._open_drafts(str(self.source_path) + self.document.interpretation)
             return destination
 
     def _default_output(self) -> Path:
@@ -623,7 +649,10 @@ class TrackDocument:
                 continue
         if len(self._choices) == 1:
             version, _ = next(iter(self._choices.values()))
-            if version.digest and os.path.lexists(_saved_marker(version.path, version.digest)):
+            if version.digest and (
+                os.path.lexists(_saved_marker(version.path, version.digest))
+                or (self._session is not None and (version.path, version.digest) in self._session._saved_drafts)
+            ):
                 return
             try:
                 self._restore(next(iter(self._choices)))
@@ -726,6 +755,7 @@ def materialize_candidate(
     *,
     extraction: Path | None = None,
     durable: bool = False, input_encoding: str = "auto",
+    session: PlaybackSession | None = None,
 ) -> TrackDocument:
     if candidate.needs_ocr:
         raise ValueError("image-based subtitle must be OCR-converted before it can be edited")
@@ -739,4 +769,5 @@ def materialize_candidate(
     if source_path is None or source_path.suffix.casefold() not in SUPPORTED_EDITABLE:
         raise ValueError("selected subtitle is not an editable text track")
     root = state_directory().parent if durable else cache_root
-    return TrackDocument(candidate, source_path, media_path, root / "drafts", durable=durable, input_encoding=input_encoding)
+    return TrackDocument(candidate, source_path, media_path, root / "drafts", durable=durable,
+                         input_encoding=input_encoding, session=session)

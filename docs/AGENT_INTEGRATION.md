@@ -201,7 +201,7 @@ For a nearby phrase, `nyx_memory_suggest` returns up to three approved candidate
 - `character_name_style` accepts `auto`, `off`, `quotes`, `parentheses`, `model-quotes` and `model-parentheses`. Automatic can inherit saved preferences. The local wrapping choices use approved names. Model choices ask a capable translator to format names.
 - `rtl_inline_style_cleanup` defaults to `remove` for new machine jobs. This removes safe inline emphasis. Choose `keep` to preserve it or `automatic` for script-sensitive cleanup. `rtl_ass_auto_direction` defaults to true. Check the rendered result when direction, italics or punctuation matter.
 - `readability_profile` accepts `auto`, `general`, `compact` or `custom` with `readability_config`. Enable `reflow_target` only for requested layout changes. `shorten_long_dialogue` requires `style_profile: "netflix-arabic"` and may involve additional requests.
-- `bilingual` combines source and target locally. `translator_note` accepts `auto`, `off` or `on`. Auto follows the saved opening-credit preference. An enabled credit can add a timed cue. `translator_note_text` sets custom text.
+- `bilingual` combines source and target locally. Omit `translator_note` or use `auto` or `on`. New exports include one opening cue. Use `contributor_opt_in: true` and `translator_note_text` only when the user requests a contributor name for this job. Never infer a name from a saved profile. Hiding the visible cue requires the direct translation CLI. A contributor cannot replace the SubNyx line.
 - Keep `overwrite: false` and `overwrite_policy: "never"` unless explicitly authorized. Subtitles normally go beside the source. `artifact_directory` directs supported reports and exports. `review_csv` can contain source and target text. Folder jobs accept `report_json` and `review_html` independently. Either includes a jobs CSV. Each artifact can receive a different numbered filename.
 
 ## Submit and follow a job
@@ -337,7 +337,13 @@ Find the row for your source and target language, then pass its operation ID to 
 
 Check `result.job.retry_warning`, saved outputs, checkpoints, recorded route and usage first. Only retry eligible terminal work with approval for possible repeat charges. Use `subnyx agent retry --job-id JOB_ID --idempotency-key "input-ar-retry-001"` with a new retry key. For folder failures repeat `--selected-input PATH` only for eligible failed or OCR-required inputs. A retry retains the previous subset unless changed explicitly. Finished folder entries stay finished even if moved.
 
+For folder inspection, pass the same `bilingual` boolean in the JSON or MCP inspection and translation requests. It defaults to false. Where a scan cannot verify the source and target halves, present the pending item for selection before starting it.
+
+Read the returned warnings even when a subtitle path is present. An incomplete optional review can leave a usable translation. If delivery is uncertain, show the warning and check provider activity. Never submit the job again automatically. Keep the existing submission key and job history for recovery.
+
 Wait for the original worker to exit. A changed provider, model, endpoint or incompatible policy may require a fresh estimate and new submission for remaining work. When resume is blocked, preserve earlier progress and use `resume: false` for authorized fresh work. Keep private submission records since history and inactive batch data expire.
+
+When a status read fails, check the same job again. If the original submission reply was lost, reconcile the request with job history before sending anything else. The provider may already have received the dialogue.
 
 ## MCP and machine CLI reference
 
@@ -427,6 +433,7 @@ Read `error.code` together with `error.details.category`, `error.recoverable` an
 | `needs_ocr` | Confirm recognition is authorized and check the OCR language and download policy. |
 | `ocr_language_required` | Identify the language visible in the subtitle images. Ask the user if uncertain. |
 | `ocr_component_missing` | Follow the local component repair instructions. Confirm permission before downloading models or installing software. |
+| `media_tool_missing` | Check whether the named executable is available. A missing ffprobe returns readiness exit 3. Confirm permission before installing software. |
 | `rate_limited` | Observe the reported delay. Check the existing job and usage before deciding on a retry. |
 | `translation_failed` | Inspect saved progress, error category and diagnostic evidence. Resolve the cause before retrying unfinished work. |
 | `qa_failed` | Inspect the flagged cues and report. Keep diagnostic files separate from approved output. |

@@ -18,7 +18,7 @@ from nyx_ai_translator.languages import normalize_language
 from nyx_ai_translator.pipeline.glossary import global_terms, select_glossary, term_pattern, visible_term_text
 from nyx_ai_translator.pipeline.quality import matching_terms, _normalize_glossary_term
 from nyx_ai_translator.pipeline.scene_terms import bind_scene_terms
-from nyx_ai_translator.subtitles.credits import aligned_units
+from nyx_ai_translator.subtitles.credits import aligned_units, source_for_alignment
 from nyx_ai_translator.subtitles import checked_document, rebuild_subtitle
 from nyx_ai_translator.subtitles.common import rendered_payloads
 from nyx_ai_translator.reports.editing import validate_text_change
@@ -122,6 +122,7 @@ class ConsistencyAuditor:
             raise ProjectError("consistency audit paths must be existing subtitle files")
         source = checked_document(read_subtitle_text(source_path), source_path.suffix)
         output = checked_document(read_subtitle_text(output_path), output_path.suffix)
+        source = source_for_alignment(source, output)
         targets = aligned_units(source, output)
         if len(source.units) != len(targets):
             raise ProjectError("source and output cue counts do not match")

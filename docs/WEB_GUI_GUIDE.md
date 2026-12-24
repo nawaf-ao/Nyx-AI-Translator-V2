@@ -100,6 +100,10 @@ ID and choose **Continue** in the job details.
 
 Retry costs marked **Includes completed work from the original job** are cumulative. Do not add the original cost again. Before retrying paid work, check your provider's usage. Requests that finished without a saved result may be billed again. If checkpoints were disabled, the entire unfinished target may need translation again. Opening Jobs alone never resends translation requests.
 
+**Subtitle saved — review incomplete** means the translation passed local checks. Open the file shown in Jobs to review it. If the provider may have received a request before the connection dropped, check your usage first. **Run again** can pay for the entire translation again. **Retry** on an interrupted job can use compatible saved progress.
+
+Changing **Bilingual** refreshes the folder scan. Check the selected files before starting, especially videos where the original subtitle cannot be compared during a scan.
+
 If a job stops because it used an earlier translation policy, check the existing outputs first. To translate the remaining work, start a new job with **Continue from where an interrupted translation stopped** unchecked. For folders, leave **Continue an earlier run** blank. The new job can incur charges.
 
 **Best quality (experimental)** runs Refined, then sends risky cues (all eligible cues if Full review is selected or source language is unresolved) to an
@@ -126,6 +130,11 @@ subtitle is saved first and is never changed by the review: open Review with the
 same source and output to see the suggestions and accept or reject each one;
 accepted edits are saved to a new reviewed copy. The estimate lists the extra
 review requests, tokens and time before anything is sent.
+
+When you open a different subtitle pair from **Jobs**, you can cancel to keep your
+unsaved edits. The current pair, edits, review CSV and memory paths stay in place
+until the new pair opens successfully. Opening it clears the previous pair’s CSV
+and memory paths.
 
 For an MKV or other media input, the subtitle SubNyx extracted and reviewed is kept
 in SubNyx's app data (`bilingual-reviews/sources`), because the extraction itself
@@ -183,6 +192,10 @@ example where needed. Complex local paths also provide native Browse controls.
 Every extra target creates a separate translated subtitle file and translation
 pass; bilingual source+target composition is local. AI glossary analysis adds one
 provider call per target.
+
+### Leaving a project
+
+**Translate without a project** clears the active project and restores the workspace values it replaced. If you changed a field yourself, your change stays. Applying saved defaults also keeps those defaults in effect. Before starting a job, check the provider and any paths you entered manually.
 
 ### Checking a project glossary
 
@@ -425,14 +438,11 @@ before opening an editable track. Generated OCR text stays UTF-8.
 
 Use **Check folder again** after changing the source language or encoding.
 With `nyx-only`, a complete matching SRT can show `skipped-existing`.
-The default three-second credit travels with the file. For custom or disabled
+The fixed three-second SubNyx credit travels with the file. You can add a contributor name for a single translation. Previous settings do not apply a name automatically. For older custom or disabled
 credits, SubNyx checks the published bytes against local records. If SubNyx cannot
 recognize a copy, inspect it before starting another paid job. `any-valid`
 also accepts a complete matching downloaded subtitle. `never-skip` requests
-another translation. When a folder run translates again, even with
-`overwrite=always`, SubNyx keeps an existing marker-free SRT and writes a
-numbered copy such as `Episode.ar.2.srt`. This includes SRTs with the exact
-default credit. A credit or a local receipt alone cannot authorize replacement.
+another translation. Folder jobs always preserve existing files, including previously generated ones. A new result gets a free name such as `Episode.ar.2.srt`. Use **Translate everything** to translate again.
 
 Older SRTs with the standalone SubNyx marker and a custom opening credit
 still align in review and audit. Saving a reviewed copy keeps the credit

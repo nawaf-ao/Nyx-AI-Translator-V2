@@ -230,6 +230,11 @@ let toastTimer;
 let validatedPath = "";
 let activeJobId = "";
 let pollTimer;
+let jobContactMessage = "";
+let activeJobMayBill = false;
+const unknownSubmission = "SubNyx could not confirm whether the job started. Check Jobs before submitting again.";
+const invalidJobStatus = "SubNyx could not read the job status. Reconnect to check again.";
+const jobDisplayError = "SubNyx could not display the job status. Reconnect to check again.";
 let bootstrapProviders = [];
 let providerRoutes = [];
 let activeProviderRoute = null;
@@ -239,12 +244,16 @@ let modelPages = 1;
 let selectedPathInfo = null;
 let scannedTracks = [];
 let recommendedTrackOrdinal = null;
+let validationRevision = 0;
 let discoveryRevision = 0;
 let folderDiscovery = [];
+let folderScan = null;
 let activeReviewId = "";
 let reviewData = null;
 let reviewBaseline = {}, reviewSaved = {};
 let reviewLoadGeneration = 0, reviewSaveGeneration = 0, reviewApprovalGeneration = 0;
+const glossaryDrafts = new Map();
+let glossaryBusy = false, glossaryLocked = false, glossaryNotice = "";
 
 function unsavedReview() {
   return activeReviewId && [...document.querySelectorAll("[data-review-edit]")].some(input =>
@@ -252,7 +261,7 @@ function unsavedReview() {
 }
 
 window.addEventListener("beforeunload", event => {
-  if (unsavedReview()) { event.preventDefault(); event.returnValue = ""; }
+  if (unsavedReview() || glossaryDrafts.size || glossaryBusy) { event.preventDefault(); event.returnValue = ""; }
 });
 let estimateTimer;
 let lastEstimate = null;
@@ -276,7 +285,6 @@ let resetProjectCast;
 let savedCastText = "", projectRequest = 0;
 let terminologyKind = "glossary";
 let terminologyRows = [];
-let terminologyImportToken = "";
 let consistencyPairs = [];
 let consistencyFindings = [];
 let jobsPage = 1;
@@ -400,10 +408,10 @@ const FIELD_HELP = {
   requestInterval: "Delay between provider requests in seconds. Example: 0.5 reduces pressure on a rate-limited free service but makes the run slower.",
   fallbackProviders: "Comma-separated provider routes SubNyx may try after the primary provider fails. Example: openrouter, gemini. Each fallback records provenance and may use that provider's tokens or quota.",
   resumeJob: "Saves compatible checkpoints so an interrupted job can continue without retranslating completed cues. Resumed content does not consume provider tokens again.",
+  contributorOptIn: "SubNyx appears for the first three seconds. You can add a contributor below it for this job.",
+  translatorNoteText: "One plain-text name, up to 24 display columns and 96 UTF-8 bytes.",
   checkpointDir: "Folder for resumable checkpoint files. Leave empty for SubNyx's default beside the run metadata, or browse to a dedicated local folder.",
   artifactDirectory: "Optional folder for JSON reports, token estimates, and review CSV files. Translated SRT/ASS/VTT output remains beside its source, and OCR caches remain SubNyx-managed.",
-  translatorNote: "Controls whether a short SubNyx attribution cue/comment is added. Auto follows the selected defaults; this is local and costs no tokens.",
-  translatorNoteText: "When enabled, the credit appears at the top for the first three seconds. SubNyx adds it locally without using provider tokens.",
   reviewCsv: "Writes a cue-by-cue CSV containing source, translation, and QA status for spreadsheet review. No extra provider tokens.",
   reviewHtml: "Writes a local HTML batch review report when the workflow supports it. No file is uploaded and no extra provider tokens are used.",
   openrouterSort: "Asks OpenRouter to prefer routes by price, throughput, or latency. Default leaves routing to OpenRouter. This applies only to OpenRouter.",
@@ -691,7 +699,7 @@ function refreshInterfaceLanguage() {
     renderApprovals(reviewData);
     refreshReviewContext();
   }
-  if (displayedJob && !$("#jobPanel").hidden) renderJobText(displayedJob);
+  if (displayedJob && !$("#jobPanel").hidden) renderJobSummary(displayedJob);
   if (bulkChanges.length) renderBulkChanges();
   document.querySelectorAll("[data-season-term]").forEach(input => {
     const row = seasonTermRows[input.dataset.seasonTerm];
@@ -704,6 +712,7 @@ function refreshInterfaceLanguage() {
 }
 
 function refreshLocalizedDynamicContent() {
+  if (jobContactMessage) $("#jobContactMessage").textContent = t(jobContactMessage);
   updateQualityHint();
   updateOcrRuntimeStatus();
   refreshInputSummary();
@@ -927,6 +936,7 @@ async function loadBootstrap() {
         !settings.source_language || !settings.target_language || !settings.quality ||
         !data.quality_defaults?.[settings.quality]) throw new Error("Unavailable");
     showSettingsWarning(data.settings_warning_keys);
+    $("#legacyCreditNotice").hidden = !data.legacy_credit;
     $("#versionLabel").textContent = `SubNyx v${data.version}`;
     $("#parityCount").textContent = `${data.parity.cli_feature_count} / ${data.parity.cli_feature_count}`;
     const mediaReady = data.requirements.ffmpeg && data.requirements.ffprobe;
@@ -1022,10 +1032,6 @@ function populateSettings(settings) {
   $("#settingsQuality").value = settings.quality;
   $("#settingsCharacterNames").value = settings.character_name_style || "auto";
   $("#settingsOverwrite").checked = settings.overwrite;
-  $("#settingsTranslatorNote").checked = settings.translator_note;
-  const credit = $("#settingsTranslatorNoteText");
-  credit.value = settings.translator_note_text;
-  credit.dataset.initial = credit.value;
   $("#settingsReviewCsv").checked = settings.review_csv;
   $("#settingsReviewHtml").checked = settings.review_html;
   $("#settingsReportJson").checked = settings.report_json;
@@ -1092,13 +1098,19 @@ function applySettingsToWorkspace(settings = savedSettings) {
   $("#ocrEngine").value = settings.ocr_engine;
   $("#ocrConsent").checked = settings.ocr_allow_download === true;
   $("#keepOcrIntermediate").checked = settings.ocr_keep_intermediate;
-  $("#translatorNote").value = "auto";
-  $("#translatorNote").querySelector('[value="auto"]').textContent = settings.translator_note ? "Use my default: on" : "Use my default: off";  // English source; the locale layer translates it and can switch back
-  $("#translatorNoteText").value = settings.translator_note_text;
+  resetContributor();
   $("#rtlAssAutoDirection").checked = settings.rtl_ass_auto_direction !== false;
   $("#providerSelect").dispatchEvent(new Event("change"));
   updateCallWarning();
+  if (activeMode === "folder" && folderScan?.body !== folderDiscoveryBody()) discoverFolder();
   scheduleEstimate();
+  // Explicitly applied defaults own these fields even when they match the project.
+  // Leave untouched project inputs, such as context and memory, out of the reset baseline.
+  if (inheritedWorkspace) {
+    for (const id of ["sourceLanguage", "targetLanguage", "providerSelect", "modelInput",
+      "qualitySelect", "batchTokens", "qaMode", "contextMemory", "characterNameStyle",
+      "reportJson", "reviewCsv", "reviewHtml", "artifactDirectory"]) inheritedWorkspace.delete(id);
+  }
   document.dispatchEvent(new CustomEvent("nyx:workspacedefaults"));
 }
 
@@ -1127,7 +1139,6 @@ async function loadSettings(apply = false) {
 function settingsPayload() {
   const model = $("#settingsModel");
   const edited = model.dataset.provider === $("#settingsProvider").value && model.value.trim() !== model.dataset.initial;
-  const credit = $("#settingsTranslatorNoteText");
   return {
     default_provider: $("#settingsProvider").value,
     ...(edited ? {default_model:model.value.trim()} : {}),
@@ -1137,8 +1148,6 @@ function settingsPayload() {
     quality: $("#settingsQuality").value,
     character_name_style: $("#settingsCharacterNames").value,
     overwrite: $("#settingsOverwrite").checked,
-    translator_note: $("#settingsTranslatorNote").checked,
-    ...(credit.value === credit.dataset.initial ? {} : {translator_note_text:credit.value}),
     review_csv: $("#settingsReviewCsv").checked,
     review_html: $("#settingsReviewHtml").checked,
     report_json: $("#settingsReportJson").checked,
@@ -1221,7 +1230,9 @@ function refreshInputSummary() {
 
 async function validatePath() {
   if ($("#translationSetup").inert) return;
-  const path = $("#pathInput").value.trim();
+  const revision = ++validationRevision;
+  let path = $("#pathInput").value.trim();
+  const current = () => revision === validationRevision && path === $("#pathInput").value.trim();
   if (!path) {
     validatedPath = "";
     refreshInputSummary();
@@ -1231,35 +1242,43 @@ async function validatePath() {
   setPathStatus("Inspecting local path…");
   try {
     const result = await jsonRequest("/api/path/validate", {method: "POST", body: JSON.stringify({path})});
+    if (!current()) return;
     if (activeMode === "subtitle" && ![".srt", ".ass", ".ssa", ".vtt", ".webvtt", ".sup"].includes(result.suffix)) {
       validatedPath = "";
       throw new Error("The Translate workspace supports external SRT, ASS, SSA, VTT/WebVTT, and PGS/SUP.");
     }
+    const previous = activeMode === "subtitle" ? validatedPath : selectedPathInfo?.path;
     selectedPathInfo = result;
-    if (validatedPath !== result.path) {
+    if (previous !== result.path) {
       $("#reviewerConsent").checked = false;
-      if (validatedPath) $("#inputEncoding").value = "auto";
+      if (previous) $("#inputEncoding").value = "auto";
       sourceEncodingChoices();
     }
     validatedPath = result.path;
+    // Compare the same resolved path for discovery, estimates and submission.
+    if (activeMode !== "subtitle") $("#pathInput").value = path = result.path;
     if (result.kind === "file") showValidatedFile(result);
     else setPathStatus(result.name, "valid");
     if (activeMode === "folder") {
       $("#trackPanel").hidden = true;
       clearEmbeddedOcrLanguage();
-      showOcr(false);
+      if (previous !== result.path) showOcr(false);
       $("#folderPanel").hidden = false;
-      await discoverFolder();
-    } else if (activeMode === "media") await scanMedia();
-    else {
+      if (!await discoverFolder()) return;
+    } else if (activeMode === "media") {
+      if (!await scanMedia(previous === result.path)) return;
+    } else {
       $("#folderPanel").hidden = true;
       $("#trackPanel").hidden = true;
       clearEmbeddedOcrLanguage();
       showOcr(result.suffix === ".sup", {autoEnable: true});
     }
+    if (revision !== validationRevision) return;
     refreshInputSummary();
     scheduleEstimate();
+    return true;
   } catch (error) {
+    if (!current()) return;
     validatedPath = "";
     refreshInputSummary();
     setPathStatus(error.message, "error");
@@ -1270,7 +1289,15 @@ function selectedFolderPaths() {
   return [...document.querySelectorAll("[data-folder-path]:checked")].map((input) => input.dataset.folderPath);
 }
 
-function updateFolderSelection() {
+function updateFolderSelection(reviewed = true) {
+  if (folderScan?.body) {
+    const checked = new Set(selectedFolderPaths());
+    folderScan.selected = new Map(folderDiscovery.filter(item => checked.has(item.path)).map(item => [item.path, item]));
+    if (reviewed) {
+      folderScan.lost = [];
+      $("#folderChanges")?.remove();
+    }
+  }
   $("#reviewerConsent").checked = false;
   renderFolderCount();
   scheduleEstimate();
@@ -1331,6 +1358,12 @@ function renderFolderItems(data, refresh = false) {
   folderDiscovery = data.items || [];
   if (!refresh) showOcr(folderDiscovery.some((item) => item.suffix === ".sup" || item.track?.kind === "image"), {autoEnable: false});
   $("#folderBuckets").innerHTML = Object.entries(data.counts || {}).map(([status, count]) => `<span>${escapeText(label(status))}<bdi> · ${count}</bdi></span>`).join("");
+  if (folderScan?.lost.length) {
+    const names = folderScan.lost.map(item => item.relative_path + (item.track
+      ? ` · ${t("track")} ${item.track.ordinal} · ${item.track.language} · ${item.track.codec}` : ""));
+    $("#folderBuckets").innerHTML += `<p class="manager-error" id="folderChanges">${escapeText(t(folderChangeNotice))}
+      ${names.map(name => `<bdi>${escapeText(name)}</bdi>`).join(" · ")}</p>`;
+  }
   const statuses = [...new Set(folderDiscovery.map((item) => item.status))];
   $("#folderStatusFilter").innerHTML = `<option value="all">${escapeText(t("All statuses"))}</option>` + statuses.map((status) => `<option value="${escapeText(status)}">${escapeText(label(status))}</option>`).join("");
   $("#folderItems").innerHTML = folderDiscovery.length ? folderDiscovery.map((item) => `<label class="folder-item" data-folder-status="${escapeText(item.status)}"><input type="checkbox" data-folder-path="${escapeText(item.path)}" ${(refresh ? selected.has(item.path) : item.selected) ? "checked" : ""} ${item.selectable ? "" : "disabled"}><div><strong><bdi>${escapeText(item.relative_path)}</bdi></strong><small>${escapeText(folderDetail(item.detail))}${item.track ? ` · ${escapeText(item.track.language)} · ${escapeText(item.track.codec)}` : ""}</small>${item.existing && item.status !== "skipped-existing" && (item.existing.nyx_outputs.length || item.existing.other_subtitles.length) ? `<small class="folder-existing">${escapeText(folderDetail(item.existing.reason))}</small>` : ""}</div><span class="folder-status ${escapeText(item.status)}">${escapeText(label(item.status))}</span></label>`).join("") : "<p class='no-settings'>No supported inputs were found with these discovery settings.</p>";
@@ -1340,27 +1373,58 @@ function renderFolderItems(data, refresh = false) {
       row.hidden = filter !== "all" && row.dataset.folderStatus !== filter;
     });
     renderFolderCount();
-  } else updateFolderSelection();
+  } else updateFolderSelection(false);
+}
+
+const folderChangeNotice = "These files or tracks are no longer selected. Check the list before starting again.";
+function folderDiscoveryBody() {
+  return JSON.stringify({
+    path: validatedPath,
+    target_language: $("#targetLanguage").value.trim() || "ar",
+    source_language: $("#sourceLanguage").value,
+    subtitle_languages: commaValues($("#subtitleLanguages").value),
+    recursive: $("#folderRecursive").checked,
+    existing_subtitles: $("#folderExistingSubtitles").value,
+    bilingual: $("#bilingualOutput").checked,
+    ocr_enabled: $("#ocrEnabled").checked,
+    input_encoding: $("#inputEncoding").value,
+  });
+}
+
+function folderIdentity(item) {
+  const track = item.track;
+  return JSON.stringify([item.path, track?.ordinal, track?.language, track?.kind, track?.codec]);
 }
 
 async function discoverFolder() {
   if (activeMode !== "folder" || !validatedPath) return;
   const revision = ++discoveryRevision, path = validatedPath;
+  const body = folderDiscoveryBody();
+  const current = () => revision === discoveryRevision && activeMode === "folder" && body === folderDiscoveryBody();
+  // Retain the last checked identities even if a scan fails or a second scan overtakes it.
+  if (folderScan) folderScan.body = null;
+  folderDiscovery = [];
   $("#folderCount").textContent = "Scanning";
   $("#folderItems").replaceChildren();
+  $("#folderBuckets").replaceChildren();
   try {
-    const data = await jsonRequest("/api/folders/discover", {method:"POST", body:JSON.stringify({
-      path: validatedPath,
-      target_language: $("#targetLanguage").value.trim() || "ar",
-      source_language: $("#sourceLanguage").value,
-      subtitle_languages: commaValues($("#subtitleLanguages").value),
-      recursive: $("#folderRecursive").checked,
-      existing_subtitles: $("#folderExistingSubtitles").value,
-      ocr_enabled: $("#ocrEnabled").checked,
-      input_encoding: $("#inputEncoding").value,
-    })});
-    if (revision !== discoveryRevision || path !== validatedPath) return;
+    const data = await jsonRequest("/api/folders/discover", {method:"POST", body});
+    if (!current()) return;
+    const previous = folderScan?.path === path ? folderScan : null;
+    const lost = previous?.lost || [];
+    if (previous) {
+      const missing = new Map(previous.selected);
+      for (const item of data.items) {
+        const prior = previous.selected.get(item.path);
+        item.selected = Boolean(item.selectable && prior && folderIdentity(prior) === folderIdentity(item));
+        if (item.selected) missing.delete(item.path);
+      }
+      for (const item of missing.values()) lost.push(item);
+    }
+    folderScan = {path, body, lost, selected:new Map()};
     renderFolderItems(data);
+    // Rendering can hide OCR and clear its checkbox if no image subtitles remain.
+    folderScan.body = folderDiscoveryBody();
     sourceEncodingChoices(data.previews);
     if (data.previews?.length) {
       const first = data.items.find(item => item.status === "encoding-uncertain");
@@ -1369,8 +1433,10 @@ async function discoverFolder() {
       $("#sourceEncodingChoices").prepend(label);
     }
     refreshInputSummary();
+    return true;
   } catch (error) {
-    if (revision !== discoveryRevision || path !== validatedPath) return;
+    if (!current()) return;
+    if (folderScan) folderScan.body = null;
     folderDiscovery = [];
     $("#folderItems").innerHTML = `<p class="manager-error">${escapeText(error.message)}</p>`;
     $("#folderCount").textContent = "Discovery failed";
@@ -1413,18 +1479,33 @@ function clearEmbeddedOcrLanguage() {
   if (!$("#ocrLanguage").value) $("#ocrLanguage").value = "auto";
 }
 
+function mediaTrackIdentity(track) {
+  return JSON.stringify([track.stable_id, track.subtitle_ordinal, track.global_index, track.matroska_track_id,
+    track.kind, track.codec, track.language, track.title, track.forced]);
+}
+
 async function scanMedia(preserveChoice = false) {
   const revision = ++discoveryRevision, path = validatedPath;
+  const select = $("#trackSelect");
+  select.disabled = true;
   setPathStatus("Scanning embedded subtitle tracks…");
   const result = await jsonRequest("/api/media/scan", {method: "POST", body: JSON.stringify({
     path, source_language: $("#sourceLanguage").value, languages: commaValues($("#subtitleLanguages").value)
   })});
   if (revision !== discoveryRevision || path !== validatedPath) return;
+  // A replacement stream can have the same ordinal. Require a new choice
+  // instead of silently switching an explicit selection to another track or Auto.
+  const previous = preserveChoice && mediaScan?.path === path && selectedMediaTrack();
+  const lost = mediaScan && select.value !== "auto" &&
+    (!previous || !result.tracks.some(track => mediaTrackIdentity(track) === mediaTrackIdentity(previous)));
+  if (lost) select.value = "";
   scannedTracks = result.tracks;
   recommendedTrackOrdinal = result.recommended;
-  mediaScan = result;
-  renderTracks(result, preserveChoice);
+  mediaScan = {...result, path};
+  renderTracks(result, preserveChoice || lost);
+  select.disabled = false;
   updateOcrForTrack();
+  return true;
 }
 
 function renderTracks(result, preserveChoice) {
@@ -1435,7 +1516,7 @@ function renderTracks(result, preserveChoice) {
   select.innerHTML = `<option value="auto">${escapeText(auto)}</option>` + result.tracks.map(track =>
     `<option value="${track.subtitle_ordinal}">${escapeText([msg("Track {number}", {number:track.subtitle_ordinal}), isolate(track.language), isolate(track.codec), t(track.kind), track.forced && t("forced")].filter(Boolean).join(" · "))}</option>`
   ).join("");
-  if (result.tracks.some(track => String(track.subtitle_ordinal) === previous)) select.value = previous;
+  select.value = previous;
   const warning = result.explanation?.match(/Track language is unlabelled\. Using (\S+) as the source\./);
   $("#trackExplanation").dataset.recommendation = (result.recommended == null && result.explanation ? folderDetail(result.explanation) : auto) + (warning ? " · " +
     msg("Track language is unlabelled. Using {language} as the source.", {language:isolate(warning[1])}) : "");
@@ -1450,7 +1531,9 @@ function refreshSourceSelection() {
   if (!validatedPath) return;
   prepareEmbeddedEstimate = false;
   if (activeMode === "folder") discoverFolder();
-  if (activeMode === "media") scanMedia(true).catch(error => setPathStatus(error.message, "error"));
+  if (activeMode === "media") scanMedia(true).then(ready => {
+    if (ready) scheduleEstimate();
+  }).catch(error => setPathStatus(error.message, "error"));
 }
 
 function selectedMediaTrack() {
@@ -1463,6 +1546,10 @@ function selectedMediaTrack() {
 
 function refreshTrackExplanation(track) {
   const explanation = $("#trackExplanation");
+  if (!$("#trackSelect").value) {
+    explanation.textContent = t(folderChangeNotice);
+    return;
+  }
   if (explanation.dataset.recommendation) {
     explanation.textContent = track?.source_match === false
       ? t("source-track-mismatch — using your selected track despite its language label.")
@@ -1865,7 +1952,9 @@ async function refreshEstimate({prepareEmbedded = prepareEmbeddedEstimate} = {})
   const revision = ++estimateRevision;
   const input = validatedPath;
   const selected = activeMode === "folder" ? selectedFolderPaths() : [];
-  if (!input || input !== $("#pathInput").value.trim()) {
+  if (!input || input !== $("#pathInput").value.trim() ||
+      (activeMode === "media" && ($("#trackSelect").disabled || !$("#trackSelect").value)) ||
+      (activeMode === "folder" && folderScan?.body !== folderDiscoveryBody())) {
     resetEstimate();
     $("#usageEstimate").removeAttribute("aria-busy");
     return;
@@ -2015,12 +2104,61 @@ function projectDefaultsText(project) {
   return `${(defaults.target_languages || []).join(", ")} · ${defaults.provider || "auto"} · ${t(defaults.quality || "balanced")}`;
 }
 
+// Use in Workspace also applies the quality preset and provider restrictions.
+// Record the values the controls actually accepted, including those side effects.
+const projectWorkspaceFields = [
+  "sourceLanguage", "targetLanguage", "additionalTargets", "providerSelect", "modelInput",
+  "qualitySelect", "batchTokens", "translationStyle", "targetProfile", "qaMode", "contextMemory",
+  "contextText", "showName", "glossaryPath", "translationMemory", "artifactDirectory",
+  "bilingualOutput", "reviewCsv", "reviewHtml", "reportJson",
+  "rollingSummary", "termProposals", "glossaryAnalysis", "characterNameStyle",
+];
+let inheritedWorkspace = null;
+
+function captureWorkspaceFields() {
+  return new Map(projectWorkspaceFields.map(id => {
+    const input = $("#" + id);
+    const key = input.type === "checkbox" ? "checked" : "value";
+    return [id, {input, key, previous:input[key], edited:input.dataset.edited}];
+  }));
+}
+
+function restoreWorkspaceFields() {
+  if (!inheritedWorkspace) return;
+  const fields = inheritedWorkspace;
+  inheritedWorkspace = null;
+  for (const [id, field] of fields) {
+    if (field.input[field.key] !== field.applied || field.input.dataset.edited) fields.delete(id);
+  }
+  // A model override belongs to its route. Never pair it with a different provider.
+  if (!fields.has("providerSelect") || !fields.has("modelInput")) {
+    fields.delete("providerSelect");
+    fields.delete("modelInput");
+  }
+  // A new preset can share individual values with the project preset.
+  if (!fields.has("qualitySelect")) {
+    for (const id of ["batchTokens", "qaMode", "contextMemory"]) fields.delete(id);
+  }
+  for (const [id, {input, key, previous, edited}] of fields) {
+    input[key] = previous;
+    if (edited !== undefined) input.dataset.edited = edited;
+    if (id === "providerSelect") input.dispatchEvent(new Event("change"));
+  }
+  workspaceEdits++;
+  updateQualityHint();
+  updateProviderApplicability();
+}
+
 function renderActiveProject() {
   const active = Boolean(activeProject && activeProject.status !== "deleted");
   const path = active ? activeProject.path : "";
   if ($("#activeProjectPath").value !== path) {
     $("#activeProjectPath").value = path;
     $("#reviewerConsent").checked = false;
+    if (inheritedWorkspace) {
+      restoreWorkspaceFields();
+      refreshSourceSelection();
+    }
     scheduleEstimate();
   }
   $("#activeProjectBanner").hidden = !active;
@@ -2185,7 +2323,10 @@ async function createProject(event) {
 }
 
 function useActiveProject() {
-  if (!activeProject || $("#translationSetup").inert) return;
+  if (!activeProject || activeProject.status === "deleted" || $("#translationSetup").inert) return;
+  // A second application must not turn the first project's values into standalone defaults.
+  restoreWorkspaceFields();
+  const before = captureWorkspaceFields();
   workspaceEdits++;
   const defaults = activeProject.defaults || {};
   $("#sourceLanguage").value = defaults.source_language || "auto";
@@ -2213,6 +2354,8 @@ function useActiveProject() {
   $("#artifactDirectory").value = `${activeProject.path}/reports`;
   renderActiveProject();
   updateProviderApplicability();
+  for (const field of before.values()) field.applied = field.input[field.key];
+  inheritedWorkspace = before;
   showView("workspace");
   refreshSourceSelection();
   scheduleEstimate();
@@ -2448,26 +2591,54 @@ async function mergeSelectedTerminology() {
 }
 
 async function previewTerminologyImport() {
-  if (!activeProject) return;
+  const button = $("#previewTerminologyImport");
+  if (!activeProject || button.disabled) return;
+  const project = activeProject, kind = terminologyKind;
+  const file = $("#terminologyImportPath").value, conflict = $("#terminologyConflict").value;
+  let applying = false;
+  const current = () => activeProject === project && terminologyKind === kind &&
+    (applying || ($("#terminologyImportPath").value === file && $("#terminologyConflict").value === conflict));
+  const status = $("#terminologyTransferStatus");
+  status.textContent = "";
+  button.disabled = true;
   try {
     const result = await jsonRequest("/api/projects/terminology/import-preview", {method:"POST", body:JSON.stringify({
-      project_path:activeProject.path, import_path:$("#terminologyImportPath").value, kind:terminologyKind,
-    })});
-    terminologyImportToken = result.token;
+      project_path:project.path, import_path:file, kind,
+    })}, false);
+    if (!current()) return;
     if (!result.ready) {
-      $("#terminologyTransferStatus").textContent = `${result.errors.length} import error(s); nothing changed.`;
+      const first = result.errors[0];
+      status.textContent = first ? msg("Row {row} · {error}", {row:first.row, error:t(first.error)}) : t("No entries to import.");
       return;
     }
-    const sample = result.sample.slice(0, 3).map((row) => `${row[terminologySourceKey()]} → ${row[terminologyTargetKey()]}`).join(" | ");
-    const preview = msg("Preview: {count} {kind} row(s).", {count:result.row_count, kind:t(terminologyKind)});
-    const question = msg("Apply with {policy} conflict policy?", {policy:t($("#terminologyConflict").value)});
-    const accepted = window.confirm(`${preview}\n${isolate(sample)}\n\n${question}`);
-    if (!accepted) { $("#terminologyTransferStatus").textContent = "Preview complete; import not applied."; return; }
-    const applied = await jsonRequest("/api/projects/terminology/import-apply", {method:"POST", body:JSON.stringify({token:terminologyImportToken, conflict:$("#terminologyConflict").value})});
-    $("#terminologyTransferStatus").textContent = `Imported: ${applied.added} added, ${applied.replaced} replaced, ${applied.skipped} skipped.`;
-    terminologyImportToken = "";
+    const lines = [msg("Preview: {count} {kind} row(s).", {count:result.row_count, kind:t(kind)}),
+      `${t("Project")} · ${isolate(result.project_name)}`, isolate(project.path)];
+    if (kind === "memory") {
+      const pairs = result.language_pairs;
+      const codes = pairs.slice(0, 8).map(pair => isolate(pair.join(" → "))).join(listSeparator());
+      lines.push(`${t("Languages")} (${pairs.length}) · ${codes}${pairs.length > 8 ? " …" : ""}`);
+      if (result.other_pairs) lines.push(t("Some text already exists in another language pair. Importing may add separate entries."));
+    }
+    const excerpt = text => isolate(text.length > 80 ? text.slice(0, 80) + "…" : text);
+    lines.push(...result.sample.slice(0, 3).map(row =>
+      `${excerpt(row[terminologySourceKey()])} → ${excerpt(row[terminologyTargetKey()])}`));
+    lines.push(msg("Apply with {policy} conflict policy?", {policy:t(conflict)}));
+    const accepted = window.confirm(lines.join("\n"));
+    if (!current()) return;
+    if (!accepted) { status.textContent = t("Import cancelled."); return; }
+    // Edits to the next import cannot change the destination of this receipt.
+    applying = true;
+    const applied = await jsonRequest("/api/projects/terminology/import-apply", {method:"POST", body:JSON.stringify({
+      token:result.token, conflict,
+    })}, false);
+    if (!current()) return;
+    status.textContent = msg("Added {added} · Replaced {replaced} · Skipped {skipped}", applied);
     await loadTerminology();
-  } catch (error) { $("#terminologyTransferStatus").textContent = error.message; toast(error.message); }
+  } catch (error) {
+    if (current()) { status.textContent = error.message; toast(error.message); }
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function exportTerminology() {
@@ -2737,8 +2908,7 @@ function jobActionLocked(action) {
 }
 
 function guardedJobAction(job, action) {
-  return action === "retry-selected" || action === "run-again" ||
-    (action === "retry" && !job?.summary?.estimate_only);
+  return !job?.summary?.estimate_only && ["retry-selected", "run-again", "retry"].includes(action);
 }
 
 function jobButtonLock(job, action) {
@@ -2946,12 +3116,69 @@ function jobCost(job) {
 }
 
 function jobStatusBadge(job) {
-  if (job.runnable === false) return '<span class="state-badge warning">' + escapeText(t("Read-only history")) + '</span>';
-  const tone = job.state === "completed" ? "ready"
+  const {tone, label, detail} = jobProgress(job);
+  return `<span class="state-badge ${tone}" translate="no">${escapeText(label)}</span>` +
+    (detail ? `<small class="job-progress-text" translate="no">${escapeText(detail)}</small>` : "");
+}
+
+// Use only the worker's accepted counts. Legacy counters can be batch numbers,
+// and a message, preview, path or terminal state cannot prove a successful save.
+function hasCueCounts(job) {
+  return job.progress_unit === "cues" && Number.isSafeInteger(job.progress_total) &&
+    Number.isSafeInteger(job.progress_current) && job.progress_current >= 0 && job.progress_current <= job.progress_total;
+}
+
+function jobProgress(job) {
+  if (job.runnable === false) return {label:t("Read-only history"), tone:"warning", percent:null, detail:""};
+  let label = jobStateLabel(job.state);
+  let tone = job.state === "completed" ? "ready"
     : job.state === "completed-with-warnings" || job.state === "paused" || job.state === "needs-ocr" || job.state === "waiting-agent" ? "warning"
     : job.state === "failed" || job.state === "stopped" || job.state === "cancelled" ? "failed" : "running";
-  const percent = !terminalStates.has(job.state) && job.progress_total ? ` ${Math.min(100, Math.round(100 * (job.progress_current || 0) / job.progress_total))}%` : "";
-  return `<span class="state-badge ${tone}">${escapeText(jobStateLabel(job.state))}${escapeText(percent)}</span>`;
+  if (job.summary?.estimate_only || job.artifacts?.estimate || job.usage?.estimate) {
+    return {label, tone, percent:null, detail:""};
+  }
+  const done = job.state === "completed" || job.state === "completed-with-warnings";
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const parts = [];
+  let notice = "";
+  let percent = null;
+  if (["translating", "validating"].includes(job.state)) {
+    if (job.progress_stage === "qa") label = t("Quality checks");
+    if (job.progress_stage === "saving") label = t("Saving");
+  }
+  if (job.summary?.input_mode === "folder") {
+    const {progress_files_total:total, progress_files_saved:saved, progress_files_skipped:skipped} = job;
+    if (count(saved) && count(skipped) && (total == null || (count(total) && saved + skipped <= total))) {
+      parts.push(t("Files saved") + " " + (total == null ? saved : isolate(saved + " / " + total)));
+      parts.push(t("Files skipped") + " " + skipped);
+      if (done && skipped === total && !saved) notice = t("No work");
+      else if (done && count(total) && saved + skipped < total) {
+        notice = t("Incomplete");
+        tone = "warning";
+      }
+    }
+  } else if (hasCueCounts(job)) {
+    const {progress_current:accepted, progress_total:total, progress_kept:kept} = job;
+    if (total === 0) {
+      if (done) notice = t("No work");
+      else parts.push(t("No cues to translate"));
+    } else {
+      const verified = job.progress_saved === true && !job.error && !job.publication_failure;
+      const complete = done && verified && accepted === total && kept === 0;
+      // Avoid rounding up even at the largest exact JSON integer.
+      percent = complete ? 100 : Math.min(99, Number(100n * BigInt(accepted) / BigInt(total)));
+      parts.push(t("Cues accepted") + " " + isolate(accepted + " / " + total));
+      if (count(kept) && kept) parts.push(t("Unresolved cues") + " " + kept);
+      if (done && !complete) {
+        notice = t("Incomplete");
+        tone = "warning";
+        if (!verified) parts.push(t("Output not verified"));
+      }
+    }
+  }
+  if (notice) label = notice;
+  if (percent !== null) label += " " + percent + "%";
+  return {label, tone, percent, detail:parts.join(" · "), notice};
 }
 
 function publicationMessage(text) {
@@ -3007,6 +3234,22 @@ function jobMessage(job) {
   if (category && !["qa", "validation", "source-track-mismatch"].includes(category)) return t(text);
   const file = text.match(/^\[([^\]\r\n]+)\] (.+)$/);
   if (file && !job.inFolder) return isolate(file[1]) + " · " + jobMessage({message:file[2], inFolder:true});
+  const incomplete = "Subtitle saved — review incomplete.";
+  if (text.includes(incomplete)) {
+    // Each saved target gets a line. Folder detail may also contain separate QA warnings.
+    const parts = text.split(/\n| \| /);
+    if (parts.length > 1) return parts.map(message => jobMessage({message, inFolder:job.inFolder})).join(" · ");
+    for (const reason of [
+      "The provider rejected optional review due to quota.",
+      "The provider rejected the optional review. Check the provider settings.",
+      "Review delivery is uncertain. The request may have been billed. Check provider usage before retrying.",
+    ]) {
+      const notice = text.replace(/^Warning: /, "");
+      const prefix = incomplete + " " + reason + " Further provider work was skipped. Saved to ";
+      if (notice.startsWith(prefix)) return [t(incomplete), t(reason),
+        msg("Further provider work was skipped. Saved to {path}", {path:isolate(notice.slice(prefix.length))})].join(" ");
+    }
+  }
   if (text.startsWith("Translation publication failed (")) return publicationMessage(text);
   if (text.startsWith("usage: {")) return usageMessage(text);
   const chunk = text.match(/^Translating chunk (\d+)\/(\d+) \((\d+) subtitle text units\)$/);
@@ -3068,6 +3311,9 @@ function jobMessage(job) {
   const translating = text.match(/^Translating (\d+) subtitle text unit\(s\) with provider '(.+)'$/);
   if (translating) return msg("Translating {count} cues with {provider}", {count:translating[1],provider:isolate(translating[2])});
   if (text.startsWith("Reading subtitle file: ")) return msg("Reading {file}", {file:isolate(text.slice(23))});
+  if (text === "Checking 1 cue for optional review") return t(text);
+  const candidates = text.match(/^Checking (\d+) cues for optional review$/);
+  if (candidates) return msg("Checking {count} cues for optional review", {count:candidates[1]});
   const check = text.match(/^Semantic review: checking cue (\S+)$/);
   if (check) return msg("Checking cue {id}", {id:isolate(check[1])});
   const preserved = text.match(/^Warning: preserved the source file\. Saved output to (.+)$/);
@@ -3096,6 +3342,8 @@ function jobDetails(job, archivedView) {
   }
   const usage = job.usage || {};
   const facts = [];
+  const progress = jobProgress(job);
+  if (progress.detail) facts.push([t("Translation progress"), progress.label + " · " + progress.detail]);
   const count = key => usageCount(usage, key, isActiveJob(job));
   facts.push([t("Requests"), job.summary?.estimate_only ? "0" : count("request_count")]);
   if (!job.summary?.estimate_only) facts.push([t("Total tokens"), count("total_tokens")]);
@@ -3316,9 +3564,73 @@ function applyReviewFilters() {
   });
 }
 
-function approvalButtons(kind, item) {
-  const key = kind === "tm" ? item.id : item.source_term;
-  return `<article class="approval-item"><div><strong dir="auto" translate="no">${escapeText(kind === "tm" ? item.source_text : item.source_term)}</strong><small dir="auto" translate="no">${escapeText(kind === "tm" ? item.target_text : (item.suggested_target || item.target_term || msg("Occurrences: {count}", {count:item.occurrences || 0})))}</small></div><span>${escapeText(t(item.status || "proposed"))}</span><button type="button" data-approval-kind="${kind}" data-approval-key="${escapeText(key)}" data-approval-status="approved">${escapeText(t("Approve"))}</button><button type="button" data-approval-kind="${kind}" data-approval-key="${escapeText(key)}" data-approval-status="rejected">${escapeText(t("Reject"))}</button></article>`;
+function memoryApprovalButtons(item) {
+  return `<article class="approval-item"><div><strong dir="auto" translate="no">${escapeText(item.source_text)}</strong><small dir="auto" translate="no">${escapeText(item.target_text)}</small></div><span>${escapeText(t(item.status || "proposed"))}</span><button type="button" data-approval-kind="tm" data-approval-key="${escapeText(item.id)}" data-approval-status="approved">${escapeText(t("Approve"))}</button><button type="button" data-approval-kind="tm" data-approval-key="${escapeText(item.id)}" data-approval-status="rejected">${escapeText(t("Reject"))}</button></article>`;
+}
+
+function glossaryLanguage(code) {
+  return /^(auto|automatic|und)$/i.test(code || "") ? "" : code || "";
+}
+
+function glossaryValues(item, data) {
+  return {
+    source_language:glossaryLanguage(item.source_language) || data.glossary_source_language || "",
+    target_language:glossaryLanguage(item.target_language) || data.glossary_target_language || "",
+    target_term:item.target_term || item.suggested_target || "",
+  };
+}
+
+function glossaryEntry(item, data, cues) {
+  const original = glossaryValues(item, data);
+  const draft = glossaryDrafts.get(item.row_id) || original;
+  const field = (key, label, fixed=false) => `<label>${escapeText(t(label))}
+    <input data-term-field="${key}" type="text" dir="${key === "target_term" ? "auto" : "ltr"}"
+      value="${escapeText(draft[key])}" ${fixed ? "readonly" : ""} required></label>`;
+  const examples = (Array.isArray(item.example_cue_ids) ? item.example_cue_ids : [])
+    .map(id => cues.get(String(id))).filter(Boolean);
+  return `<article class="glossary-entry" data-glossary-entry="${escapeText(item.row_id)}">
+    <div class="glossary-heading"><strong><bdi>${escapeText(item.source_term)}</bdi></strong>
+      <span>${escapeText(t(item.status || "proposed"))}</span></div>
+    ${item.suggested_target ? `<p>${escapeText(t("Suggestion"))} · <bdi>${escapeText(item.suggested_target)}</bdi></p>` : ""}
+    ${item.status === "approved" ? `<p>${escapeText(t("Approved target"))} · <bdi>${escapeText(original.target_term)}</bdi></p>` : ""}
+    ${examples.length ? examples.map(row => `<div class="glossary-example">
+      <small>${escapeText(msg("Cue {id}", {id:row.id}))}</small>
+      <p dir="auto" translate="no">${escapeText(row.original)}</p>
+      <p dir="auto" translate="no">${escapeText(reviewBaseline[row.id] ?? row.translated)}</p></div>`).join("") :
+      `<small>${escapeText(t("No matching example is available."))}</small>`}
+    <div class="glossary-languages">${field("source_language","Source language code",!!glossaryLanguage(item.source_language))}
+      ${field("target_language","Target language",!!glossaryLanguage(item.target_language))}</div>
+    ${field("target_term","Editable translation")}
+    <div class="glossary-actions">${[["approved","Approve"],["rejected","Reject"],["cancel","Cancel"]].map(([action,label]) =>
+      `<button type="button" class="secondary-button" data-approval-kind="glossary" data-approval-status="${action}">${escapeText(t(label))}</button>`).join("")}</div>
+  </article>`;
+}
+
+function renderGlossary(data) {
+  const files = data.glossary_files || [], selected = data.glossary_file;
+  const choices = files.map(file => `<button type="button" class="secondary-button" data-approval-kind="glossary"
+    data-glossary-file="${escapeText(file.name)}" ${file.name === selected ? 'disabled aria-current="true"' : ""}>
+    <bdi>${escapeText(file.name)}</bdi> · <bdi>${escapeText(file.modified)}</bdi></button>`).join("");
+  const cues = new Map((data.rows || []).map(row => [String(row.id),row]));
+  const rows = selected && !data.glossary_error ? (data.glossary || []).map(item => glossaryEntry(item, data, cues)).join("") : "";
+  $("#reviewGlossary").innerHTML = `<fieldset aria-busy="${glossaryBusy}" ${glossaryBusy || glossaryLocked ? "disabled" : ""}>
+    ${files.length ? `<p>${escapeText(t("This glossary has not been verified for this output."))}</p>
+      ${!selected ? `<strong>${escapeText(t("Choose a file"))}</strong>` : ""}${choices}` : ""}
+    ${selected ? `<p>${escapeText(t("Glossary file"))} · <bdi>${escapeText(selected)}</bdi></p>` : ""}
+    ${rows ? `<p>${escapeText(t("Decisions affect only this glossary. Select it for future translations. Saved subtitles stay unchanged."))} ${escapeText(t("Rerunning with different terms may invalidate saved progress and incur charges."))}</p>
+      <p>${escapeText(t("Suggestions are unverified. Check the examples before approving."))}</p>${rows}` :
+      !data.glossary_error && (selected || !files.length) ? `<p class="no-settings">${escapeText(t("No glossary proposals."))}</p>` : ""}
+    </fieldset><p role="alert" data-glossary-notice>${escapeText(glossaryNotice || t(data.glossary_error || ""))}</p>`;
+}
+
+function captureGlossaryDraft(entry) {
+  const item = reviewData.glossary.find(row => row.row_id === entry.dataset.glossaryEntry);
+  if (!item) return;
+  const original = glossaryValues(item, reviewData);
+  const values = Object.fromEntries([...entry.querySelectorAll("[data-term-field]")].map(input => [input.dataset.termField, input.value]));
+  if (Object.keys(original).some(key => values[key] !== original[key])) glossaryDrafts.set(item.row_id, values);
+  else glossaryDrafts.delete(item.row_id);
+  return item;
 }
 
 document.addEventListener("click", async (event) => {
@@ -3349,12 +3661,19 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+function renderMemory(data) {
+  $("#reviewMemory").innerHTML = data.translation_memory?.length ? data.translation_memory.map(memoryApprovalButtons).join("") : `<p class='no-settings'>${escapeText(t("No translation memory attached."))}</p>`;
+}
+
 function renderApprovals(data) {
-  $("#reviewMemory").innerHTML = data.translation_memory?.length ? data.translation_memory.map((item) => approvalButtons("tm", item)).join("") : `<p class='no-settings'>${escapeText(t("No translation memory attached."))}</p>`;
-  $("#reviewGlossary").innerHTML = data.glossary?.length ? data.glossary.map((item) => approvalButtons("glossary", item)).join("") : `<p class='no-settings'>${escapeText(t("No glossary proposals."))}</p>`;
+  renderMemory(data);
+  renderGlossary(data);
 }
 
 function renderReview(data) {
+  glossaryDrafts.clear();
+  glossaryBusy = glossaryLocked = false;
+  glossaryNotice = "";
   reviewData = data;
   $("#reviewWorkspace").hidden = false;
   data.rows.forEach(row => { row.measuredText = row.translated; });
@@ -3527,23 +3846,39 @@ async function findMemorySuggestions() {
   } catch (error) { $("#fuzzyStatus").textContent = error.message; }
 }
 
-async function loadReview(encoding = "auto") {
+async function loadReview(encoding = "auto", jobPair = null) {
+  const edits = () => unsavedReview() || glossaryDrafts.size ? JSON.stringify([currentReviewEdits(), [...glossaryDrafts]]) : null;
+  const discard = edits();
+  if (discard && !window.confirm(t("Discard unsaved edits and open this review?"))) return false;
   const generation = ++reviewLoadGeneration;
-  const discard = unsavedReview() ? JSON.stringify(currentReviewEdits()) : null;
-  if (discard && !window.confirm(t("Discard unsaved edits and open this review?"))) return;
+  // Jobs supplies only the subtitle pair. Keep the current session and all four
+  // fields together until the replacement opens, including during encoding retries.
+  const fields = [$("#reviewSource"), $("#reviewOutput"), $("#reviewCsvPath"), $("#reviewMemoryPath")];
+  const original = fields.map(field => field.value);
+  const changed = () => fields.some((field, i) => field.value !== original[i]);
+  const paths = jobPair ? [jobPair.source, jobPair.output, "", ""] : original;
+  if (jobPair) {
+    showView("review");
+    $("#subtitleReviewTab").click();
+  }
   window.nyxEncodingChoices("reviewEncodingChoices");
   $("#reviewLoadStatus").textContent = "Loading local subtitles…";
   try {
-    const payload = {...readingOptions(), input_encoding: typeof encoding === "string" ? encoding : "auto", source_path: $("#reviewSource").value.trim(), output_path: $("#reviewOutput").value.trim(), review_csv: $("#reviewCsvPath").value.trim() || null, memory_path: $("#reviewMemoryPath").value.trim() || null};
-    const result = await jsonRequest("/api/review/open", {method:"POST", body:JSON.stringify(payload)});
-    if (generation !== reviewLoadGeneration ||
-        (unsavedReview() && discard !== JSON.stringify(currentReviewEdits()))) {
+    const [source_path, output_path, csv, memory] = paths.map(path => path.trim());
+    const payload = {...readingOptions(), input_encoding: typeof encoding === "string" ? encoding : "auto",
+      source_path, output_path, review_csv:csv || null, memory_path:memory || null};
+    const result = await jsonRequest("/api/review/open", {method:"POST", body:JSON.stringify(payload)}, false);
+    const pending = edits();
+    if (generation !== reviewLoadGeneration || changed() || (pending && discard !== pending)) {
       if (generation === reviewLoadGeneration) $("#reviewLoadStatus").textContent = t("Save your edits before opening another review.");
-      await jsonRequest("/api/review/" + encodeURIComponent(result.review_id), {method:"DELETE"});
+      await jsonRequest("/api/review/" + encodeURIComponent(result.review_id), {method:"DELETE"}, false);
       return;
     }
+    if (!result.review_id || !Array.isArray(result.data?.rows)) throw new Error("Invalid local response");
+    const baseline = Object.fromEntries(result.data.rows.map(row => [row.id, row.translated]));
+    if (jobPair) fields.forEach((field, i) => { field.value = paths[i]; });
     activeReviewId = result.review_id;
-    reviewBaseline = Object.fromEntries(result.data.rows.map(row => [row.id, row.translated]));
+    reviewBaseline = baseline;
     reviewSaved = reviewBaseline;
     $("#paidReviewScope").value="all"; $("#paidReviewRange").hidden=true;
     $("#paidFirst").value=1; $("#paidLast").value=result.data.rows.length;
@@ -3565,7 +3900,7 @@ async function loadReview(encoding = "auto") {
     $("#reviewSaveStatus").textContent = "";
 
     renderReview(result.data);
-    const setup=await jsonRequest("/api/review/"+encodeURIComponent(result.review_id)+"/bilingual",{method:"POST",body:JSON.stringify({action:"setup-info"})});
+    const setup=await jsonRequest("/api/review/"+encodeURIComponent(result.review_id)+"/bilingual",{method:"POST",body:JSON.stringify({action:"setup-info"})}, false);
     if(activeReviewId===result.review_id){
       $("#paidSource").value=setup.source_language;$("#paidTarget").value=setup.target_language;
       $("#paidSource").readOnly=$("#paidTarget").readOnly=setup.locked;
@@ -3574,7 +3909,14 @@ async function loadReview(encoding = "auto") {
   } catch (error) {
     if (generation !== reviewLoadGeneration) return;
     $("#reviewLoadStatus").textContent = error.message;
-    window.nyxEncodingChoices("reviewEncodingChoices", error.previews, loadReview);
+    const retry = async value => {
+      if (generation !== reviewLoadGeneration || changed()) return;
+      // The picker clears itself on selection. Restore it if the user cancels.
+      if (await loadReview(value, jobPair) === false && generation === reviewLoadGeneration) {
+        window.nyxEncodingChoices("reviewEncodingChoices", error.previews, retry);
+      }
+    };
+    window.nyxEncodingChoices("reviewEncodingChoices", error.previews, retry);
   }
 }
 
@@ -3698,7 +4040,8 @@ async function reviewApproval(button) {
   if (!activeReviewId) return;
   const session = activeReviewId, base = "/api/review/" + encodeURIComponent(session);
   const kind = button.dataset.approvalKind;
-  const payload = kind === "tm" ? {id:Number(button.dataset.approvalKey), status:button.dataset.approvalStatus} : {source_term:button.dataset.approvalKey, status:button.dataset.approvalStatus};
+  if (kind === "glossary") return submitGlossary(button, session, base);
+  const payload = {id:Number(button.dataset.approvalKey), status:button.dataset.approvalStatus};
   try {
     await jsonRequest(base + "/" + kind, {method:"POST", body:JSON.stringify(payload)});
     if (session !== activeReviewId) return;
@@ -3706,10 +4049,93 @@ async function reviewApproval(button) {
     const {data} = await jsonRequest(base);
     if (session !== activeReviewId || generation !== reviewApprovalGeneration) return;
     reviewData.translation_memory = data.translation_memory;
-    reviewData.glossary = data.glossary;
-    renderApprovals(reviewData);
-    refreshReviewContext();
+    renderMemory(reviewData);
   } catch (error) { if (session === activeReviewId) toast(error.message); }
+}
+
+async function submitGlossary(button, session, base) {
+  if (glossaryBusy || glossaryLocked || !button.isConnected || button.disabled) return;
+  const review = reviewData, revision = review.glossary_revision;
+  const current = () => session === activeReviewId && review === reviewData;
+  const file = button.dataset.glossaryFile, status = button.dataset.approvalStatus;
+  const entry = button.closest("[data-glossary-entry]");
+  const item = entry && captureGlossaryDraft(entry);
+  const focus = () => {
+    const entries = [...document.querySelectorAll("[data-glossary-entry]")];
+    const row = item ? entries.find(el => el.dataset.glossaryEntry === item.row_id) : entries[0];
+    row?.querySelector('[data-term-field="target_term"]').focus({preventScroll:!!item});
+  };
+  let payload;
+  if (file) {
+    if (glossaryDrafts.size && !window.confirm(t("Discard these unsaved edits?"))) return;
+    payload = {select_file:file, revision};
+  } else {
+    if (!item?.row_id) return;
+    if (status === "cancel") {
+      glossaryDrafts.delete(item.row_id);
+      glossaryNotice = "";
+      renderGlossary(review);
+      focus();
+      return;
+    }
+    const values = glossaryDrafts.get(item.row_id) || glossaryValues(item, review);
+    if (status === "approved") {
+      for (const input of entry.querySelectorAll("[data-term-field]")) {
+        if (input.required && !input.value.trim()) {
+          input.value = "";
+          input.reportValidity();
+          return;
+        }
+      }
+    }
+    payload = {source_term:item.source_term, row_id:item.row_id, status, revision,
+      source_language:values.source_language.trim(), target_language:values.target_language.trim(),
+      target_term:values.target_term.trim()};
+  }
+  glossaryBusy = true;
+  glossaryNotice = "";
+  const fieldset = $("#reviewGlossary fieldset");
+  fieldset.disabled = true;
+  fieldset.setAttribute("aria-busy", "true");
+  $("[data-glossary-notice]").textContent = "";
+  let posted = false;
+  try {
+    const result = await jsonRequest(base + "/glossary", {method:"POST", body:JSON.stringify(payload)}, false);
+    if (!current()) return;
+    posted = true;
+    if (!result.ok) throw new Error(t("Unknown error"));
+    const {data} = await jsonRequest(base, {}, false);
+    if (!current()) return;
+    if (!data?.glossary_revision || data.glossary_revision === revision || !Array.isArray(data.glossary) ||
+        data.glossary_file !== (file || review.glossary_file) ||
+        (item && !data.glossary.some(row => row.row_id === item.row_id && row.status === status &&
+          (status !== "approved" || row.target_term === payload.target_term)))) throw new Error(t("Unknown error"));
+    // Keep live subtitle edits and independent translation-memory operations intact.
+    for (const key of ["glossary", "glossary_revision", "glossary_files", "glossary_file",
+                       "glossary_source_language", "glossary_target_language", "glossary_error"]) review[key] = data[key];
+    if (file) glossaryDrafts.clear();
+    else glossaryDrafts.delete(item.row_id);
+    glossaryBusy = false;
+    renderGlossary(review);
+    refreshReviewContext();
+    focus();
+    if (!file) toast(msg("Saved {file}", {file:isolate(review.glossary_file)}));
+  } catch (error) {
+    if (!current()) return;
+    glossaryBusy = false;
+    // Delivery or refresh may be uncertain. Never resend to rediscover a decision.
+    glossaryLocked = posted || error.status !== 400 ||
+      error.message === t("The glossary or subtitles changed. Reopen review before saving.");
+    glossaryNotice = error.message;
+    if (glossaryLocked) glossaryNotice += " " + t("Reopen the review to check the saved glossary before continuing.");
+    const panel = $("#reviewGlossary fieldset");
+    panel.disabled = glossaryLocked;
+    panel.setAttribute("aria-busy", "false");
+    const notice = $("[data-glossary-notice]");
+    if (button.isConnected) (entry || button).after(notice);
+    notice.textContent = glossaryNotice;
+    if (!glossaryLocked) button.focus();
+  }
 }
 
 async function loadBenchmarks() {
@@ -3844,8 +4270,15 @@ async function cleanupJobs() {
 
 function latestJob(next, current, changed = false) {
   if (current?.id !== next.id) return next;
+  if (next.runnable === false || current.runnable === false) return next;
   if (terminalStates.has(current.state) !== terminalStates.has(next.state)) return terminalStates.has(current.state) ? current : next;
   const order = next.updated_at - current.updated_at || next.events?.at(-1)?.sequence - current.events?.at(-1)?.sequence;
+  // A batch boundary need not append an event. When the clocks tie, newer
+  // accepted work wins within the same plan and state, never across job IDs.
+  if (!order && current.state === next.state && hasCueCounts(next) && hasCueCounts(current) &&
+      next.progress_total === current.progress_total && current.progress_current !== next.progress_current) {
+    return current.progress_current > next.progress_current ? current : next;
+  }
   return order < 0 || (!order && changed) ? current : next;
 }
 
@@ -3863,7 +4296,10 @@ async function loadJobs() {
     });
     const data = await jsonRequest(`/api/jobs?${params.toString()}`, {}, false);
     if (revision !== jobsRevision) return;
-    const jobs = data.jobs.map(row => latestJob(row, displayedJob, before !== displayedJob));
+    const jobs = data.jobs.map(row => {
+      const previous = displayedJobs?.find(item => item.id === row.id);
+      return latestJob(latestJob(row, previous), displayedJob, before !== displayedJob);
+    });
     if (pollTimer) pollTimer.latest = jobs.find(row => row.id === pollTimer.jobId);
     jobsPage = data.page;
     jobsPages = data.pages;
@@ -3948,7 +4384,8 @@ async function importTransferableSettings() {
   const path = $("#settingsImportPath").value.trim();
   if (!path || !window.confirm(t("Import these SubNyx preferences? SubNyx will create an atomic backup and keep all existing provider keys."))) return;
   try {
-    await jsonRequest("/api/settings/import", {method:"POST",body:JSON.stringify({path,confirmed:true})});
+    const result = await jsonRequest("/api/settings/import", {method:"POST",body:JSON.stringify({path,confirmed:true})});
+    $("#legacyCreditNotice").hidden = !result.legacy_credit;
     $("#reviewerConsent").checked = false;
     scheduleEstimate();
     $("#settingsTransferStatus").textContent = "Settings imported; existing provider credentials were preserved.";
@@ -3962,6 +4399,16 @@ async function importTransferableSettings() {
 // A retry can create a billable child job. Keep the guard on its parent ID across
 // row redraws and through the second click of a fast, successful submission.
 const submittingParents = new Set();
+// Store only parent IDs. A reload before acknowledgement makes every outstanding
+// child submission uncertain. A successful sibling or status read cannot clear it.
+const pendingJobActions = new Map();
+function rememberJobAction(jobId, state) {
+  if (state) pendingJobActions.set(jobId, state);
+  else pendingJobActions.delete(jobId);
+  jobStorage("nyx.pendingJobActions", pendingJobActions.size ? JSON.stringify([...pendingJobActions.keys()]) : null);
+  setTranslationBusy(pendingJobActions.size > 0, "job-actions");
+}
+
 function setParentSubmitting(jobId, submitting) {
   if (submitting) submittingParents.add(jobId);
   else submittingParents.delete(jobId);
@@ -3975,35 +4422,59 @@ function setParentSubmitting(jobId, submitting) {
 async function postJobAction(jobId, action, payload = {}) {
   if (jobActionLocked(action)) return;
   const guarded = guardedJobAction(displayedJobs?.find(row => row.id === jobId), action);
-  if (guarded && submittingParents.has(jobId)) return;
-  if (guarded) setParentSubmitting(jobId, true);
+  if (guarded && (submittingParents.has(jobId) || translationLocks.has("submit"))) return;
+  if (guarded && jobContactMessage) {
+    showView("workspace");
+    $("#dismissJobContact").focus();
+    return;
+  }
+  if (guarded) {
+    setParentSubmitting(jobId, true);
+    rememberJobAction(jobId, "sending");
+  }
   try {
-    const job = await jsonRequest(`/api/jobs/${encodeURIComponent(jobId)}/${action}`, {method:"POST", body:JSON.stringify(payload)});
-    if (guarded) setTimeout(() => setParentSubmitting(jobId, false), 700);
+    const job = await jsonRequest(`/api/jobs/${encodeURIComponent(jobId)}/${action}`, {
+      method:"POST", body:JSON.stringify(payload), signal:guarded ? globalThis.AbortSignal?.timeout?.(60000) : undefined,
+    });
+    if (guarded) {
+      if (!hasJobId(job) || job.id === jobId) throw new Error(t(unknownSubmission));
+      rememberJobAction(jobId, null);
+      setTimeout(() => setParentSubmitting(jobId, false), 700);
+    }
     return job;
   } catch (error) {
-    if (guarded) setParentSubmitting(jobId, false);
+    if (guarded) {
+      if (jobSubmissionRejected(error)) {
+        rememberJobAction(jobId, null);
+        setParentSubmitting(jobId, false);
+      } else {
+        rememberJobAction(jobId, "lost");
+        updateJobContact();
+        if ($("#jobsView").hidden === false) showView("workspace");
+      }
+    }
     throw error;
   }
 }
 
 async function runJobAction(jobId, action) {
+  const before = activeJobId;
   try {
     const job = await postJobAction(jobId, action);
     if (!job) return;
-    if (jobId === activeJobId || action === "retry" || action === "run-again") {
-      clearTimeout(pollTimer?.timer);
-      pollTimer = null;
-      activeJobId = job.id;
-      localStorage.setItem("nyx.lastJobId", activeJobId);
-      renderJob(job);
-      if (isActiveJob(job)) pollJob(job.id);
+    // A local estimate can finish while a different translation is disconnected.
+    // Only that translation's own result can resolve its status.
+    const switchJob = (action === "retry" || action === "run-again") && !jobContactMessage &&
+      !(job.summary?.estimate_only && translationLocks.has("job"));
+    if (before === activeJobId && !translationLocks.has("submit") && (job.id === activeJobId || switchJob)) {
+      followJob(latestJob(job, displayedJob));
     }
     await loadJobs();
   } catch (error) { toast(error.message); }
 }
 
 async function retrySelectedBatch(button) {
+  const before = activeJobId;
   const card = button.closest(".batch-history");
   const paths = [...card.querySelectorAll("[data-retry-path]:checked")].map((item) => item.dataset.retryPath);
   if (!paths.length) return toast(t("Select one or more failed or needs-OCR files."));
@@ -4014,11 +4485,10 @@ async function retrySelectedBatch(button) {
     if (summary.dataset.retryGuidance === `/api/jobs/${encodeURIComponent(button.dataset.retrySelected)}/retry`) {
       summary.hidden = true;
     }
-    activeJobId = job.id;
-    localStorage.setItem("nyx.lastJobId", job.id);
+    if (before !== activeJobId || translationLocks.has("submit") || jobContactMessage ||
+        (job.summary?.estimate_only && translationLocks.has("job"))) return;
     showView("workspace");
-    renderJob(job);
-    pollJob(job.id);
+    followJob(job);
   } catch (error) { toast(error.message); }
 }
 
@@ -4235,8 +4705,162 @@ async function saveModel(model) {
   } catch (error) { $("#providerResult").textContent = error.message; }
 }
 
+// Pending submissions belong to this tab. Store no form data and never infer
+// acceptance from a similar entry in Jobs.
+function jobStorage(key, value) {
+  try {
+    const tabOnly = key === "nyx.pendingSubmission" || key === "nyx.pendingJobActions";
+    const storage = tabOnly ? (globalThis.sessionStorage || localStorage) : localStorage;
+    if (value === undefined) return storage.getItem(key);
+    if (value) storage.setItem(key, value);
+    else storage.removeItem(key);
+  } catch { /* The in-memory lock still applies when browser storage is blocked. */ }
+}
+
+function stopJobPoll() {
+  if (pollTimer?.timer != null) clearTimeout(pollTimer.timer);
+  pollTimer = null;
+}
+
+function releaseJob() {
+  stopJobPoll();
+  if (jobStorage("nyx.lastJobId") === activeJobId) jobStorage("nyx.lastJobId", null);
+  if (jobStorage("nyx.runningJobId") === activeJobId) jobStorage("nyx.runningJobId", null);
+  jobStorage("nyx.pendingSubmission", null);
+  activeJobId = null;
+  activeJobMayBill = false;
+  displayedJob = null;
+  $("#jobPanel").hidden = true;
+  updateJobContact("");
+  for (const id of ["pauseJob", "continueJob", "stopJob"]) $("#" + id).disabled = true;
+  $("#progressFill").style.width = "0%";
+  $(".progress-track").hidden = true;
+  setTranslationBusy(false, "job");
+}
+
+let statusWarning = "";
+function updateJobContact(message = statusWarning) {
+  statusWarning = message;
+  const lost = [...pendingJobActions.values()].includes("lost");
+  jobContactMessage = lost ? unknownSubmission : statusWarning;
+  $("#jobContact").hidden = !jobContactMessage;
+  if (!jobContactMessage) return;
+  const notice = $("#jobContactMessage");
+  const text = lost && statusWarning && statusWarning !== unknownSubmission
+    ? t(statusWarning) + " " + t(unknownSubmission) : t(jobContactMessage);
+  if (notice.textContent !== text) notice.textContent = text;
+  $("#jobPanel").hidden = false;
+  $("#reconnectJob").hidden = !statusWarning || !activeJobId;
+  $("#reconnectJob").disabled = false;
+  if (!displayedJob) $("#jobDisplay").hidden = $("#jobState").hidden = true;
+}
+
+function showJobContact(message, conceal = false) {
+  stopJobPoll();
+  setTranslationBusy(true, "job");
+  updateJobContact(message);
+  // Never offer stale actions. Keep the last good status visible unless the
+  // session is unauthorized or rendering may have changed part of the panel.
+  if (conceal || !displayedJob || displayedJob.id !== activeJobId) {
+    $("#jobDisplay").hidden = $("#jobState").hidden = true;
+    $("#jobState").textContent = $("#jobMessage").textContent = "";
+  }
+  $("#jobDisplay").inert = true;
+  for (const id of ["pauseJob", "continueJob", "stopJob"]) $("#" + id).disabled = true;
+}
+
+function dismissJobContact() {
+  if (!jobContactMessage || !window.confirm(t("The job may still run and incur charges. Dismissing this warning will not stop it. Allow another submission?"))) return;
+  if ([...pendingJobActions.values()].includes("lost")) {
+    for (const [id, state] of pendingJobActions) {
+      if (state !== "lost") continue;
+      rememberJobAction(id, null);
+      setParentSubmitting(id, false);
+    }
+    updateJobContact();
+    if (!jobContactMessage && !displayedJob) $("#jobPanel").hidden = true;
+    return;
+  }
+  releaseJob();
+}
+
+function restoreLastJob() {
+  const pending = jobStorage("nyx.pendingJobActions");
+  if (pending) {
+    let ids;
+    try { ids = JSON.parse(pending); } catch { ids = null; }
+    for (const id of Array.isArray(ids) ? ids : [""]) {
+      pendingJobActions.set(id, "lost");
+      setParentSubmitting(id, true);
+    }
+    setTranslationBusy(pendingJobActions.size > 0, "job-actions");
+    updateJobContact();
+  }
+  if (jobStorage("nyx.pendingSubmission")) return showJobContact(unknownSubmission);
+  const id = jobStorage("nyx.lastJobId");
+  if (!id) return;
+  activeJobId = id;
+  activeJobMayBill = jobStorage("nyx.runningJobId") === id;
+  setTranslationBusy(true, "job");
+  return pollJob(id);
+}
+
+function validJobStatus(job, id) {
+  return job?.id === id && typeof job.state === "string" && Object.hasOwn(JOB_STATE_LITERALS, job.state) &&
+    (job.runnable === undefined || typeof job.runnable === "boolean") &&
+    (job.events === undefined || (Array.isArray(job.events) && job.events.every(event => typeof event?.message === "string"))) &&
+    [job.summary, job.usage, job.artifacts, job.draft_preview].every(value =>
+      value === undefined || (value && typeof value === "object" && !Array.isArray(value))) &&
+    [job.progress_current, job.progress_total].every(value => value == null || Number.isFinite(value)) &&
+    [job.message, job.error, job.output_path, job.report_path].every(value => value == null || typeof value === "string");
+}
+
+function hasJobId(job) {
+  return typeof job?.id === "string" && Boolean(job.id.trim());
+}
+
+function jobSubmissionRejected(error) {
+  return [400, 403, 413].includes(error.status);
+}
+
+function followJob(job) {
+  if (!hasJobId(job)) return showJobContact(unknownSubmission);
+  stopJobPoll();
+  activeJobId = job.id;
+  jobStorage("nyx.lastJobId", job.id);
+  jobStorage("nyx.pendingSubmission", null);
+  // An acknowledgement with an ID is enough to request the authoritative status.
+  if (!validJobStatus(job, job.id)) return pollJob(job.id);
+  try {
+    renderJob(job);
+  } catch {
+    return showJobContact(jobDisplayError, true);
+  }
+  if (isActiveJob(job)) pollJob(job.id);
+}
+
+function renderJobSummary(job) {
+  const {tone, label, percent, detail} = jobProgress(job);
+  const heading = t(job.summary?.estimate_only ? "Estimate" : "Translation progress");
+  if ($("#jobHeading").textContent !== heading) $("#jobHeading").textContent = heading;
+  $("#jobState").className = `state-badge ${tone}`;
+  if ($("#jobState").textContent !== label) $("#jobState").textContent = label;
+  if ($("#jobProgressText").textContent !== detail) $("#jobProgressText").textContent = detail;
+  $("#jobProgressText").hidden = !detail;
+  const track = $(".progress-track");
+  track.hidden = percent === null;
+  $("#progressFill").style.width = `${percent ?? 0}%`;
+  if (percent === null) {
+    track.removeAttribute("aria-valuenow");
+    track.removeAttribute("aria-valuetext");
+  } else {
+    track.setAttribute("aria-valuenow", String(percent));
+    track.setAttribute("aria-valuetext", label + " · " + detail);
+  }
+  renderJobText(job);
+}
+
 function renderJobText(job) {
-  $("#jobState").textContent = jobStateLabel(job.state);
   $("#jobMessage").textContent = jobMessage(job);
   $("#jobMessage").translate = false;
   const warning = $("#jobDomainWarning");
@@ -4261,15 +4885,7 @@ function renderJobText(job) {
 
 function renderJob(job) {
   if (job.runnable === false) {
-    clearTimeout(pollTimer?.timer);
-    pollTimer = null;
-    activeJobId = null;
-    localStorage.removeItem("nyx.lastJobId");
-    setTranslationBusy(false, "job");
-    $("#jobPanel").hidden = true;
-    for (const id of ["pauseJob", "continueJob", "stopJob"]) $("#" + id).disabled = true;
-    $("#progressFill").style.width = "0%";
-    document.querySelector(".progress-track").setAttribute("aria-valuenow", "0");
+    releaseJob();
     toast(t("Invalid saved options. Submit a new job with valid settings."));
     return;
   }
@@ -4282,7 +4898,6 @@ function renderJob(job) {
   }
   activeJobId = job.id;
   $("#jobPanel").hidden = false;
-  $("#jobState").className = `state-badge ${job.state === "failed" ? "failure" : terminalStates.has(job.state) ? "ready" : "loading"}`;
   $("#jobSupportActions").hidden = !job.support_id;
   $("#jobSupportId").textContent = job.support_id || "";
   const agentAssisted = !job.summary?.estimate_only && isAgentHandoff(job.summary?.resolved_provider || job.summary?.provider);
@@ -4295,12 +4910,7 @@ function renderJob(job) {
     $("#agentJobId").textContent = job.id;
     $("#manualAgentInstruction").value = agentInstruction(job.id);
   }
-  const percent = job.progress_total ? Math.min(100, Math.round((job.progress_current || 0) * 100 / job.progress_total)) : terminalStates.has(job.state) && job.state !== "failed" ? 100 : 12;
-  $("#progressFill").style.width = `${percent}%`;
-  const track = document.querySelector(".progress-track");
-  track.setAttribute("aria-valuenow", String(percent));
-  displayedJob = job;
-  renderJobText(job);
+  renderJobSummary(job);
   const batchOutputs = Object.entries(job.artifacts || {}).filter(([name]) => name.startsWith("translated-output-") || name.startsWith("failed-output-"));
   if (job.output_path || batchOutputs.length || job.artifacts?.estimate) {
     $("#jobArtifacts").hidden = false;
@@ -4330,22 +4940,49 @@ function renderJob(job) {
     const batchList = $("#batchOutputList");
     batchList.hidden = !batchOutputs.length;
     batchList.innerHTML = batchOutputs.map(([name, path]) => `<a class="secondary-button artifact-link" href="/api/jobs/${encodeURIComponent(job.id)}/artifacts/${encodeURIComponent(name)}">${escapeText(t(name.startsWith("failed-") ? "Inspect failed" : "Open translated"))}: ${escapeText(path.split(/[\\/]/).pop())}</a>`).join("");
-  } else if (terminalStates.has(job.state)) {
+  } else {
     $("#jobArtifacts").hidden = true;
     $("#reviewTranslationArtifact").hidden = true;
   }
-  setTranslationBusy(!terminalStates.has(job.state), "job");
   $("#pauseJob").disabled = job.summary?.estimate_only || terminalStates.has(job.state) || ["paused", "waiting-agent", "stopping"].includes(job.state);
   $("#continueJob").disabled = job.summary?.estimate_only || !["paused", "waiting-agent"].includes(job.state);
   $("#stopJob").disabled = terminalStates.has(job.state) || job.state === "stopping" || (job.summary?.estimate_only && job.state === "validating");
+  displayedJob = job;
+  updateJobContact("");
+  $("#jobDisplay").hidden = $("#jobDisplay").inert = $("#jobState").hidden = false;
+  activeJobMayBill = isActiveJob(job) && !job.summary?.estimate_only;
+  if (jobStorage("nyx.lastJobId") === job.id) jobStorage("nyx.runningJobId", activeJobMayBill ? job.id : null);
+  setTranslationBusy(isActiveJob(job), "job");
 }
 
 async function pollJob(jobId) {
-  clearTimeout(pollTimer?.timer);
+  stopJobPoll();
   const poll = pollTimer = {jobId};
+  activeJobId = jobId;
+  setTranslationBusy(true, "job");
+  let result;
   try {
-    const result = await jsonRequest(`/api/jobs/${encodeURIComponent(jobId)}`, {}, false);
-    if (poll !== pollTimer || result.id !== jobId) return;
+    result = await jsonRequest(`/api/jobs/${encodeURIComponent(jobId)}`,
+      {signal:globalThis.AbortSignal?.timeout?.(15000)}, false);
+  } catch (error) {
+    if (poll !== pollTimer) return;
+    if (error.status === 404 && error.code === "job-not-found") {
+      const warn = activeJobMayBill;
+      releaseJob();
+      if (warn) {
+        const message = "The job record is missing. A request may already have been billed. Check provider usage before starting again.";
+        showErrorSummary(t(message), message);
+      }
+    } else if (error.status === 401 || error.status === 403) {
+      showJobContact("Job access is unavailable. Reload the page to reconnect.", true);
+    } else {
+      showJobContact("Lost contact with SubNyx. The job may still be running. Reconnect to check its status.");
+    }
+    return;
+  }
+  if (poll !== pollTimer) return;
+  if (!validJobStatus(result, jobId)) return showJobContact(invalidJobStatus);
+  try {
     if (result.runnable === false) return renderJob(result);
     const row = displayedJobs?.find(item => item.id === jobId);
     const previous = displayedJob;
@@ -4357,26 +4994,21 @@ async function pollJob(jobId) {
       const prior = previous?.id === jobId ? previous : row;
       if (prior && prior.state !== job.state && (state === job.state || (state && row) || $("#jobSearch").value)) loadJobs();
     }
-    if (isActiveJob(job)) poll.timer = setTimeout(() => pollJob(jobId), 600);
-    else if (job.summary?.estimate_only && job.state !== "completed") toast(jobMessage(job));
+    if (isActiveJob(job)) {
+      poll.timer = setTimeout(() => { if (poll === pollTimer) pollJob(jobId); }, 600);
+      return;
+    }
+    stopJobPoll();
+    const progress = jobProgress(job);
+    if (job.summary?.estimate_only && job.state !== "completed") toast(jobMessage(job));
     else if (job.state === "failed") toast(`${t("Translation failed")}${job.support_id ? ` (${job.support_id})` : ""}: ${jobMessage(job)}`);
     else if (!job.state.startsWith("completed")) toast(jobMessage(job) || jobStateLabel(job.state));
     else if (job.artifacts?.estimate || job.usage?.estimate) toast(t("Estimate completed; no provider request was made"));
+    else if (job.message?.startsWith("Subtitle saved — review incomplete.")) toast(t("Subtitle saved — review incomplete."));
+    else if (progress.notice) toast(progress.notice);
     else toast(job.state === "completed-with-warnings" ? jobStateLabel(job.state) : t("Translation completed."));
-  } catch (error) {
-    if (poll !== pollTimer) return;
-    pollTimer = null;
-    localStorage.removeItem("nyx.lastJobId");
-    activeJobId = null;
-    $("#jobPanel").hidden = true;
-    if (error.message === "job not found") {
-      // A browser can outlive a clean install, history cleanup, or database
-      // replacement. Treat its remembered job ID as stale local UI state,
-      // not as a current Nyx failure.
-      $("#errorSummary").hidden = true;
-    } else {
-      toast(error.message);
-    }
+  } catch {
+    showJobContact(jobDisplayError, true);
   }
 }
 
@@ -4410,7 +5042,57 @@ function updateNameFallbackWarning() {
   return Boolean(invalid.length);
 }
 
-async function startTranslation() {
+function updateContributorPreview() {
+  const enabled = $("#contributorOptIn").checked;
+  const input = $("#translatorNoteText");
+  input.disabled = !enabled;
+  $("#contributorField").hidden = !enabled;
+  if (!enabled) input.value = "";
+  // Keep pasted markup, line separators and direction overrides out of the preview.
+  // The API validates the original text, including any leading or trailing controls.
+  const raw = input.value;
+  const name = raw.length > 96 || /[\p{C}\p{Zl}\p{Zp}{}<>\\]/u.test(raw.replace(/[\u200c\u200d]/g, ""))
+    ? "" : raw.trim();
+  $("#contributorName").textContent = name;
+  $("#contributorLine").hidden = !name;
+}
+
+function resetContributor() {
+  $("#contributorOptIn").checked = false;
+  updateContributorPreview();
+}
+
+async function submitTranslation(body, includeContributor) {
+  stopJobPoll();
+  if (jobStorage("nyx.lastJobId") === activeJobId) jobStorage("nyx.lastJobId", null);
+  activeJobId = null;
+  activeJobMayBill = false;
+  displayedJob = null;
+  $("#jobState").hidden = false;
+  $("#jobDisplay").hidden = true;
+  // A reload while awaiting the POST must not make a second click look safe.
+  jobStorage("nyx.pendingSubmission", "1");
+  let job;
+  try {
+    job = await jsonRequest("/api/jobs", {method:"POST", body, signal:globalThis.AbortSignal?.timeout?.(60000)});
+  } catch (error) {
+    if (jobSubmissionRejected(error)) {
+      jobStorage("nyx.pendingSubmission", null);
+      $("#jobPanel").hidden = true;
+      toast(error.message);
+      return;
+    }
+    // Without a definitive rejection the server may already have accepted the job.
+  }
+  if (includeContributor) {
+    resetContributor();
+    updateAdvancedGroups();
+  }
+  followJob(job);
+}
+
+async function startTranslation(event) {
+  if (activeMode === "folder" && event?.detail > 1) return;
   if ($("#translationSetup").inert || translationBusy || updateNameFallbackWarning()) return;
   const batchError = batchSizeError();
   if (batchError) {
@@ -4419,17 +5101,37 @@ async function startTranslation() {
   }
   const estimateOnly = $("#estimateOnly").checked;
   const requestedMode = activeMode;
-  const requestedPath = $("#pathInput").value.trim();
+  const previousFolder = activeMode === "folder" && folderScan?.path;
+  let requestedPath = $("#pathInput").value.trim();
   if (!validatedPath || validatedPath !== $("#pathInput").value.trim()) {
     // Claim the click before the first await, including path and folder discovery.
     setTranslationBusy(true);
-    try { await validatePath(); }
+    try { if (!await validatePath()) return; }
     finally { setTranslationBusy(false); }
     if (!validatedPath) return;
+    if (requestedMode !== "subtitle") requestedPath = validatedPath;
   }
   // Validation may await folder discovery. Never turn a pending estimate click into a translation.
   if (estimateOnly !== $("#estimateOnly").checked || requestedMode !== activeMode ||
       requestedPath !== $("#pathInput").value.trim() || translationBusy) return;
+  if (activeMode === "media" && ($("#trackSelect").disabled || !$("#trackSelect").value)) {
+    toast(t($("#trackSelect").disabled ? "Check the video to see its subtitle tracks." : folderChangeNotice));
+    $("#trackSelect").focus();
+    return;
+  }
+  if (activeMode === "folder") {
+    if (folderScan?.body !== folderDiscoveryBody() || (previousFolder && previousFolder !== validatedPath)) {
+      if (folderScan?.body && folderScan.body !== folderDiscoveryBody()) discoverFolder();
+      toast(t("Check folder again"));
+      return;
+    }
+    if (folderScan.lost.length) {
+      toast(t(folderChangeNotice));
+      $("#folderChanges").scrollIntoView({block:"nearest"});
+      folderScan.lost = [];
+      return;
+    }
+  }
   if (estimateOnly && activeMode === "folder" && !selectedFolderPaths().length) {
     toast(t("Select at least one file for the local estimate."));
     return;
@@ -4481,6 +5183,7 @@ async function startTranslation() {
   setTranslationBusy(true);
   $("#jobPanel").hidden = false;
   displayedJob = null;
+  $("#jobHeading").textContent = t(estimateOnly ? "Estimate" : "Translation progress");
   $("#jobState").textContent = t("Submitting");
   $("#jobState").className = "state-badge loading";
   $("#jobDomainWarning").hidden = true;
@@ -4491,7 +5194,8 @@ async function startTranslation() {
   $("#reviewTranslationArtifact").hidden = true;
   try {
     const targets = [target, ...commaValues($("#additionalTargets").value)];
-    const job = await jsonRequest("/api/jobs", {method: "POST", body: JSON.stringify({
+    const includeContributor = !estimateOnly && $("#contributorOptIn").checked;
+    await submitTranslation(JSON.stringify({
       ...providerJobOptions(targets),
       input_mode: activeMode === "media" ? "video" : activeMode === "folder" ? "folder" : "subtitle",
       input_path: validatedPath,
@@ -4505,8 +5209,9 @@ async function startTranslation() {
       run_dir: $("#folderRunDir").value.trim() || null,
       resume_run: estimateOnly ? null : $("#folderResumeRun").value.trim() || null,
       episode_workers: Number($("#episodeWorkers").value),
-      translator_note: $("#translatorNote").value,
-      translator_note_text: $("#translatorNoteText").value.trim() || null,
+      translator_note: "auto",
+      contributor_opt_in: includeContributor,
+      translator_note_text: includeContributor ? $("#translatorNoteText").value : null,
       review_csv: $("#reviewCsv").checked,
       review_html: $("#reviewHtml").checked,
       report_json: $("#reportJson").checked,
@@ -4520,11 +5225,7 @@ async function startTranslation() {
         ...permissions,
         keep_intermediate: $("#keepOcrIntermediate").checked,
       },
-    })});
-    activeJobId = job.id;
-    localStorage.setItem("nyx.lastJobId", activeJobId);
-    renderJob(job);
-    pollJob(activeJobId);
+    }), includeContributor);
   } catch (error) {
     toast(error.message);
   } finally {
@@ -4549,6 +5250,9 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#retryStartup").addEventListener("click", loadBootstrap);
   loadBootstrap();
   initializeLocalization().then(() => {
+    // A restored job may render before the saved language finishes loading.
+    if (displayedJobs) renderJobs(displayedJobs);
+    if (displayedJob && !$("#jobPanel").hidden) renderJobSummary(displayedJob);
     installFieldHelp();
     refreshLocalizedDynamicContent();
     showSettingsWarning(settingsWarningKeys);
@@ -4564,6 +5268,13 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#browseButton").addEventListener("click", browse);
   $("#inspectButton").addEventListener("click", validatePath);
   $("#translateButton").addEventListener("click", startTranslation);
+  $("#reconnectJob").addEventListener("click", () => {
+    if (!activeJobId || !jobContactMessage || $("#reconnectJob").disabled) return;
+    $("#reconnectJob").disabled = true;
+    pollJob(activeJobId);
+  });
+  $("#openJobHistory").addEventListener("click", () => showView("jobs"));
+  $("#dismissJobContact").addEventListener("click", dismissJobContact);
   $("#estimateOnly").addEventListener("change", refreshInputSummary);
   $("#fallbackProviders").addEventListener("input", updateNameFallbackWarning);
   for (const selector of ["#fallbackProviders", "#characterNameStyle", "#estimateOnly"]) {
@@ -4581,6 +5292,8 @@ document.addEventListener("DOMContentLoaded", () => {
     updateWorkerLimit();
   });
   $("#settingsProvider").addEventListener("change", () => setSettingsModel());
+  $("#contributorOptIn").addEventListener("change", updateContributorPreview);
+  $("#translatorNoteText").addEventListener("input", updateContributorPreview);
   $("#rtlInlineStyleCleanup").addEventListener("change", rememberInlineStyle);
   $("#editProjectProvider").addEventListener("change", (event) => bindModelRoute($("#editProjectModel"), event.target.value));
   for (const [selector, fields] of [["#qualitySelect", workspaceQuality], ["#editProjectQuality", projectQuality], ["#settingsQuality", settingsQuality]]) {
@@ -4615,6 +5328,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (activeMode === "folder") discoverFolder();
   });
   $("#sourceLanguage").addEventListener("change", refreshSourceSelection);
+  $("#targetLanguage").addEventListener("change", () => {
+    if (activeMode === "folder") discoverFolder();
+  });
   $("#subtitleLanguages").addEventListener("change", refreshSourceSelection);
   $("#trackSelect").addEventListener("change", () => {
     $("#inputEncoding").value = "auto";
@@ -4639,8 +5355,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#targetLanguage").addEventListener("input", () => updateGenderApplicability());
   $("#glossaryPath").addEventListener("input", updateCallWarning);
   $("#pathInput").addEventListener("input", () => {
+    validationRevision++;
+    discoveryRevision++;
     $("#reviewerConsent").checked = false;
-    if (validatedPath) $("#inputEncoding").value = "auto";
+    if (validatedPath && activeMode === "subtitle") $("#inputEncoding").value = "auto";
     sourceEncodingChoices();
     validatedPath = "";
     refreshInputSummary();
@@ -4651,6 +5369,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.key === "Enter") validatePath();
   });
   document.querySelectorAll(".source-type").forEach((button) => button.addEventListener("click", () => {
+    validationRevision++;
+    discoveryRevision++;
     activeMode = button.dataset.mode;
     $("#inputEncoding").value = "auto";
     sourceEncodingChoices();
@@ -4659,7 +5379,11 @@ document.addEventListener("DOMContentLoaded", () => {
     prepareEmbeddedEstimate = false;
     selectedPathInfo = null;
     scannedTracks = [];
+    mediaScan = null;
     folderDiscovery = [];
+    $("#folderItems").replaceChildren();
+    $("#folderBuckets").replaceChildren();
+    $("#folderCount").textContent = t("Not checked yet");
     clearEmbeddedOcrLanguage();
     $("#trackPanel").hidden = true;
     $("#folderPanel").hidden = activeMode !== "folder";
@@ -4935,11 +5659,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (retry) retrySelectedBatch(retry);
     const review = event.target.closest("[data-review-output]");
     if (review) {
-      $("#reviewSource").value = review.dataset.reviewSource;
-      $("#reviewOutput").value = review.dataset.reviewOutput;
-      showView("review");
-      $("#subtitleReviewTab").click();
-      loadReview();
+      loadReview("auto", {source:review.dataset.reviewSource, output:review.dataset.reviewOutput});
     }
     const copySupport = event.target.closest("[data-copy-support]");
     if (copySupport) copySupportId(copySupport.dataset.copySupport);
@@ -4986,6 +5706,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#discoverFolder").addEventListener("click", discoverFolder);
   $("#folderRecursive").addEventListener("change", discoverFolder);
   $("#folderExistingSubtitles").addEventListener("change", discoverFolder);
+  $("#bilingualOutput").addEventListener("change", discoverFolder);
   $("#ocrComponentsDir").addEventListener("input", updateOcrRuntimeStatus);
   $("#ocrInstallationSettings").addEventListener("click", () => {
     showView("settings");
@@ -4995,7 +5716,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#readabilityProfile").addEventListener("change", () => {
     $("#readabilityCustom").hidden = $("#readabilityProfile").value !== "custom";
   });
-  $("#folderItems").addEventListener("change", updateFolderSelection);
+  $("#folderItems").addEventListener("change", () => updateFolderSelection());
   $("#folderStatusFilter").addEventListener("change", (event) => {
     $("#folderItems").querySelectorAll("[data-folder-status]").forEach((row) => { row.hidden = event.target.value !== "all" && row.dataset.folderStatus !== event.target.value; });
   });
@@ -5090,6 +5811,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
   $("#reviewWorkspace").addEventListener("input", event => {
+    if (event.target.matches("[data-term-field]")) captureGlossaryDraft(event.target.closest("[data-glossary-entry]"));
     if (event.target.matches("[data-review-edit], #bulkFind, #bulkReplacement, #bulkScope, #bulkWholeWord, [data-review-selected], #presetName, [data-rule-find], [data-rule-replacement], [data-rule-whole]")) invalidateBulkPreview();
     if (event.target.matches("[data-review-edit]")) {
       const row = reviewData?.rows.find(row => row.id === event.target.dataset.reviewEdit);
@@ -5126,9 +5848,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   setControlMode("basic");
   updateCallWarning();
-  let lastJob;
-  try { lastJob = localStorage.getItem("nyx.lastJobId"); } catch { /* Storage unavailable. */ }
-  if (lastJob) pollJob(lastJob);
+  restoreLastJob();
 });
 
 // ---------------------------------------------------------------------------
@@ -5266,7 +5986,13 @@ function controlState(control) {
 
 function snapshotAdvancedBaseline() {
   advancedBaseline = new Map();
-  document.querySelectorAll(".adv-group").forEach((group) => advancedControls(group).forEach((control) => advancedBaseline.set(control.id, controlState(control))));
+  document.querySelectorAll(".adv-group").forEach(group => advancedControls(group).forEach(control => {
+    // Applying saved defaults leaves some project fields in place. Reset must
+    // never turn those inherited values into standalone settings.
+    const value = controlState(control);
+    const field = inheritedWorkspace?.get(control.id);
+    advancedBaseline.set(control.id, field && value === field.applied ? field.previous : value);
+  }));
   updateAdvancedGroups();
 }
 

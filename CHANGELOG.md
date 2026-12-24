@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.22.0
+
+- Show one fixed SubNyx opening credit and optionally add a contributor underneath. Previous custom and off settings no longer apply to new jobs. On the translation CLI, `--translator-note-text` now adds a contributor and `--translator-note off` hides the visible cue for one run.
+- Count accepted cues across languages and show quality checks and saving separately. Folder jobs show saved and skipped files. The progress bar reaches 100% only after all targets are saved with no unresolved cues.
+- Fix a race that could prevent logging when two writers opened a new log at the same time. This prevents new failures. Existing empty rotation records are left untouched and can still prevent logging.
+- Identify missing ffprobe as a local readiness problem with agent exit code 3.
+
+- Review proposed names alongside matching subtitle lines. Edit the spelling before approval, choose between competing glossary files and reopen review if another editor changed the file.
+- Roll back failed Jobs saves so a later action cannot apply a rejected submission, pause or archive change.
+- Limit diagnostic log growth during storage contention and keep pending omission counts if the warning itself cannot be written.
+- Keep the original and reviewed copy separate in Live Review, including when you add the original again. Distinguish tracks with duplicate names.
+- Keep saved backup providers separate from one-run CLI options. Preview the destination and language pairs before importing project memory.
+- Reconnect to an existing job after an interrupted status check. Warn before allowing another submission when the first response was lost.
+- Recognize language tags in multi-track video and manual subtitle filenames more accurately. Keep videos whose titles end in a language code in folder scans.
+- Search Jobs using literal text across writing systems. Distinguish cues considered for optional review from provider requests.
+
+- Save a valid translation with a warning if optional review hits quota or loses its reply. With progress enabled, keep a record of each attempted review so uncertain requests are not automatically repeated.
+- Reuse compatible primary translations when changing output preferences. Preserve prior progress on failed writes and distinguish a deliberate new run from a retry.
+- Recognize complete bilingual subtitle pairs during folder scans. Reject unsupported folder estimates, mixed folder and single inputs, and folder `--checkpoint-dir` before translation starts.
+- Folder jobs preserve existing files and save colliding outputs under distinct names, even during retries and simultaneous translations. Single-file overwrite is unchanged.
+- Preserve standalone Arabic letters at line breaks and protect approved translations from automatic rewrites. Keep checks for confirmed split words.
+- Folder scans retain explicit selections and refresh when the target changes. CLI review-all rejects range bounds without --scope range.
+- Leaving a project now clears its inherited context and file paths while keeping manual edits and applied defaults.
+- Opening a job in Review keeps the existing edits and file paths intact until the new pair opens successfully.
+- Keep ordinary refusals and error labels as dialogue while checking for provider failures and assistant commentary.
+- Preserve repeated words on separate protected subtitle lines.
+- Translate clear bracketed and hash-wrapped speech while preserving genuine formatting and identifiers.
+- Prevent whitespace-only lines from hiding WebVTT dialogue or joining adjacent cues.
+- Keep ordinary speech intact in agent batches while protecting sensitive data.
+
 ## 0.21.0 — SubNyx
 
 - Nyx AI Translator is now **SubNyx — AI Subtitle Translator**. Download `SubNyx-0.21.0-Public-Source.zip` for the full source and Windows launchers. The Python package remains `nyx-ai-translator`.

@@ -203,16 +203,14 @@ def _languages(requested: Iterable[str]) -> set[str]:
     return out
 
 
-def _track_facts(track: Any) -> tuple[str | None, bool, bool, bool]:
-    """(language, text?, sdh?, partial?) for an embedded subtitle track."""
+def _track_facts(track: Any) -> tuple[bool, bool, bool]:
+    """(text?, sdh?, partial?) for an embedded subtitle track."""
     title = str(getattr(track, "title", "") or "").casefold()
-    code = normalize_language(str(getattr(track, "language", "") or ""))
-    language = None if code == "auto" else code.split("-", 1)[0].casefold()
     text = getattr(track, "kind", "text") == "text"
     sdh = bool(getattr(track, "dispositions", {}).get("hearing_impaired")) or any(word in title for word in ("sdh", "hearing impaired", "hearing-impaired"))
     partial = bool(getattr(track, "forced", False)) or any(
         word in title for word in ("forced", "sign", "song", "karaoke", "commentary"))
-    return language, text, sdh, partial
+    return text, sdh, partial
 
 
 def _rank(info: SourceInfo, requested: set[str], probe: TrackProbe | None) -> tuple[int, str]:
@@ -227,19 +225,21 @@ def _rank(info: SourceInfo, requested: set[str], probe: TrackProbe | None) -> tu
         if not tracks:
             return 60, "no embedded subtitle track found" if probe is not None else "video (tracks not inspected)"
         best = 99, ""
-        from nyx_ai_translator.media.probe import usable
+        from nyx_ai_translator.media.probe import matching_source_tracks, usable
+        preferred = [item for source in requested for item in matching_source_tracks(tracks, source)]
         for track in tracks:
             if not usable(track):
                 continue
-            language, text, sdh, partial = _track_facts(track)
+            text, sdh, partial = _track_facts(track)
+            matches = track in preferred
             name = f"embedded {getattr(track, 'language', '') or 'und'} {getattr(track, 'codec', '')} track".strip()
             if partial:
                 candidate = (80, f"{name} is forced/signs only")
-            elif language in requested and text and not sdh:
+            elif matches and text and not sdh:
                 candidate = (10, f"{name}: full dialogue in the source language")
-            elif language in requested and not text and not sdh:
+            elif matches and not text and not sdh:
                 candidate = (25, f"{name}: image subtitle in the source language (needs OCR)")
-            elif language in requested:
+            elif matches:
                 candidate = (40, f"{name}: SDH in the source language")
             else:
                 candidate = (50, f"{name}: other language")

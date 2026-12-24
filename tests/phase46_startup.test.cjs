@@ -18,7 +18,7 @@ const bootstrap = {
 };
 const settings = {
   default_provider:"free", quality:"refined", source_language:"auto", target_language:"ar",
-  parallel:1, batch_tokens:600, scene_gap_seconds:2, translator_note_text:"",
+  parallel:1, batch_tokens:600, scene_gap_seconds:2, ocr_language:"auto", ocr_engine:"auto",
 };
 const file = {path:"ten.srt", name:"ten.srt", suffix:".srt", kind:"file", bytes:800};
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -32,7 +32,7 @@ function page() {
       const listeners = {};
       elements.set(id, {
         id, options:[], selectedOptions:[], dataset:{}, value:"", checked:false, disabled:false,
-        querySelector:el, querySelectorAll:()=>[], replaceChildren(){}, remove(){}, setAttribute(){},
+        querySelector:el, querySelectorAll:()=>[], replaceChildren(){}, remove(){}, setAttribute(){}, focus(){},
         removeAttribute(name) { this[name] = false; },
         addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
         dispatchEvent(event) {
@@ -139,6 +139,76 @@ for (const [provider, quality, first] of [["mymemory", "refined", 0], ["google_f
     assert.equal(body.source_language, "en");
     assert.deepEqual(body.target_languages, ["fr"]);
     calls[3].reply({id:"new"});
+  });
+}
+
+for (const outcome of ["acknowledged", "unknown"]) {
+  test("only the opted-in translation receives the name, then clears it on " + outcome, async () => {
+    const {calls, el, run} = page();
+    calls[0].reply({...bootstrap, legacy_credit:true});
+    calls[1].reply(settings);
+    await tick();
+    assert.equal(el("legacyCreditNotice").hidden, false);
+    assert.equal(el("systemState").textContent, "Ready");
+    el("pathInput").value = file.path;
+    const validation = run("validatePath()");
+    assert.equal(calls.at(-1).url, "/api/path/validate");
+    calls.at(-1).reply(file);
+    assert.equal(await validation, true);
+    const opt = el("contributorOptIn"), name = el("translatorNoteText");
+    const toggle = checked => { opt.checked = checked; opt.dispatchEvent({type:"change"}); };
+    const type = text => { name.value = text; name.dispatchEvent({type:"input"}); };
+    const post = async (data, status=200) => {
+      const before = calls.length;
+      const pending = run("startTranslation()");
+      assert.equal(calls.length, before + 1);
+      const request = calls.at(-1);
+      assert.equal(request.url, "/api/jobs");
+      request.reply(data, status);
+      await pending;
+      return request.body;
+    };
+    assert.equal(name.disabled, true);
+    toggle(true);
+    assert.equal(name.disabled, false);
+    for (const unsafe of ["<em>name</em>", "line\nbreak", "abc\u202edef"]) {
+      type(unsafe);
+      assert.equal(el("contributorName").textContent, "");
+      assert.equal(el("contributorLine").hidden, true);
+    }
+    const invalid = await post({error:"Invalid name"}, 400);
+    assert.equal(invalid.translator_note_text, "abc\u202edef");
+    assert.equal(opt.checked, true);
+    type("A");
+    toggle(false);
+    assert.equal(name.value, "");
+    toggle(true);
+    const raw = "  نُور A\u200cB  ";
+    type(raw);
+    assert.equal(el("contributorName").textContent, raw.trim());
+    assert.equal(el("contributorLine").hidden, false);
+    el("estimateOnly").checked = true;
+    const estimate = await post({id:"estimate"});
+    assert.equal(estimate.contributor_opt_in, false);
+    assert.equal(estimate.translator_note_text, null);
+    assert.equal(name.value, raw);
+    el("estimateOnly").checked = false;
+    const body = outcome === "unknown" ? await post({}, 503) : await post({id:"translated"});
+    assert.equal(body.translator_note, "auto");
+    assert.equal(body.contributor_opt_in, true);
+    assert.equal(body.translator_note_text, raw);
+    assert.equal(opt.checked, false);
+    assert.equal(name.value, "");
+    assert.equal(name.disabled, true);
+    assert.equal(el("contributorLine").hidden, true);
+    if (outcome === "unknown") {
+      assert.equal(el("translateButton").disabled, true);
+      assert.equal(el("jobContact").hidden, false);
+    } else {
+      const next = await post({id:"next"});
+      assert.equal(next.contributor_opt_in, false);
+      assert.equal(next.translator_note_text, null);
+    }
   });
 }
 

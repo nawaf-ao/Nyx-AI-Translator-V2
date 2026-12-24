@@ -26,7 +26,7 @@ def _expand_visible(text: str, tags: dict[str, str], vtt: bool, legacy: bool = F
         value = tags.get(match[0], "")
         if value == r"\h":
             return "\u00a0"
-        if not legacy and ANGLE_LITERAL.fullmatch(value):
+        if not legacy and (value == "<" or ANGLE_LITERAL.fullmatch(value)):
             return value
         if match[0].startswith("<INLINE_TAG_") and value and not value.startswith("<"):
             return "&" if legacy and vtt and value == "&amp;" else value
@@ -209,8 +209,9 @@ def restore_protected_layout(unit: Any, edited_visible: str, *, ass_breaks: bool
 def verify_visible(unit: Any, fmt: str, value: str, rendered: str) -> None:
     if review_markup(rendered, fmt) != review_markup(unit.original_text, fmt):
         raise ValueError(f"Review must preserve subtitle markup for cue {unit.id}")
-    protect = protect_ass_tags if fmt == "ass" else protect_inline_tags_and_linebreaks
-    text, tags = protect(rendered)
+    text, tags = protect_ass_tags(rendered) if fmt == "ass" else protect_inline_tags_and_linebreaks(
+        rendered, srt=fmt == "srt",
+    )
     projected = display_text(replace(unit, original_text=rendered, text=text, tags=tags), fmt)
     if projected != strip_bidi_presentation_controls(value):
         raise ValueError(f"Cannot preserve visible text for cue {unit.id}. Check markup in Text Review.")

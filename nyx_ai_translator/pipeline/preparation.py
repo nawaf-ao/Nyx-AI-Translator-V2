@@ -25,8 +25,10 @@ from nyx_ai_translator.pipeline.qa import (
     FORBIDDEN_CONTROL_RE, RTL_INLINE_STYLE_CLEANUP_MODES, strip_rtl_inline_style_placeholders, target_is_arabic,
 )
 from nyx_ai_translator.pipeline.quality import REFINED_PATH_MODES, quality_settings
+from nyx_ai_translator.pipeline.review_progress import ReviewProgress
 from nyx_ai_translator.pipeline.source_language import resolve_source_language
 from nyx_ai_translator.providers.routing import normalize_provider_alias
+from nyx_ai_translator.subtitles.credits import dialogue_document, export_credit
 
 
 def inline_style_mode(cfg):
@@ -41,7 +43,7 @@ def prepare_source(doc, cfg, target, *, shared=False, preview=False, progress=No
     from nyx_ai_translator.subtitles.emphasis import prepare_document
     from nyx_ai_translator.subtitles.speaker_context import apply_speaker_context
 
-    prepared = prepare_document(doc, target, inline_style_mode(cfg))
+    prepared = prepare_document(dialogue_document(doc, translating=True), target, inline_style_mode(cfg))
     if shared and prepared is doc:
         prepared = copy.deepcopy(doc)
     if preview and (cfg.get("_runtime") or {}).get("ocr_unresolved"):
@@ -104,8 +106,8 @@ def configure_target(doc, path, provider, cfg, source_language, target_language,
         if is_ocr_review(path) and any(not u.original_text.strip() for u in doc.units):
             raise ValueError("Fill blank OCR cues in the review copy before translation.")
     general = cfg.get("general") or {}
-    if general.get("add_translator_note"):
-        note = general.get("translator_note_text", "")
+    visible, note = export_credit(general)
+    if visible and "_credit_contributor" not in general:
         if not isinstance(note, str) or "\n" in note.strip() or "\r" in note.strip() or FORBIDDEN_CONTROL_RE.search(note):
             raise ValueError("translator credit must be a single line of text")
         note.encode("utf-8")
@@ -370,11 +372,15 @@ class PendingWork(NamedTuple):
     memory_hits: int
     checkpoint_path: Path
     checkpoint_hits: int
-    review_passes: int
+    review_progress: ReviewProgress
     memory_counts: dict[str, int]
     memory_context: Callable[[int], str]
     batches: list[list[TranslationUnit]]
     plan: list[dict[str, Any]]
+
+    @property
+    def review_passes(self) -> int:
+        return len(self.review_progress.outcomes)
 
 
 def _remaining_batches(batches, plan, translations):
@@ -414,18 +420,22 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
                  resume=False, checkpoint_dir=None, progress=None, preview=False, unresolved=None, input_sha256="", trace=None) -> PendingWork:
     """Apply compatible progress and approved memory before choosing representative cues."""
     model_names = name_mode in {"model-quotes", "model-parentheses"}
-    review_passes = 0
+    review_progress = ReviewProgress()
     checkpoint_path = checkpoint_path_for(path, checkpoint_dir, target_language)
     translations: dict[str, str] = {}
     restored: set[str] = set()
     metadata = {}
     if resume:
         preferred = checkpoint_path
+        cue_ids = {u.id for u in doc.units}
         try:
             checkpoint_path, state = resume_slot(
                 path, checkpoint_dir, preferred, effective_source_language, target_language, provider,
                 context_fingerprint, provider_model_name(provider, run_cfg), contract_fingerprint,
-                input_sha256=input_sha256, cue_ids={u.id for u in doc.units}, cfg=run_cfg)
+                input_sha256=input_sha256, cue_ids=cue_ids, cfg=run_cfg)
+            if (run_cfg.get("_runtime") or {}).get("fresh_translation"):
+                state = {}
+            review_progress = ReviewProgress.restore(state, cue_ids, run_cfg)
         except RetiredCheckpoint as exc:
             if not preview:
                 raise
@@ -444,8 +454,6 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
                     "SubNyx will keep incompatible progress separately. New translation requests may incur charges.")
             elif trace is not None:
                 trace["checkpoint_notice"] = notice
-        if (run_cfg.get("_runtime") or {}).get("fresh_translation"):
-            state = {}
         translations.update(state.get("translations", {}))
         # A fresh parse gives literal placeholder-like text a new random nonce.
         # Rebind only a complete ordered set from one compatible saved cue.
@@ -475,7 +483,6 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
         # Only a compatible checkpoint can reach here (layout version in fingerprint).
         for uid in styled_ids & translations.keys():
             sentence_style.remember(run_cfg, uid, translations[uid])
-        review_passes = max(0, int(state.get("review_cue_passes") or 0))
         if context_state:
             context_state.restore_metadata(metadata, doc.units)
         if progress and translations:
@@ -568,5 +575,5 @@ def pending_work(doc, path, target_language, provider, run_cfg, effective_source
     batches, plan = _remaining_batches(batches, plan, translations)
     units = [unit for batch in batches for unit in batch]
     return PendingWork(units, translations, aliases, approved_memory_ids, len(approved_memory_ids - saved.keys()),
-                       checkpoint_path, checkpoint_hits, review_passes, memory_counts_before, memory_context,
+                       checkpoint_path, checkpoint_hits, review_progress, memory_counts_before, memory_context,
                        batches, plan)

@@ -19,7 +19,11 @@ Use [installation and upgrades](#install) for setup, [settings](#how-settings-ap
 
 **Copied English words.** English to Arabic QA flags standalone lowercase English words copied into Arabic dialogue. When the source is known and unmixed, cue reports and the review CSV carry this advisory. It adds no translation requests or edits. Existing checks for longer script leaks remain in effect.
 
-**Translation preferences.** In Advanced settings → Style and wording, SubNyx asks compatible AI translators to write character names and nicknames in parentheses by default, like (Name), in every language. You can switch to quotes, wrap only approved names locally, or turn it off. The CLI equivalent is `--character-name-style off|quotes|parentheses|model-quotes|model-parentheses`. Automatic line direction is on by default for RTL ASS/SSA. Fresh installations remove safe inline emphasis, including italics. [Keep and Automatic](#inline-emphasis-in-dialogue) are separate choices. Use `--no-rtl-ass-auto-direction` to keep the source style encoding. The three-second opening credit is on for new installations. An explicitly saved off preference stays off.
+**Translation preferences.** In Advanced settings → Style and wording, SubNyx asks compatible AI translators to write character names and nicknames in parentheses by default, like (Name), in every language. You can switch to quotes, wrap only approved names locally, or turn it off. The CLI equivalent is `--character-name-style off|quotes|parentheses|model-quotes|model-parentheses`. Automatic line direction is on by default for RTL ASS/SSA. Fresh installations remove safe inline emphasis, including italics. [Keep and Automatic](#inline-emphasis-in-dialogue) are separate choices. Use `--no-rtl-ass-auto-direction` to keep the source style encoding. New translations show `Translated by SubNyx` for three seconds. A contributor is optional for each job. Use a short plain name of up to 24 display columns and 96 UTF-8 bytes. The direct translation CLI accepts `--translator-note-text "Alex"` to add a contributor or `--translator-note off` to hide the visible cue for this run. Using a shipped credit label selects the brand alone. Earlier saved off and custom values are ignored for new exports.
+
+If a previously entered custom label cannot be verified or is too long for the new contributor field, leave the checkpoint intact. Restore the matching backup and finish that job using the original version and its original settings.
+
+Keep the pre-upgrade profile and checkpoints together for rollback. If the original translation settings cannot be verified, inspect the saved work before starting a new run. Repeating a translation may incur charges. Never import a newer checkpoint into an older installation and assume it will resume.
 
 ## How it works
 
@@ -29,7 +33,7 @@ Optional review reports contain local source and translation pairs, QA findings,
 
 ## Structure-preserving translation
 
-New SRT files contain ordinary timed cues. Players can detect the format automatically. SubNyx recognizes the exact default opening credit after a move to another machine. For custom or disabled credits, SubNyx keeps up to 2,048 output hashes and credit types locally. This file contains no paths or dialogue. A changed file, a new profile or an evicted receipt can prevent automatic recognition. Check folder results before translating again.
+New SRT files contain ordinary timed cues. Players can detect the format automatically. SubNyx recognizes the exact default opening credit after a move to another machine. For legacy custom or disabled credits, SubNyx keeps up to 2,048 output hashes and credit types locally. This file contains no paths or dialogue. A changed file, a new profile or an evicted receipt can prevent automatic recognition. Check folder results before translating again.
 
 ASS comments and WebVTT NOTE blocks remain supported. Reviewing an old SRT removes only the standalone SubNyx marker from the saved copy.
 
@@ -80,6 +84,7 @@ invisible or being advertised on a surface that cannot use them.
 - Choose Fast, Balanced or Refined with `--quality`. Refined can revise flagged cues. Experimental Best (`--quality best`) and optional Full review (`--full-review`) request a separate paid OpenRouter review. Inspect the suggestions and accept or reject them in Review.
 - Separate multi-target outputs (`--targets fr,ja`) and token-free bilingual composition (`--bilingual`).
 - Localhost editable review UI with QA filters, TM/glossary approvals, and separate `.reviewed` output (`--review-ui`).
+- In text review, check the source and translation examples when available. Confirm the target language and spelling before you approve a term. The decision updates the selected job glossary beside the translation. A numbered file requires explicit selection. If the files change in another window, reopen the pair. Pass the chosen file with `--glossary` in a later job to guide the model. To share terms across episodes, preview and confirm a separate Series memory import.
 - Persistent, secret-free GUI defaults; scene-boundary sensitivity presets; and
   one optional folder for report/review artifacts while translated subtitles
   remain beside their source.
@@ -188,16 +193,16 @@ For a clean install, create a new environment with `python -m venv .venv`. Activ
 Check the wheel against the trusted SHA-256 list. From the wheel folder **outside the source tree**, run the same command for a fresh install or an upgrade from 0.20.1, 0.20.2, 0.20.3 or 0.20.4. Keep the extras you use, or omit the brackets and their contents for core only.
 
 ```bash
-python -m pip install --upgrade "./nyx_ai_translator-0.21.0-py3-none-any.whl[gui,ocr,agent]"
+python -m pip install --upgrade "./nyx_ai_translator-0.22.0-py3-none-any.whl[gui,ocr,agent]"
 ```
 
 **Same-version repair only.** A successful pip command can leave an older build of the same version installed. If the required dependencies are already present, replace the package explicitly using the verified wheel.
 
 ```bash
-python -m pip install --force-reinstall --no-deps ./nyx_ai_translator-0.21.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps ./nyx_ai_translator-0.22.0-py3-none-any.whl
 ```
 
-After installing or repairing the wheel, check dependencies, version and location. Both the CLI and Python should report 0.21.0. The import path should be inside the intended environment. If installation was interrupted or dependencies fail validation, reinstall with the required extras in a fresh environment and check again.
+After installing or repairing the wheel, check dependencies, version and location. Both the CLI and Python should report 0.22.0. The import path should be inside the intended environment. If installation was interrupted or dependencies fail validation, reinstall with the required extras in a fresh environment and check again.
 
 ```bash
 python -m pip check
@@ -207,7 +212,7 @@ python -c "from nyx_ai_translator import core; print(core.VERSION, core.__file__
 
 ### Restart and verify
 
-Start `subnyx-gui` if you installed the GUI, or use the Windows shortcut if the installer has not already opened SubNyx. Use the newly printed local address, which may use a different port. After saving or copying drafts, reload an existing tab at that address normally. If controls or labels still look outdated, force a reload or open the new address in a private window. Verify that the GUI reports 0.21.0 before submitting work.
+Start `subnyx-gui` if you installed the GUI, or use the Windows shortcut if the installer has not already opened SubNyx. Use the newly printed local address, which may use a different port. After saving or copying drafts, reload an existing tab at that address normally. If controls or labels still look outdated, force a reload or open the new address in a private window. Verify that the GUI reports 0.22.0 before submitting work.
 
 Wait for settings to load. Check your saved translator, target, formatting and project cast. Review **Jobs** and provider usage before resuming interrupted work. **Retry** on a selective retry job stays within the previous selection. For other files, wait for the controls to become available, select those failures and choose **Retry selected failures**. Waiting alone sends nothing.
 
@@ -291,7 +296,7 @@ For new GUI and agent jobs, an explicit choice wins over the project. A saved pr
 | Quality, token budget, context and checks | Omitted controls use Fast (1500, None, Relaxed), Balanced (900, Smart, Normal), or Refined and Best (600, Smart, Professional). With rolling summaries, omitted context defaults to Smart in the GUI and agent. An explicit batch size wins even when it equals 900. Best can incur additional review costs. |
 | Workers and batching | The saved batch size is a GUI startup preference. When it differs from the preset, Quality shows both the size SubNyx will submit and the preset size. The direct CLI uses the preset unless you pass `--batch-tokens`. The scheduler limits parallel batches by context, metadata, provider and available work. |
 | Character names and RTL | GUI and agent name style `auto` inherits the saved choice. CLI `--character-name-style auto` explicitly selects automatic formatting. Saved ASS direction initializes the GUI checkbox and applies to the direct CLI unless overridden. Agent jobs can send `rtl_ass_auto_direction` explicitly and default to true. |
-| Credit, overwrite and reports | Automatic credit follows the saved preference. GUI startup choices for overwrite and reports do not grant automation permission to overwrite files. Explicit report choices take precedence over project report settings. |
+| Credit, overwrite and reports | The opening line is fixed. Only the translation CLI can hide it for one run. GUI startup choices for overwrite and reports do not grant automation permission to overwrite files. Explicit report choices take precedence over project report settings. |
 | OCR and review | Download and runtime installation have separate permissions. Project defaults cannot grant either or authorize a separate reviewer. Check consent again after applying settings or a project. |
 
 For example, on routes using these controls, a non-project Fast agent request with no overrides
@@ -373,6 +378,12 @@ For a folder resume, keep the same manifest, source folder, selection, languages
 If a job shows **Invalid saved options**, inspect available files and start a new translation with settings you choose. SubNyx keeps these entries read-only. Abandoned invalid records share the 90-day and 2,000-entry history limits with terminal jobs. Removing history leaves your files in place.
 
 With `--resume` each target has its own checkpoint for the same input. You can share one `--checkpoint-dir` across targets. SubNyx reads a compatible older input-only checkpoint when the target has no state yet and leaves the old file intact.
+
+Changing report options, artifact location, overwrite preferences or bilingual layout can reuse compatible primary translations. SubNyx still checks output permissions, existing files and the saved job's settings. When a completed output is already present, folder policies still apply. To recognize a bilingual result, SubNyx checks its source lines against the external subtitle and tests the target lines together. With bilingual output on, even `any-valid` requires paired text. A new folder run can translate videos or image subtitles again because the scan cannot verify the original track and layout. Check the preview and deselect finished inputs to avoid paying again.
+
+If an optional review runs out of quota or its reply is lost, SubNyx stops further provider work for that translation. It saves the result with a **review incomplete** warning only when the whole file passes local checks. An authentication failure stops the original run. With compatible progress, a later resume can recover the validated translation locally. A single-file CLI `--resume` may retry a definitively rejected review within the remaining review budget. Use `--resume --estimate-only` first to preview this without sending anything. An unconfirmed delivery is never retried automatically from its saved reservation.
+
+A conflicting checkpoint, an older unverified record with spent review attempts or an unreadable review history can block reuse even when another file looks compatible. Preserve the files and check provider activity. **Run again** deliberately starts new work. If a write fails, leave the previous progress file intact. A crash can leave temporary data. No restart can reliably account for a request that was never recorded, including when progress was off.
 
 If SubNyx stops a resume because an older job used a different translation policy, it keeps the saved work. Check the existing subtitles and provider usage first. A new translation without `--resume` or `--resume-run` can incur charges again. Compatible progress and approved translation memory remain available.
 
@@ -488,7 +499,7 @@ python SubNyx.py --folder "Season 01" --recursive --track auto --from en --to ar
   --review-csv --review-html --translator-note on
 ```
 
-Folder mode defaults to `--overwrite-policy never`. It records progress in SQLite. With the report options shown above, expect these outputs.
+Folder jobs always save to a free name. The default is `--overwrite-policy never`. For compatibility, `--overwrite-policy always` requests another translation unless skipping is enabled. It cannot replace a file. For example, a second Arabic output can be saved as `Episode.ar.2.srt`. It records progress in SQLite. With the report options shown above, expect these outputs.
 
 - One translated sidecar per completed input
 - Per-cue review CSV files
@@ -511,6 +522,8 @@ Estimate an external subtitle without contacting a provider or writing a transla
 python SubNyx.py --subtitle episode.en.srt --to ar --provider openrouter \
   --estimate-only --price-input-per-million 0.15 --price-output-per-million 0.60
 ```
+
+The CLI rejects folder runs with either estimate flag. Use the Web GUI folder preview instead. For folder progress, use `--run-dir` with `--resume`. Folder mode rejects `--checkpoint-dir`. Use it only for single files. Folder runs warn when given `--overwrite` and use `--overwrite-policy` while preserving existing files.
 
 Use `--estimate-only` with one `--subtitle` or `--video` input. It rejects folders
 and separate actions such as provider checks. `--estimate-cost` prints the estimate
@@ -606,6 +619,12 @@ source cue. SubNyx keeps the original span locally for inspection. Existing
 version 1–3 receipts can still be checked locally. If a Best or Full review
 response cannot be verified, check the review ledger before requesting
 another review.
+
+### Terminal settings and job recovery
+
+Saving a menu preference keeps the backup list on disk. CLI translations still require explicit `--fallback-provider` choices for that run. A one-time reviewer consent flag stays with the current command.
+
+Jobs searches input paths and stored messages literally, including percent and underscore. The stored message may differ from the translated text on screen. A count of cues being checked for optional review includes candidates that may already have a saved outcome. Check request counts in the report before drawing conclusions about usage.
 
 ## Provider configuration
 
@@ -757,6 +776,10 @@ multi-track rendering, and video editing are outside this workspace. Playback
 cache appears under **Settings → Data** and cannot be cleaned
 while a playback session is open.
 
+A saved copy stays selected. Add the original file again to compare it with the copy. The embedded original remains available in the same video session. An explicit overwrite cannot replace an open track or its original source. Earlier copies and files from removed tracks can still be overwritten with explicit confirmation, so keep separate filenames.
+
+If saving succeeds but the draft cleanup and its recovery marker both fail, an older draft may appear after reopening. Check the file and the draft before applying further edits.
+
 ## Multilingual intelligence
 
 SubNyx resolves Auto once per subtitle from representative beginning, middle, and ending cues using an offline detector. Explicit `--from` remains authoritative. Embedded language metadata is corroborating evidence rather than unquestioned truth, and materially mixed dialogue stays Auto for providers that can detect each cue. Each secondary language is checked across cues. If Auto changes a previous language lock, SubNyx preserves the incompatible checkpoint and warns that fresh work may be billed. MyMemory and Argos require a resolved or explicitly selected source; SubNyx never silently assumes English.
@@ -816,3 +839,15 @@ In folder mode, **Files at a time** sets the maximum number of files translated 
 OpenRouter, OpenAI, custom OpenAI-compatible endpoints and Gemini support concurrent episodes. Each file keeps its own Smart context, translation batches, checkpoints and output. In concurrent mode each file processes one batch at a time. The files share request spacing and rate-limit backoff. A failed file is reported separately. Use resume for interrupted jobs and explicitly retry failed files.
 
 SubNyx uses sequential files for other provider routes (including agent-assisted translation), OCR, shared series or translation memory, and files with overlapping output names. Ordinary read-only glossaries can be used concurrently.
+
+## Dialogue and formatting checks
+
+A short line about being unable to help or a sign that starts with the word Error can be real dialogue. SubNyx keeps these lines when the provider returns them as the requested cue. It still checks for service diagnostics and unrelated assistant commentary. An unlabelled refusal can sound just like speech, so check the scene in Review if a line seems out of place.
+
+When both lines of a sign repeat the same words, SubNyx keeps a valid line break between them. A repeated word alone cannot justify moving a break. Missing or damaged markers can still require repair.
+
+For SRT, ASS and SSA, clear sentences in angle brackets and phrases enclosed in paired hash marks can be translated with their delimiters intact. Tags, handles, single hashtags and ambiguous markup remain protected. If a change affects how a file is parsed, check the restart notice before submitting it again.
+
+WebVTT files can contain lines made of spaces or tabs. SubNyx keeps the words on either side with their cue unless the line separates cues or a metadata block. When editing a cue, keep any original whitespace-only lines in the same positions with their spacing intact. Check the reported location if the file cannot be read safely.
+
+Agent batches preserve ordinary spoken phrases. If a cue contains sensitive material or cannot be delivered intact, check the warning and the original file before continuing. Never paste credentials into subtitles. After an upgrade, fetch a pending batch again before submitting it. If SubNyx withholds a batch, keep the original, cancel the parked job and start a new job with a separate safe copy.

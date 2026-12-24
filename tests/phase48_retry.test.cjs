@@ -152,14 +152,16 @@ test("Run again guards the same parent, leaving estimates, other jobs and unrela
   assert.equal(button("run-again").disabled, true);
   calls[0].reject(new Error("reply lost"));
   await assert.rejects(first, /reply lost/);
-  assert.equal(button("run-again").disabled, false);
+  assert.equal(button("run-again").disabled, true);
   assert.equal(button("retry","other").disabled, true);
   calls[1].reply({id:"accepted"});
   await second;
   render([]);
   advance(1000);
   render([completed, other]);
+  assert.equal(button("run-again").disabled, true);
   assert.equal(button("retry","other").disabled, false);
+  await post("row", "run-again");
   assert.equal(calls.length, 3);
 });
 

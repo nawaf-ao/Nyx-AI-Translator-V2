@@ -181,5 +181,10 @@ def test_glossary_approval_round_trip_reuses_only_approved_targets(tmp_path):
     ]), encoding="utf-8")
     assert load_glossary(glossary) == {}
     session = ReviewSession(source, output)
-    session.set_glossary_status("Luffy", "approved")
+    data = session.data()
+    session.set_glossary_status("Luffy", "approved", row_id=data["glossary"][0]["row_id"],
+                                revision=data["glossary_revision"], target_term="لوفي",
+                                source_language="en", target_language="ar")
     assert load_glossary(glossary) == {"Luffy": "لوفي"}
+    assert load_glossary(glossary, source_language="fr", target_language="ar") == {}
+    assert load_glossary(glossary, target_language="de") == {}

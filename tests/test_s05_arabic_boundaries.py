@@ -60,16 +60,16 @@ def test_hard_script_repair_retains_facts_and_matching_terms_without_mutating_co
 
 @pytest.mark.parametrize('br', ['<ASS_BREAK_1>', r'\N', r'\n', '\n'])
 @pytest.mark.parametrize(('before','after'), [
-    ('اذهب إلى كوامين و{br}انتظر الجيش.', 'اذهب إلى كوامين{br}وانتظر الجيش.'),
-    ('فرق تعمل ك{br}تعزيزات.', 'فرق تعمل{br}كتعزيزات.'),
-    ('راقب أمهاتك و{br}أجدادك.', 'راقب أمهاتك{br}وأجدادك.'),
-    ('انتظر{br}و اذهب.', 'انتظر{br}واذهب.'),
+    ('اذهب إلى كوامين و{br}انتظر الجيش.', 'اذهب إلى كوامين و{br}انتظر الجيش.'),
+    ('فرق تعمل ك{br}تعزيزات.', 'فرق تعمل ك{br}تعزيزات.'),
+    ('راقب أمهاتك و{br}أجدادك.', 'راقب أمهاتك و{br}أجدادك.'),
+    ('انتظر{br}و اذهب.', 'انتظر{br}و اذهب.'),
     ('رحمة حتى لـ{br}حلفائه.', 'رحمة حتى{br}لحلفائه.'),
     ('تعمل كـ{br}تعزيزات.', 'تعمل{br}كتعزيزات.'),
     ('مع الـ{br}حلفاء.', 'مع{br}الحلفاء.'),
-    ('كانوا على اليسار، و{br}استدعاهم الزعيم.', 'كانوا على اليسار،{br}واستدعاهم الزعيم.'),
-    ('انتظروا. و{br}استمعوا.', 'انتظروا.{br}واستمعوا.'),
-    ('انتظروا! و{br}استمعوا.', 'انتظروا!{br}واستمعوا.'),
+    ('كانوا على اليسار، و{br}استدعاهم الزعيم.', 'كانوا على اليسار، و{br}استدعاهم الزعيم.'),
+    ('انتظروا. و{br}استمعوا.', 'انتظروا. و{br}استمعوا.'),
+    ('انتظروا! و{br}استمعوا.', 'انتظروا! و{br}استمعوا.'),
 ])
 def test_repair_prefix_without_changing_breaks(br,before,after):
     raw = before.format(br=br)
@@ -95,16 +95,22 @@ def test_repair_does_not_guess_or_cross_protected_spans(text):
 
 
 def test_common_pipeline_applies_repair_only_for_arabic():
-    raw='اذهب و<ASS_BREAK_1>انتظر.'
+    raw='اذهب وـ<ASS_BREAK_1>انتظر.'
     assert refine_arabic_media_translation('',raw,'ar','none') == 'اذهب<ASS_BREAK_1>وانتظر.'
     assert refine_arabic_media_translation('',raw,'fr','none') == raw
 
 
-def test_review_reports_restored_ass_break_error():
-    doc=core.parse_subtitle_text('1\n00:00:01,000 --> 00:00:03,000\nGo and\nwait.\n','.srt')
-    severity,detail=unit_review_severity(doc.units[0],r'اذهب و\Nانتظر.',ValidationResult(True),'ar',source_language='en')
-    assert severity != 'ok'
-    assert 'bound clitic' in detail
+def test_review_distinguishes_a_bare_letter_from_a_split_word():
+    # A break introduced in the translation survives source-marker removal.
+    doc = core.parse_subtitle_text('1\n00:00:01,000 --> 00:00:03,000\nGo and wait.\n', '.srt')
+
+    def review(text):
+        return unit_review_severity(doc.units[0], text, ValidationResult(True), 'ar', source_language='en')
+
+    assert review(r'اذهب و\Nانتظر.') == ('ok', '')
+    severity, detail = review(r'ساعد\Nني الآن.')
+    assert severity == 'warning'
+    assert 'bound suffix' in detail
 
 
 def test_review_retains_project_facts_but_not_generated_gender_context():

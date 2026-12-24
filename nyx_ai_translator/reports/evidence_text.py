@@ -8,7 +8,7 @@ from nyx_ai_translator.subtitles.integrity import ANGLE_LITERAL
 from nyx_ai_translator.subtitles.vtt import VTT_ENTITY, visible_entity
 from nyx_ai_translator.subtitles.ass import (
     ASS_CONTROL_RE, ASS_TAG_RE, BIDI_PRESENTATION_CONTROL_RE, INLINE_TAG_RE,
-    STRAY_PLACEHOLDER_RE, ass_text_is_vector_drawing,
+    STRAY_PLACEHOLDER_RE, ass_text_is_vector_drawing, markup_view,
 )
 
 
@@ -53,8 +53,9 @@ def project_source(unit: TranslationUnit, fmt: str, *, legacy: bool = False) -> 
         patterns = ()
     else:
         patterns = (INLINE_TAG_RE, _INLINE_OVERRIDE)
+    view = markup_view(clean) if fmt == "srt" and not legacy else clean
     for pattern in patterns:
-        for match in pattern.finditer(clean):
+        for match in pattern.finditer(view):
             if not legacy and ANGLE_LITERAL.fullmatch(match[0]):
                 continue
             if not STRAY_PLACEHOLDER_RE.fullmatch(match[0]):

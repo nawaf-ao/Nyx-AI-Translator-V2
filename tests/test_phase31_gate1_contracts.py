@@ -38,6 +38,8 @@ def test_exact_booleans(cls, item):
     assert getattr(mapped(base), item.name) is item.default
     for value in (True, False):
         values = {**base, item.name: value}
+        if item.name == "contributor_opt_in" and value:
+            values["translator_note_text"] = "Alex"
         assert getattr(cls(**values), item.name) is value
         assert getattr(mapped(values), item.name) is value
     for bad in BAD:
@@ -228,7 +230,7 @@ def test_switch_recovery_preserves_originals_and_warns_across_migration(isolated
         assert canary not in str(loaded["_runtime"])
     for raw in (cfg, first):
         defaults = GuiDefaults.from_config(raw)
-        assert defaults.rtl_ass_auto_direction and defaults.translator_note
+        assert defaults.rtl_ass_auto_direction and "translator_note" not in defaults.as_dict()
         assert defaults.report_json and defaults.ocr_keep_intermediate and defaults.batch_mode == "scene"
         assert OcrSettings.from_mapping(raw["ocr"]).keep_intermediate
     disk = json.loads(core.config_path().read_text(encoding="utf-8"))
@@ -253,7 +255,9 @@ def test_explicit_false_output_preferences_survive_upgrade(isolated):
     loaded = _load_isolated(cfg)
     settings = GuiDefaults.from_config(loaded)
     assert loaded["general"]["preserve_format"] is False
-    assert not settings.rtl_ass_auto_direction and not settings.translator_note and not settings.report_json
+    assert loaded["general"]["add_translator_note"] is False
+    assert not settings.rtl_ass_auto_direction and not settings.report_json
+    assert "translator_note" not in settings.as_dict()
     assert not settings.ocr_keep_intermediate and settings.ocr_allow_download and settings.batch_mode == "fixed"
     assert not OcrSettings.from_mapping(loaded["ocr"]).keep_intermediate
     assert "settings_warning" not in loaded.get("_runtime", {})

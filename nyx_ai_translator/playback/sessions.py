@@ -9,6 +9,7 @@ import stat
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -240,6 +241,9 @@ class PlaybackSession:
         self.candidates: dict[str, SubtitleCandidate] = {
             item.id: item for item in self.discovery.candidates
         }
+        self._recommended_id = self.discovery.recommended_id
+        self._retired_ids: set[str] = set()
+        self._saved_drafts: set[tuple[Path, bytes]] = set()
         self.selected_id = review_default_track(self.discovery)
         # Resolve a relocated profile once, then validate each managed level
         # before creating anything below it. An injected root owns only itself.
@@ -297,7 +301,7 @@ class PlaybackSession:
                 "media_name": self.media_name,
                 "media": self.probe.public(),
                 "playback": self.preparation.snapshot().public(),
-                "recommended_id": self.discovery.recommended_id,
+                "recommended_id": self._recommended_id,
                 "selected_id": self.selected_id,
                 "confidence": self.discovery.confidence,
                 "explanation": self.discovery.explanation,
@@ -306,17 +310,31 @@ class PlaybackSession:
                 ],
             }
 
+    def _register_track(self, candidate: SubtitleCandidate) -> None:
+        # The original path's discovery ID can still belong to a reviewed copy.
+        # Never replace a live picker entry underneath its cached document.
+        while candidate.id in self.candidates or candidate.id in self._retired_ids:
+            candidate.id = f"{candidate.origin}-{secrets.token_hex(8)}"
+        self.candidates[candidate.id] = candidate
+
+    def keep_embedded_source(self, candidate: SubtitleCandidate) -> None:
+        """Retain the stream for comparison when its editor becomes a file."""
+        original = replace(candidate, dirty=False)
+        self._register_track(original)
+        if self._recommended_id == candidate.id:
+            self._recommended_id = original.id
+
     def add_subtitle(self, path: Path) -> SubtitleCandidate:
         candidate = manual_candidate(self.media_path, path, self.preferred_languages)
         with self._lock:
             if self._closed:
                 raise ValueError("playback review closed")
             existing = next(
-                (item for item in self.candidates.values() if item.path == candidate.path), None,
+                (item for item in self.candidates.values() if str(item.path) == str(candidate.path)), None,
             )
             if existing is not None:
                 return existing
-            self.candidates[candidate.id] = candidate
+            self._register_track(candidate)
             if self.selected_id is None:
                 self.selected_id = candidate.id
         return candidate
@@ -346,6 +364,9 @@ class PlaybackSession:
                 raise ValueError("save or undo this track's edits before removing it")
             if document:
                 document.close()
+            if candidate.kind == "text":
+                # A delayed request for revision zero must never edit a reopened file.
+                self._retired_ids.add(candidate_id)
             self.documents.pop(candidate_id, None)
             self.candidates.pop(candidate_id)
             if self.selected_id == candidate_id:
@@ -404,7 +425,7 @@ class PlaybackSession:
             tracks = self.cache_root / "tracks"
             extraction = self.new_track_folder() if candidate.origin == "embedded" and candidate.path is None else None
             with producing_in(self._workspace):
-                document = materialize_candidate(candidate, self.media_path, tracks,
+                document = materialize_candidate(candidate, self.media_path, tracks, session=self,
                                                  extraction=extraction, durable=True, input_encoding=input_encoding)
             if candidate.state == "encoding-uncertain":
                 candidate.state, candidate.editable = "ready", True
@@ -455,7 +476,8 @@ class PlaybackSession:
             if transcript is not None:
                 # Pin the editable reading to this revision before exposing its ID. The
                 # selected file can be changed or replaced before the first index request.
-                document = materialize_candidate(result, self.media_path, self.cache_root / "tracks", durable=True)
+                document = materialize_candidate(result, self.media_path, self.cache_root / "tracks",
+                                                 durable=True, session=self)
                 if document.source_fingerprint != transcript:
                     document.close()
                     raise ValueError("Subtitle changed while opening review. Reopen the track.")

@@ -427,6 +427,7 @@ class AgentTranslationExchange:
         job_id: str,
         batch_id: str,
         translations: Mapping[str, Any],
+        check_batch: Callable[[AgentTranslationBatch], None] | None = None,
     ) -> dict[str, Any]:
         safe_job_id = _clean_identifier(job_id, "job ID")
         safe_batch_id = _clean_identifier(batch_id, "batch ID")
@@ -444,6 +445,10 @@ class AgentTranslationExchange:
             batch = self._row_to_batch(row[:12])
             if batch.job_id != safe_job_id:
                 raise ValueError("agent-assisted batch does not belong to this job")
+            # Check the exact stored source inside this transaction, including
+            # submissions made without fetching the batch from this process.
+            if check_batch is not None:
+                check_batch(batch)
             expected_ids = [unit_id for unit_id, _text in batch.units]
             actual_ids = list(translations)
             missing = [unit_id for unit_id in expected_ids if unit_id not in translations]

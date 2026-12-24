@@ -8,6 +8,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+
+class MissingFFprobe(RuntimeError):
+    """The media probe executable could not be located."""
+
+
 def find_executable(name: str) -> str | None:
     """Find a tool, preferring real media-tool installs over unrelated shims.
 

@@ -325,7 +325,7 @@ def test_history_filters_without_sqlite_json(store, monkeypatch):
     connect = sqlite3.connect
     monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: connect(*a, factory=NoJson, **kw))
     with store.manager() as manager:
-        assert registered == ["json_valid", "json_extract"]
+        assert registered == ["json_valid", "json_extract", "nyx_history_fold"]
         page = manager._jobs.history_page
         assert page()["total"] == 3
         pages = [page(provider="free", query="TEN", page_size=1, page=index) for index in (1, 2)]
@@ -338,7 +338,8 @@ def test_gui_historical_polling_and_counts():
     source = Path("nyx_ai_translator/gui/static/nyx.js").read_text(encoding="utf-8")
     functions = []
     for name in ("isActiveJob", "jobActionButtons", "jobDetailActions", "renderJob", "pollJob", "refreshRunningCount",
-                 "jobDetails", "settingsWarningText", "showSettingsWarning"):
+                 "jobDetails", "settingsWarningText", "showSettingsWarning", "jobStorage", "stopJobPoll",
+                 "validJobStatus", "releaseJob", "updateJobContact"):
         start = source.index("function " + name + "(")
         if source[start-6:start] == "async ":
             start -= 6
@@ -350,10 +351,13 @@ def test_gui_historical_polling_and_counts():
     harness = """
 const assert = require("node:assert/strict");
 const terminalStates = new Set(["completed"]);
+const JOB_STATE_LITERALS = {translating:"Translating"};
 const elements = {};
 const $ = key => elements[key] ??= {style:{}, setAttribute(){}};
 const document = {querySelector: $}, localStorage = {removeItem(){}};
 let busy = true, activeJobId = "old", pollTimer, polls = 0, notices = [];
+const pendingJobActions = new Map();
+let displayedJob, activeJobMayBill, jobContactMessage, statusWarning;
 function setTranslationBusy(value){busy = value;}
 function toast(value){notices.push(value);}
 let settingsWarningKeys = [];

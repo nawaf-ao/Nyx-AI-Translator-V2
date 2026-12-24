@@ -1,5 +1,21 @@
 # SubNyx roadmap
 
+## Phase 56 · Smart Context and Dynamic Glossary
+
+**Glossary review is included in the 0.22.0 candidate. Automatic recall is on hold.**
+
+In text review, compare a suggestion with the original and translated lines.
+Check both languages, then edit and approve the spelling or reject it. Select
+that glossary for a later translation. A decision leaves existing subtitles
+unchanged and sends no translation request.
+
+A future trial could compare Smart Context with a longer history, a relevant
+earlier cue selected locally, and a short list of terms returned in the same
+translation reply. The available records cannot establish how often a
+missing example caused an unwanted change. Reminders can also repeat an early
+mistake. Any trial should measure quality, extra tokens and resume behavior
+across whole episodes, with no extra glossary requests or forced replacements.
+
 ## Phase 44 · Ten interface languages
 
 Both language groups are combined in Phase 44 alongside English and Arabic. Changing the

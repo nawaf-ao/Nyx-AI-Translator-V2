@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from nyx_ai_translator.models import SubtitleDocument, TranslationUnit
 from nyx_ai_translator.subtitle_encoding import EncodingDecision
-from nyx_ai_translator.subtitles.ass import ASS_TAG_RE, INLINE_TAG_RE
+from nyx_ai_translator.subtitles.ass import ASS_TAG_RE, INLINE_TAG_RE, markup_view
 from nyx_ai_translator.subtitles.srt import parse_srt_timestamp
 
 
@@ -53,7 +53,8 @@ ANGLE_LITERAL = re.compile(
 def review_markup(text: str, fmt: str) -> list[str]:
     """Ordered control sequence, excluding literal addresses in angle brackets."""
     pattern = _ASS_MARKUP if fmt == "ass" else _MARKUP
-    return [token for token in pattern.findall(text) if not ANGLE_LITERAL.fullmatch(token)]
+    view = markup_view(text) if fmt in ("ass", "ssa", "srt") else text
+    return [token for token in pattern.findall(view) if not ANGLE_LITERAL.fullmatch(token)]
 
 
 def structure_errors(source: SubtitleDocument, actual: SubtitleDocument,

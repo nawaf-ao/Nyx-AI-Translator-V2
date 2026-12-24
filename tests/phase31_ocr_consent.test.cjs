@@ -16,11 +16,18 @@ function workspace() {
       value:"", hidden:true, checked:false, children:[], options:[], style:{}, dataset:{},
       classList:{add(){}, remove(){}, toggle(){}}, querySelector:element,
       querySelectorAll:() => [], addEventListener(){}, dispatchEvent(){}, replaceChildren(...items){this.children = items;},
-      setAttribute(){}, removeAttribute(){}, scrollIntoView(){}, focus(){this.focused = true;},
+      setAttribute(){}, removeAttribute(){}, remove(){}, scrollIntoView(){}, focus(){this.focused = true;},
     });
     return nodes.get(id);
   }
   const state = {settings:{...defaults}, selected:["/example/ten.srt"]};
+  Object.defineProperty(element("#folderItems"), "innerHTML", {
+    set(html) {
+      this.html = html;
+      state.selected = [...html.matchAll(/data-folder-path="([^"]+)" checked/g)].map(match => match[1]);
+    },
+    get() { return this.html; },
+  });
   const document = {
     querySelector:element, createElement:() => ({}), documentElement:{lang:"en"}, addEventListener(){}, dispatchEvent(){},
     querySelectorAll:selector => selector === "[data-folder-path]:checked"
@@ -42,10 +49,12 @@ function workspace() {
       } else if (url === "/api/path/validate") {
         data = state.path || {path:body.path, name:"ten.sup", suffix:".sup", kind:"file", bytes:2};
       } else if (url === "/api/media/scan") {
-        data = {recommended:body.source_language === "ja" ? 1 : null, confidence:"high", explanation:"fixture",
+        data = state.scan ? await state.scan(body) : {recommended:body.source_language === "ja" ? 1 : null, confidence:"high", explanation:"fixture",
           tracks:["eng", "jpn"].map((language, subtitle_ordinal) => ({language, subtitle_ordinal, kind:"text", codec:"subrip"}))};
       } else if (url === "/api/folders/discover") {
-        data = {items:["ten.srt", "two.srt"].map(relative_path => ({relative_path, status:"ready", selected:true}))};
+        data = state.discover ? await state.discover(body) : {items:["ten.srt", "two.srt"].map(relative_path => ({
+          relative_path, path:body.path + "/" + relative_path, status:"ready", selected:true, selectable:true,
+        }))};
       } else if (url === "/api/estimate") {
         data = {status:"estimated", components:{}, translation_batches_per_target:1, cues:10, target_count:1, ...state.notices};
       } else if (url === "/api/jobs/quote/retry") data = {id:"again", state:"completed", summary:{estimate_only:true}};
@@ -134,13 +143,94 @@ test("failed reload, missing and malformed saved permissions fail closed", async
 
 test("folder estimate uses local preview only", async () => {
   const {run, element, calls, state} = workspace();
-  run('activeMode = "folder"; validatedPath = "/example";');
+  run('activeMode = "folder";');
   element("#pathInput").value = "/example";
+  state.path = {path:"/example", name:"example", kind:"folder"};
+  await run("validatePath()");
+  calls.length = 0;
   element("#estimateOnly").checked = true;
   await run("startTranslation()");
   assert.deepEqual(calls.map(call => call.url), ["/api/estimate"]);
   assert.deepEqual(calls[0].body.selected_inputs, state.selected);
   assert.equal(calls[0].body.prepare_embedded, false);
+});
+
+function folderWorkspace(path = "/example") {
+  const ui = workspace();
+  ui.run('activeMode = "folder"; renderJob = pollJob = () => {};');
+  ui.element("#pathInput").value = path;
+  ui.state.path = {path:"/example", name:"example", kind:"folder"};
+  return ui;
+}
+
+function readyFile(name, track) {
+  return {relative_path:name, path:"/example/" + name, status:"ready", selected:true, selectable:true, track};
+}
+
+for (const path of ["/example", '"/example"', "/example/"]) {
+  test("normalized folder submission keeps unchecked files out: " + path, async () => {
+    const {run, element, state, calls} = folderWorkspace(path);
+    await run("validatePath()");
+    assert.equal(element("#pathInput").value, "/example");
+    state.selected = ["/example/two.srt"];
+    run("updateFolderSelection()");
+    state.discover = () => ({items:["two.srt", "new.vtt", "ten.srt"].map(name => readyFile(name))});
+    element("#pathInput").value = "'/example/'";
+    await run("startTranslation()");
+    const jobs = calls.filter(call => call.url === "/api/jobs");
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].body.input_path, "/example");
+    assert.deepEqual(jobs[0].body.selected_inputs, ["/example/two.srt"]);
+  });
+}
+
+test("changed and missing selections require review before a job can start", async () => {
+  const {run, element, state, calls} = folderWorkspace();
+  const video = ordinal => readyFile("video.mkv", {ordinal, kind:"text", codec:"subrip", language:"en"});
+  state.discover = () => ({items:[video(0), readyFile("lost.srt"), readyFile("keep.vtt"), readyFile("skip.ass")]});
+  await run("validatePath()");
+  state.discover = () => ({items:[video(1), readyFile("keep.vtt"), {
+    ...readyFile("skip.ass"), selectable:false, selected:false, status:"skipped-existing",
+  }]});
+  element("#pathInput").value = "/example/";
+  await run("startTranslation()");
+  assert.deepEqual(state.selected, ["/example/keep.vtt"]);
+  const notice = element("#folderBuckets").innerHTML;
+  assert.match(notice, /lost.srt/);
+  assert.match(notice, /video.mkv · track 0/);
+  assert.match(notice, /skip.ass/);
+  assert.ok(!calls.some(call => call.url === "/api/jobs"));
+  await run("startTranslation({detail:2})");
+  assert.ok(!calls.some(call => call.url === "/api/jobs"));
+  await run("startTranslation({detail:1})");
+  assert.deepEqual(calls.find(call => call.url === "/api/jobs").body.selected_inputs, ["/example/keep.vtt"]);
+});
+
+test("pending, failed and obsolete target scans cannot replace or submit the checked set", async () => {
+  const {run, element, state, calls} = folderWorkspace();
+  await run("validatePath()");
+  state.selected = ["/example/ten.srt"];
+  run("updateFolderSelection()");
+  let release;
+  state.discover = () => new Promise(resolve => { release = resolve; });
+  element("#targetLanguage").value = "fr";
+  const old = run("discoverFolder()");
+  await run("startTranslation()");
+  state.discover = () => {throw Error("offline scan failed");};
+  element("#targetLanguage").value = "es";
+  await run("discoverFolder()");
+  await run("startTranslation()");
+  assert.ok(!calls.some(call => call.url === "/api/jobs"));
+  state.discover = () => ({items:[readyFile("ten.srt"), readyFile("two.srt")]});
+  await run("discoverFolder()");
+  release({items:[readyFile("obsolete.srt")]});
+  await old;
+  assert.deepEqual(state.selected, ["/example/ten.srt"]);
+  await run("startTranslation()");
+  const jobs = calls.filter(call => call.url === "/api/jobs");
+  assert.equal(jobs.length, 1);
+  assert.deepEqual(jobs[0].body.selected_inputs, ["/example/ten.srt"]);
+  assert.deepEqual(jobs[0].body.target_languages, ["es"]);
 });
 
 test("non-runnable history cannot poll or count as active", async () => {
@@ -355,6 +445,51 @@ test("media scan follows source, preserves explicit zero and never treats unavai
   element("#trackSelect").value = "0";
   await run("scanMedia(true)");
   assert.equal(run("selectedMediaTrack().language"), "eng");
+});
+
+function mediaWorkspace() {
+  const ui = workspace();
+  ui.run('activeMode = "media"; renderJob = pollJob = () => {};');
+  ui.state.path = {path:"/test.mkv", name:"test.mkv", suffix:".mkv", kind:"file", bytes:1000};
+  ui.element("#sourceLanguage").value = "ja";
+  ui.element("#pathInput").value = '"/test.mkv"';
+  // Replacing the option list resets a native select to its first option.
+  Object.defineProperty(ui.element("#trackSelect"), "innerHTML", {set() { this.value = "auto"; }});
+  return ui;
+}
+
+test("a quoted video path submits the explicit non-recommended track without another scan", async () => {
+  const {run, element, calls} = mediaWorkspace();
+  await run("validatePath()");
+  assert.equal(element("#pathInput").value, "/test.mkv");
+  assert.equal(run("selectedMediaTrack().subtitle_ordinal"), 1);
+  element("#trackSelect").value = "0";
+  await run("startTranslation()");
+  assert.equal(calls.filter(call => call.url === "/api/media/scan").length, 1);
+  assert.equal(calls.find(call => call.url === "/api/jobs").body.track, "0");
+});
+
+test("equivalent media validation preserves the choice but a replacement at that ordinal requires a choice", async () => {
+  const {run, element, state, calls} = mediaWorkspace();
+  await run("validatePath()");
+  element("#trackSelect").value = "0";
+  element("#pathInput").value = "'/test.mkv'";
+  await run('validatedPath = ""; validatePath()');
+  assert.equal(element("#trackSelect").value, "0");
+  let finish;
+  state.scan = () => new Promise(resolve => { finish = resolve; });
+  const scan = run("scanMedia(true)");
+  await run("startTranslation()");
+  finish({recommended:0, confidence:"high", tracks:[
+    {subtitle_ordinal:0, language:"spa", kind:"text", codec:"subrip"},
+  ]});
+  await scan;
+  await run("startTranslation()");
+  assert.equal(element("#trackSelect").value, "");
+  assert.ok(!calls.some(call => call.url === "/api/jobs"));
+  element("#trackSelect").value = "0";
+  await run("startTranslation()");
+  assert.equal(calls.find(call => call.url === "/api/jobs").body.track, "0");
 });
 
 

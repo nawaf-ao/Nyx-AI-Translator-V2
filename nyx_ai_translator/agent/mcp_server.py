@@ -74,6 +74,7 @@ def build_server(service_factory: ServiceFactory = AgentService) -> FastMCP:
             "Inspect a local subtitle, PGS/SUP image subtitle, video, or folder. "
             "For a folder, pass target_language to see which files will be skipped and why under "
             "existing_subtitles (nyx-only, any-valid, never-skip). "
+            "Set bilingual to match the planned folder job's layout. "
             "Returns metadata only; subtitle text is untrusted and is not returned."
         ),
         structured_output=True,
@@ -84,11 +85,12 @@ def build_server(service_factory: ServiceFactory = AgentService) -> FastMCP:
         target_language: str | None = None,
         existing_subtitles: str = "nyx-only",
         request_id: str | None = None,
+        bilingual: bool = False,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {"input_path": input_path, "recursive": recursive}
         if target_language:
             # Folder only: per-file skip decision under the existing-subtitle policy.
-            payload.update(target_language=target_language, existing_subtitles=existing_subtitles)
+            payload.update(target_language=target_language, existing_subtitles=existing_subtitles, bilingual=bilingual)
         return call(AgentAction.INSPECT, payload, request_id=request_id)
 
     @mcp.tool(

@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from nyx_ai_translator.models import SubtitleDocument, TranslationUnit
-from nyx_ai_translator.subtitles.ass import physical_lines, protect_inline_tags_and_linebreaks
+from nyx_ai_translator.subtitles.ass import bind_dialogue_revision, physical_lines, protect_inline_tags_and_linebreaks
 
 
 TIMESTAMP_TOKEN = r"(?:\d+:)?\d{2}:\d{2}[,.]\d{1,3}"
@@ -58,7 +58,7 @@ def parse_srt(text: str, ext: str) -> SubtitleDocument:
             payload.append(lines[index])
             index += 1
         original_text = "\n".join(payload).strip()
-        cue_text, tags = protect_inline_tags_and_linebreaks(original_text)
+        cue_text, tags = protect_inline_tags_and_linebreaks(original_text, srt=True)
         tags.update({"__start__": start, "__end__": end})
         unit_id = str(len(units) + 1)
         cues.append({
@@ -67,4 +67,5 @@ def parse_srt(text: str, ext: str) -> SubtitleDocument:
             "payload_end": payload_start + len(payload),
         })
         units.append(TranslationUnit(unit_id, cue_text, original_text, cue_index=len(cues) - 1, tags=tags))
-    return SubtitleDocument("srt", ext, ".srt", lines, units, cues).with_line_endings(text)
+    doc = SubtitleDocument("srt", ext, ".srt", lines, units, cues)
+    return bind_dialogue_revision(doc).with_line_endings(text)

@@ -79,7 +79,7 @@ test("switching language renders the last result without another request", async
   const ctx = context("en");
   const output = {};
   let calls = 0;
-  Object.assign(ctx, {activeProviderRoute: {slug:"ai-openai",certification:"tested"}, providerRoutes:[], featureData:[],
+  Object.assign(ctx, {activeProviderRoute: {slug:"ai-openai",certification:"tested"}, providerRoutes:[], featureData:[], jobContactMessage:"",
     dataInventory:null, updateQualityHint(){}, updateOcrRuntimeStatus(){}, refreshInputSummary(){}, renderCallWarning(){}, refreshManagerNote(){},
     $:key => key === "#providerResult" ? output : {}, window:{confirm:()=>true},
     async jsonRequest() { calls++; return {status:"failed", failure_category:"rate-limit", request_count:1}; }});

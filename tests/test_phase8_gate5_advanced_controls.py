@@ -73,7 +73,8 @@ def advanced_spec(path: Path, **changes) -> GuiJobSpec:
         "price_input_per_million": 0.15,
         "price_output_per_million": 0.6,
         "translator_note": "on",
-        "translator_note_text": "Nyx reviewed",
+        "translator_note_text": "Alex",
+        "contributor_opt_in": True,
         "resume": True,
         "checkpoint_dir": "checkpoints",
         "review_csv": True,
@@ -137,7 +138,8 @@ def test_advanced_spec_maps_to_core_configuration_without_mutating_source(tmp_pa
     assert general["glossary_analysis"] == "local"
     assert general["bilingual_output"] is True
     assert general["add_translator_note"] is True
-    assert general["translator_note_text"] == "Nyx reviewed"
+    assert general["translator_note_text"] == "Translated by SubNyx"
+    assert general["_credit_contributor"] == "Alex"
     assert mapped["providers"]["openrouter"]["sort"] == "throughput"
     assert mapped["providers"]["openrouter"]["provider_order"] == ["OpenAI", "Anthropic"]
     assert mapped["providers"]["openrouter"]["allow_fallbacks"] is False
@@ -146,12 +148,13 @@ def test_advanced_spec_maps_to_core_configuration_without_mutating_source(tmp_pa
 
 
 @pytest.mark.parametrize("saved_default", [False, True])
-def test_gui_translator_note_auto_inherits_saved_default(tmp_path, saved_default):
+def test_gui_translator_note_auto_ignores_saved_switch(tmp_path, saved_default):
     cfg = configured()
     cfg["general"]["add_translator_note"] = saved_default
     spec = advanced_spec(source_file(tmp_path), translator_note="auto")
     mapped = GuiJobService._configured_copy(spec, cfg)
-    assert mapped["general"]["add_translator_note"] is saved_default
+    assert mapped["general"]["add_translator_note"] is True
+    assert cfg["general"]["add_translator_note"] is saved_default
 
 
 def test_multi_target_runs_one_pass_per_target_and_aggregates_usage(tmp_path):
@@ -337,7 +340,7 @@ def test_browser_payload_maps_every_gate5_option_and_disables_prompt_only_contro
         "fallback_providers", "translation_memory", "glossary_analysis",
         "context_token_budget", "estimate_cost", "estimate_only",
         "price_input_per_million", "price_output_per_million", "resume",
-        "checkpoint_dir", "translator_note", "translator_note_text",
+        "checkpoint_dir", "contributor_opt_in", "translator_note_text",
         "review_csv", "review_html", "openrouter_sort",
         "openrouter_provider_order", "openrouter_allow_fallbacks", "reasoning_effort",
     ):

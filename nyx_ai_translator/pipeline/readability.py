@@ -171,8 +171,9 @@ def cue_reading(text: str, fmt: str, duration: float, profile: ReadabilityProfil
     if unit is not None and text == unit.original_text:
         value, tags = unit.text, unit.tags
     else:
-        protect = protect_ass_tags if fmt == "ass" else protect_inline_tags_and_linebreaks
-        value, tags = protect(text)
+        value, tags = protect_ass_tags(text) if fmt == "ass" else protect_inline_tags_and_linebreaks(
+            text, srt=fmt == "srt",
+        )
     value = with_hard_spaces(value, tags)
     lines, longest, _ = line_metrics(value)
     speed = len(visible_text(value)) / duration if duration > 0 else None

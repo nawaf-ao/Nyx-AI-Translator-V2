@@ -17,6 +17,7 @@
   ],
   "root_files": [
     ".dockerignore",
+    ".gitattributes",
     ".gitignore",
     "1 - Install SubNyx.cmd",
     "2 - Open SubNyx Web GUI.cmd",

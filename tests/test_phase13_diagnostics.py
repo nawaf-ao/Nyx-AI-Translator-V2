@@ -44,7 +44,7 @@ def _close_shared_logger():
 
 
 def test_gate0_version_and_support_id_contract() -> None:
-    assert core.VERSION == "0.21.0"
+    assert core.VERSION == "0.22.0"
     identifier = new_support_id()
     assert identifier.startswith("NYX-")
     assert len(identifier.split("-")) == 3

@@ -49,8 +49,8 @@ def main(argv):
         sub.add_argument("--source-language", default="")
         sub.add_argument("--target-language", default="")
         sub.add_argument("--approved-glossary", type=Path)
-    auto.add_argument("--first",type=int,default=1)
-    auto.add_argument("--last",type=int)
+    auto.add_argument("--first", type=int, help="First cue to review (requires --scope range)")
+    auto.add_argument("--last", type=int, help="Last cue to review (requires --scope range)")
     cmd.add_parser("export")
     acknowledge = cmd.add_parser(
         "acknowledge-rejection",
@@ -60,6 +60,13 @@ def main(argv):
     cmd.add_parser("reconsider-receipt", help="Revalidate a received invalid response; unlock unresolved cues without sending").add_argument("request_id",type=int)
     args = p.parse_args(argv)
     try:
+        if args.action == "review-all":
+            if args.scope == "range" and args.first is None and args.last is None:
+                raise ValueError("--scope range requires --first or --last. Use --scope all for the whole file.")
+            if args.scope != "range" and (args.first is not None or args.last is not None):
+                raise ValueError("review-all requires --scope range with --first or --last.")
+            if args.first is None:
+                args.first = 1
         ledger = BilingualReview(args.ledger, args.source, args.draft)
         if args.action in ("review-all","packet"):
             selected = ledger.setup_selection(args.scope, source_language=args.source_language,

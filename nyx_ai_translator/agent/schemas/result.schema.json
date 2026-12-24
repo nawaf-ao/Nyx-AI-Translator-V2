@@ -35,7 +35,7 @@
               "enum": [
                 "invalid_request", "invalid_input", "unsupported_format", "output_exists",
                 "provider_not_configured", "provider_unavailable", "needs_track_selection",
-                "needs_ocr", "ocr_language_required", "ocr_component_missing",
+                "needs_ocr", "ocr_language_required", "ocr_component_missing", "media_tool_missing",
                 "rate_limited", "translation_failed", "qa_failed", "job_not_found",
                 "job_paused", "job_cancelled", "path_not_allowed",
                 "agent_assistance_required", "internal_error"

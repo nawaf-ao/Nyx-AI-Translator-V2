@@ -13,6 +13,7 @@ from nyx_ai_translator.languages import normalize_language
 from nyx_ai_translator.pipeline.qa import RTL_INLINE_STYLE_CLEANUP_MODES
 from nyx_ai_translator.pipeline.quality import QUALITY_MODES, quality_controls
 from nyx_ai_translator.pipeline.readability import resolve_readability_profile
+from nyx_ai_translator.subtitles import credits
 
 
 GUI_SCHEMA_VERSION = 2
@@ -224,6 +225,7 @@ class GuiJobSpec:
     checkpoint_dir: str | None = None
     translator_note: Literal["auto", "off", "on"] = "auto"
     translator_note_text: str | None = None
+    contributor_opt_in: bool = False
     review_csv: bool = False
     review_html: bool = False
     report_json: bool = False
@@ -233,6 +235,19 @@ class GuiJobSpec:
     def __post_init__(self) -> None:
         from nyx_ai_translator.subtitles.speaker_context import confirmed_names
         validate_switches(self)
+        if not isinstance(self.translator_note, str):
+            raise InvalidJobOption("invalid translator note")
+        if self.translator_note_text is not None and not isinstance(self.translator_note_text, str):
+            raise InvalidJobOption("The contributor name must be text.")
+        if self.contributor_opt_in:
+            if self.translator_note == "off":
+                raise InvalidJobOption("Only a direct CLI translation can hide the SubNyx credit.")
+            try:
+                name = credits.validate_contributor(self.translator_note_text or "")
+            except ValueError as exc:
+                raise InvalidJobOption(str(exc)) from exc
+            if not name:
+                raise InvalidJobOption("Enter a contributor name or turn off the contributor option.")
         if not isinstance(self.ocr, OcrJobOptions):
             raise InvalidJobOption("ocr must be an OCR options object")
         confirmed_names(self.confirmed_srt_speakers)
@@ -336,6 +351,13 @@ class GuiJobSpec:
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    def durable_dict(self) -> dict[str, Any]:
+        """Preserve existing queue rows and agent idempotency keys for jobs without a contributor."""
+        payload = self.as_dict()
+        if not self.contributor_opt_in:
+            payload.pop("contributor_opt_in")
+        return payload
+
     @classmethod
     def from_request(cls, value: Mapping[str, Any]) -> "GuiJobSpec":
         """Fill only absent controls on new requests. Stored specs use from_mapping directly."""
@@ -347,7 +369,13 @@ class GuiJobSpec:
         controls = quality_controls(quality)
         if value.get("rolling_summary") is True and "context_memory" not in value:
             controls["context_memory"] = "smart"
-        return cls.from_mapping({**controls, **value})
+        spec = cls.from_mapping({**controls, **value})
+        # Old queued jobs remain readable, but a new client must confirm each personal credit.
+        if spec.translator_note == "off":
+            raise InvalidJobOption("Only a direct CLI translation can hide the SubNyx credit.")
+        if not spec.contributor_opt_in and spec.translator_note_text and spec.translator_note_text not in credits.PORTABLE:
+            raise InvalidJobOption("Confirm the contributor for this job or clear the name.")
+        return spec
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "GuiJobSpec":
@@ -446,6 +474,7 @@ DERIVED_GUI_OPTIONS = {
 }
 
 CLI_ONLY_OPTIONS = {
+    "--translator-note": "only a direct CLI translation can hide the visible credit for one run",
     "--install-deps": "system dependency repair command for automation/headless use",
     "--install-optional-deps": "optional system dependency repair command for automation/headless use",
     "--log-dir": "expert per-process log-directory override for automation and isolated tests",
@@ -527,7 +556,8 @@ GUI_FIELD_SELECTORS: dict[str, tuple[str, ...]] = {
     "episode_workers": ("#episodeWorkers",),
     "overwrite": ("#overwriteOutput",), "overwrite_policy": ("#folderOverwritePolicy",),
     "run_dir": ("#folderRunDir",), "resume_run": ("#folderResumeRun",), "resume": ("#resumeJob",),
-    "checkpoint_dir": ("#checkpointDir",), "translator_note": ("#translatorNote",),
+    "checkpoint_dir": ("#checkpointDir",), "translator_note": ("derived:fixed-credit",),
+    "contributor_opt_in": ("#contributorOptIn",),
     "translator_note_text": ("#translatorNoteText",), "review_csv": ("#reviewCsv",),
     "review_html": ("#reviewHtml",), "report_json": ("#reportJson",),
     "artifact_directory": ("#artifactDirectory",), "ocr": ("#ocrPanel",),

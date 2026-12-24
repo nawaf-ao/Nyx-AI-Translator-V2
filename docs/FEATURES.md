@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The 0.21.0 Help registry groups 105 command-line flags into 56 entries covering controls and automatic policies. Some features share a flag. Built-in policies apply without a switch.
+The 0.22.0 Help registry groups 105 command-line flags into 56 entries covering controls and automatic policies. Some features share a flag. Built-in policies apply without a switch.
 
 [Browse all features by task](../README.md#features)
 
@@ -278,9 +278,11 @@ Web GUI · CLI · `--glossary-analysis`
 
 In practice · [Resume a translation](../README.md#when-a-job-goes-wrong)
 
-Controls collision behavior, compatible resume, checkpoint location, and optional note.
+Controls collision behavior, compatible resume, checkpoint location and optional contributor name below the fixed credit.
 
-Web GUI · CLI · `--overwrite` · `--resume` · `--checkpoint-dir` · `--translator-note` · `--translator-note-text`
+Web GUI · CLI · `--overwrite` · `--resume` · `--checkpoint-dir` · `--translator-note-text`
+
+CLI only · `--translator-note`
 
 ## Review
 

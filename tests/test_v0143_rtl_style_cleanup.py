@@ -131,17 +131,17 @@ def test_rtl_cleanup_does_not_glue_words_after_removing_misplaced_style_tags() -
     ) == "ساعدني!"
 
 
-def test_arabic_orphan_clitic_across_line_break_is_review_candidate() -> None:
+def test_ambiguous_arabic_tokens_across_line_break_are_not_review_candidates() -> None:
     issues = semantic_media_quality_issues(
         "to keep us from getting rest",
         "هذه خدعة ل<ASS_BREAK_1>منعنا من الراحة",
     )
-    assert "Arabic bound clitic stranded across subtitle line break" in issues
+    assert not issues
     suffix_issues = semantic_media_quality_issues(
         "deep enough to transform her into the Shiyuu",
         "عميقة بما يكفي لتحويل<ASS_BREAK_1>ها إلى الشيو",
     )
-    assert "Arabic bound suffix stranded across subtitle line break" in suffix_issues
+    assert not suffix_issues
 
 
 def test_arabic_morphology_retry_requires_natural_rephrasing() -> None:
@@ -181,24 +181,23 @@ def test_translation_prompt_preserves_kinship_and_investigation_terms() -> None:
     assert all(word not in system for word in ("daughter-in-law", "wife", "alibi", "murder"))
 
 
-def test_arabic_orphan_clitic_blocks_final_output_validation() -> None:
+def test_arabic_bare_letter_passes_final_output_validation() -> None:
     source = core.parse_subtitle_text(
-        "1\n00:00:01,000 --> 00:00:03,000\nGo and get a read.\n",
+        "1\n00:00:01,000 --> 00:00:03,000\nGo and\nget a read.\n",
         ".srt",
     )
-    broken = (
+    translated = (
         "1\n00:00:01,000 --> 00:00:03,000\n"
         "اذهب إلى نايفو و\nاستطلع الوضع.\n"
     )
     result = core.validate_output(
         source,
-        broken,
+        translated,
         "ar",
         source_language="en",
         target_profile="arabic-media",
     )
-    assert not result.ok
-    assert "Arabic bound morphology remains after repair: #1" in result.errors
+    assert result.ok, result.errors
 
 
 def test_srt_and_vtt_physical_line_breaks_are_protected_and_restored() -> None:

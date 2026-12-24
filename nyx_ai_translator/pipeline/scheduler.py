@@ -396,9 +396,26 @@ def translate_units(
                         if worker_usage is not None:
                             usage.merge(worker_usage)
                 if completed and checkpoint_callback:
-                    checkpoint_callback(dict(translations))
+                    try:
+                        checkpoint_callback(dict(translations))
+                    except (OSError, ValueError, TypeError, RecursionError):
+                        # A lost reply in the same wave must still prevent automatic retries.
+                        if any(isinstance(exc, ProviderError) and exc.category == "delivery-uncertain"
+                               for _, exc, _ in failures):
+                            raise ProviderError(
+                                "delivery-uncertain",
+                                "Saving translation progress failed. A parallel request lost its reply "
+                                "and may have been billed. Check provider usage and saved progress before retrying.",
+                            ) from None
+                        raise
                 if failures:
-                    failures.sort(key=lambda item: item[0])
+                    # Honor cancellation first. A known rejection in an earlier chunk
+                    # must not hide a possible charge for a different request.
+                    failures.sort(key=lambda item: (
+                        isinstance(item[1], Exception) and not isinstance(item[1], control.JobStopped),
+                        not (isinstance(item[1], ProviderError) and item[1].category == "delivery-uncertain"),
+                        item[0],
+                    ))
                     raise failures[0][1]
                 for completed_batch, _, _ in completed.values():
                     check_blocks(completed_batch)

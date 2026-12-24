@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from nyx_ai_translator.media.tools import find_executable, run_command
+from nyx_ai_translator.media.tools import MissingFFprobe, find_executable, run_command
 from nyx_ai_translator.playback.contracts import PreparationSnapshot
 
 
@@ -53,7 +53,7 @@ def probe_media(path: Path) -> MediaProbe:
     path = path.expanduser().resolve()
     ffprobe = find_executable("ffprobe")
     if not ffprobe:
-        raise RuntimeError("ffprobe is required for playback review")
+        raise MissingFFprobe("ffprobe is required for playback review")
     completed = run_command([
         ffprobe, "-v", "error", "-print_format", "json",
         "-show_format", "-show_streams", str(path),

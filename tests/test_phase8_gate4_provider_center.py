@@ -74,7 +74,8 @@ def test_bootstrap_and_shell_expose_warning_without_any_secret(monkeypatch):
     script = (Path(__file__).parents[1] / "nyx_ai_translator" / "gui" / "static" / "nyx.js").read_text(encoding="utf-8")
     assert 'return route.has_api_key ? "Stored — enter only to replace" : "No key stored"' in script
     assert "Configure this route before model discovery." in script
-    assert 'error.message === "job not found"' in script
+    assert 'error.status === 404 && error.code === "job-not-found"' in script
+    assert 'error.message === "job not found"' not in script
     assert '$("#errorSummary").hidden = true' in script
     assert '$("#modelSearch").value = ""' in script
 

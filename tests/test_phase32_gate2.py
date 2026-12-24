@@ -266,11 +266,14 @@ def test_approved_saved_and_fresh_protection(tmp_path, cfg, monkeypatch):
         assert memory.entries("approved")[0].use_count == 1
         memory.set_status(entry, "rejected")
     run(path, cfg, "ar")
+    assert reviews == ["1"] and exclusions[-1] == set()
     with TranslationMemory(db) as memory:
         other = memory.propose(units[0].text, "مرحبا.", "en", "ar", key)
         memory.set_status(other, "approved")
     run(path, cfg, "ar")
-    assert reviews == ["1", "1"] and exclusions[-2:] == [set(), set()]
+    # A different approval does not protect the saved draft or invalidate
+    # the completed review of that same draft.
+    assert reviews == ["1"] and exclusions[-2:] == [set(), set()]
     with TranslationMemory(db) as memory:
         assert memory.entries("approved")[0].use_count == 0
 
@@ -395,7 +398,8 @@ def test_agent_pending_and_submitted_resume(tmp_path, cfg):
         assert resume().is_file() and exchange.job_summary("job")["consumed"] == 2
 
 
-def test_mandatory_repair_after_approved_hit_and_resume(tmp_path, cfg, monkeypatch):
+def test_unsafe_approval_still_fails_validation_without_paid_rewrite_on_resume(tmp_path, cfg, monkeypatch):
+    from nyx_ai_translator.storage.publication import ValidationFailure
     path = source(tmp_path, ["Mǎ Cheng is here."])
     cfg["general"].update(qa_mode="pro", translation_memory=str(tmp_path / "tm.sqlite"))
     cfg["_runtime"]["explicit_quality_controls"].append("qa_mode")
@@ -419,8 +423,34 @@ def test_mandatory_repair_after_approved_hit_and_resume(tmp_path, cfg, monkeypat
     with pytest.raises(Stop):
         run(path, cfg, "ar")
     monkeypatch.setattr(core, "_publish_translation", publish)
-    assert "باتي هنا." in run(path, cfg, "ar").read_text(encoding="utf-8-sig")
-    assert calls == [True]
+    with pytest.raises(ValidationFailure, match="script leakage.*#1"):
+        run(path, cfg, "ar")
+    assert calls == []
+    assert not (tmp_path / "trip.ar.srt").exists()
+    with TranslationMemory(tmp_path / "tm.sqlite") as memory:
+        assert [(e.status, e.target_text) for e in memory.entries()] == [("approved", "مǎ تشينغ هنا.")]
+
+
+def test_unapproved_script_repair_reuses_repaired_checkpoint_on_resume(tmp_path, cfg, monkeypatch):
+    path = source(tmp_path, ["The station is nearby."])
+    cfg["general"].update(qa_mode="pro", default_quality="fast")
+    cfg["_runtime"]["explicit_quality_controls"].append("qa_mode")
+    calls = []
+
+    def translate(units, *a, **kw):
+        calls.append([u.id for u in units])
+        return {"1": "المحطǎة قريبة." if len(calls) == 1 else "المحطة قريبة."}
+
+    monkeypatch.setattr(core, "translate_units", translate)
+    with monkeypatch.context() as m:
+        def interrupt(*args, **kwargs):
+            raise Stop
+        m.setattr(core, "_publish_translation", interrupt)
+        with pytest.raises(Stop):
+            run(path, cfg, "ar")
+    assert calls == [["1"], ["1"]]
+    assert "المحطة قريبة." in run(path, cfg, "ar").read_text(encoding="utf-8-sig")
+    assert calls == [["1"], ["1"]]
 
 
 @pytest.mark.parametrize("ocr", [False, True])

@@ -5,9 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-import os
 import secrets
-import tempfile
 import threading
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,34 +14,17 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from nyx_ai_translator.models import TranslationUnit
-from nyx_ai_translator.pipeline.glossary import analyze_glossary_local
+from nyx_ai_translator.reports.review_glossary import ReviewGlossary, STALE
 from nyx_ai_translator.storage import publication
 from nyx_ai_translator.pipeline.memory import TranslationMemory
 from nyx_ai_translator.pipeline.readability import cue_reading, review_limits
 from nyx_ai_translator.subtitles import checked_document, rebuild_subtitle, strip_bidi_presentation_controls
 from nyx_ai_translator.subtitle_encoding import read_subtitle_text
 from nyx_ai_translator.subtitles.common import rendered_payloads
+from nyx_ai_translator.subtitles.credits import aligned_units, source_for_alignment
 from nyx_ai_translator.reports.review_layout import raw_correction
 from nyx_ai_translator.reports.editing import validate_payload
 from nyx_ai_translator.reports.editing import apply_preview, edit_fingerprint, preview_replacement, preview_preset
-
-
-def _atomic_write(path: Path, text: str, *, encoding: str = "utf-8-sig") -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding=encoding, dir=path.parent,
-            prefix=f".{path.name}.", suffix=".tmp", delete=False,
-        ) as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-            temporary = Path(handle.name)
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
 
 
 class ReviewSession:
@@ -52,13 +33,13 @@ class ReviewSession:
         self.output_path = output_path.resolve()
         self._input_hashes = self._fingerprints()
         self.input_encoding = input_encoding
-        self.source_doc = checked_document(read_subtitle_text(source_path, override=input_encoding), source_path.suffix)
+        source_doc = checked_document(read_subtitle_text(source_path, override=input_encoding), source_path.suffix)
         self.output_doc = checked_document(read_subtitle_text(output_path), output_path.suffix)
+        self.source_doc = source_for_alignment(source_doc, self.output_doc)
         self.interpretation = (self.source_doc.interpretation, self.output_doc.interpretation)
         self.output_doc.output_ext = output_path.suffix.lower()
         if self._fingerprints() != self._input_hashes:
             raise ValueError("subtitle changed while opening review; reopen the matching files")
-        from nyx_ai_translator.subtitles.credits import aligned_units
         targets = aligned_units(self.source_doc, self.output_doc)
         if len(self.source_doc.units) != len(targets):
             raise ValueError(
@@ -85,11 +66,12 @@ class ReviewSession:
         self._edit_lock = threading.RLock()
         self._preview: dict[str, Any] | None = None
         self._undo: list[dict[str, Any]] = []
-        self.glossary_path = self.output_path.with_suffix(".glossary.json")
-        if self.glossary_path.exists():
-            self.glossary = json.loads(self.glossary_path.read_text(encoding="utf-8"))
-        else:
-            self.glossary = [candidate.as_dict() for candidate in analyze_glossary_local(self.source_doc.units)]
+        self._terms = ReviewGlossary(self.source_path, self.output_path, self.source_doc.units, self._aligned)
+        self.glossary = self._terms.rows
+
+    @property
+    def glossary_path(self) -> Path | None:
+        return self._terms.path
 
     def _fingerprints(self) -> tuple[str, str]:
         return (hashlib.sha256(self.source_path.read_bytes()).hexdigest(),
@@ -265,8 +247,10 @@ class ReviewSession:
         if self.memory_path and self.memory_path.exists():
             with TranslationMemory(self.memory_path) as tm:
                 tm_entries = [entry.__dict__ for entry in tm.entries()]
-        return {"warnings": self.source_doc.parse_warnings + self.output_doc.parse_warnings,
-                "source": str(self.source_path), "output": str(self.output_path), "rows": self.rows, "translation_memory": tm_entries, "glossary": self.glossary}
+        with self._edit_lock:
+            return {"warnings": self.source_doc.parse_warnings + self.output_doc.parse_warnings,
+                    "source": str(self.source_path), "output": str(self.output_path), "rows": self.rows,
+                    "translation_memory": tm_entries, **self._terms.data()}
 
     def save_request(self, payload: Any) -> Path:
         if not isinstance(payload, dict) or set(payload) != {"edits"}:
@@ -386,34 +370,43 @@ class ReviewSession:
         with TranslationMemory(self.memory_path) as tm:
             tm.set_status(entry_id, status)
 
-    def set_glossary_status(self, source_term: str, status: str) -> None:
-        if status not in {"proposed", "approved", "rejected"}:
-            raise ValueError("invalid glossary status")
-        found = False
-        for item in self.glossary:
-            if item.get("source_term") == source_term:
-                item["status"] = status
-                found = True
-        if not found:
-            raise ValueError("unknown glossary term")
-        _atomic_write(
-            self.glossary_path,
-            json.dumps(self.glossary, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+    def set_glossary_status(self, source_term: str, status: str, **decision: str) -> None:
+        self.glossary_action(dict(source_term=source_term, status=status, **decision))
+
+    def glossary_action(self, payload: Any) -> None:
+        def check_inputs() -> None:
+            if self._fingerprints() != self._input_hashes:
+                raise ValueError(STALE)
+
+        with self._edit_lock:
+            try:
+                self._terms.action(payload, check_inputs)
+            except OSError as exc:
+                raise ValueError("Could not save the glossary. Check the file and reopen review.") from exc
+            self.glossary = self._terms.rows
 
 
 REVIEW_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><title>SubNyx Review</title>
-<style>body{font-family:system-ui;background:#0f1219;color:#edf2fa;margin:24px}button,input{padding:8px;margin:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #394357;padding:8px;vertical-align:top}textarea{width:100%;min-height:64px;background:#171d28;color:#fff}.warning{background:#3a2d13}.error{background:#481f25}.panel{background:#171d28;padding:12px;margin:12px 0;border-radius:8px}</style></head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:system-ui;background:#0f1219;color:#edf2fa;margin:clamp(8px,3vw,24px)}button,input{padding:8px;margin:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #394357;padding:8px;vertical-align:top}textarea{width:100%;min-height:64px;background:#171d28;color:#fff}.warning{background:#3a2d13}.error{background:#481f25}.panel{background:#171d28;padding:12px;margin:12px 0;border-radius:8px}
+.panel{overflow-wrap:anywhere}input{box-sizing:border-box;max-width:95%}
+#glossary article{border-top:1px solid #394357;padding:12px 0}
+#glossary article p{margin:.5em 0}#glossary bdi{white-space:pre-line}
+#glossary small{color:#b2c6df}#approvalStatus{position:sticky;top:0;background:#171d28;padding:8px}
+</style></head>
 <body><h1>SubNyx subtitle review</h1><div class="panel"><button onclick="filter('all')">All</button><button onclick="filter('warning')">Warnings</button><button onclick="filter('error')">Errors</button><input id="search" placeholder="Search" oninput="filter(current)"><button id="save" onclick="save()">Save reviewed copy</button><span id="status"></span></div>
-<table><thead><tr><th>ID / time</th><th>Source</th><th>Editable translation</th><th>QA</th></tr></thead><tbody id="cues"></tbody></table>
-<div class="panel"><h2>Translation memory approvals</h2><div id="tm"></div><h2>Glossary approvals</h2><div id="glossary"></div></div>
+<div style="overflow:auto"><table><thead><tr><th>ID / time</th><th>Source</th><th>Editable translation</th><th>QA</th></tr></thead><tbody id="cues"></tbody></table></div>
+<div class="panel" id="approvals"><p role="status" id="approvalStatus"></p><h2>Translation memory approvals</h2><div id="tm"></div><h2>Glossary approvals</h2>
+<p>Check each suggestion against the saved cues. Approve or reject it in this job’s file, or leave it undecided. Saving changes no subtitles and starts no jobs.</p>
+<p>To reuse approved terms, choose this file for a future translation. Rerunning with different terms can invalidate saved progress and incur charges.</p>
+<div id="glossary"></div></div>
 <script>let data,current='all',saved={};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function load(){data=await (await fetch('/api/data')).json();document.getElementById('cues').innerHTML=data.rows.map(r=>`<tr class="cue ${esc(r.severity)}" data-severity="${esc(r.severity)}"><td>${esc(r.id)}<br>${esc(r.start)} ${esc(r.end)}</td><td dir="auto" translate="no">${esc(r.original)}</td><td><textarea dir="auto" data-id="${esc(r.id)}">${esc(r.translated)}</textarea></td><td>${esc(r.warnings)}</td></tr>`).join('');saved=values();renderApprovals();}
 function filter(s){current=s;let q=document.getElementById('search').value.toLowerCase();document.querySelectorAll('.cue').forEach(r=>r.style.display=(s==='all'||r.dataset.severity===s)&&r.innerText.toLowerCase().includes(q)?'table-row':'none');}
 function values(){return Object.fromEntries([...document.querySelectorAll('textarea[data-id]')].map(t=>[t.dataset.id,t.value]));}
+function glossaryDirty(){return [...document.querySelectorAll('#glossary input')].some(i=>i.value!==i.defaultValue);}
 window.addEventListener('beforeunload',e=>{
-  if(Object.entries(values()).some(([id,text])=>saved[id]!==text)){e.preventDefault();e.returnValue='';}
+  if(glossaryDirty()||Object.entries(values()).some(([id,text])=>saved[id]!==text)){e.preventDefault();e.returnValue='';}
 });
 async function save(){
   const snapshot=values(), edits={}, button=document.getElementById('save'), status=document.getElementById('status');
@@ -428,13 +421,85 @@ async function save(){
   finally {button.disabled=false;}
 }
 async function action(url,payload){
-  await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  data=await (await fetch('/api/data')).json();
-  renderApprovals();
+  const note=document.getElementById('approvalStatus'), controls=document.querySelectorAll('#approvals button,#approvals input');
+  const drafts=new Map();
+  for(const article of document.querySelectorAll('[data-row-id]')){
+    if(article.dataset.rowId!==payload.row_id)drafts.set(article.dataset.rowId,Array.from(article.querySelectorAll('input'),i=>i.value));
+  }
+  controls.forEach(e=>e.disabled=true);
+  note.textContent='Checking…';
+  try {
+    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result=await response.json();
+    if(!response.ok||!result.ok){
+      note.textContent=result.error||'Could not save this decision.';
+      controls.forEach(e=>e.disabled=false);
+      return;
+    }
+    const refreshed=await fetch('/api/data');
+    if(!refreshed.ok)throw new Error();
+    const latest=await refreshed.json();
+    if(url==='/api/glossary' && (latest.glossary_revision===payload.revision ||
+        latest.glossary_file!==(payload.select_file||data.glossary_file) ||
+        (payload.row_id&&!latest.glossary.some(row=>row.row_id===payload.row_id&&row.status===payload.status&&
+          (payload.status!=='approved'||row.target_term===payload.target_term.trim())))))throw new Error();
+    data=latest;
+    renderApprovals();
+    for(const article of document.querySelectorAll('[data-row-id]')){
+      const values=drafts.get(article.dataset.rowId);
+      if(values)article.querySelectorAll('input').forEach((input,index)=>input.value=values[index]);
+      if(article.dataset.rowId===payload.row_id)article.querySelector('[name=term]').focus({preventScroll:true});
+    }
+    note.textContent=payload.select_file?'File selected. Check the terms before deciding.':'Decision saved.';
+  } catch {note.textContent='Could not verify the result. Reopen review and check before trying again.';}
 }
 function approvalButton(kind,key,status,label){return `<button data-approval-kind="${esc(kind)}" data-approval-key="${esc(key)}" data-approval-status="${esc(status)}">${label}</button>`;}
-function renderApprovals(){document.getElementById('tm').innerHTML=(data.translation_memory||[]).map(e=>`<p>${esc(e.source_text)} → ${esc(e.target_text)} [${esc(e.status)}] ${approvalButton('tm',e.id,'approved','Approve')}${approvalButton('tm',e.id,'rejected','Reject')}</p>`).join('')||'No translation memory attached.';document.getElementById('glossary').innerHTML=(data.glossary||[]).map(e=>`<p>${esc(e.source_term)} (${esc(e.occurrences)}) [${esc(e.status)}] ${approvalButton('glossary',e.source_term,'approved','Approve')}${approvalButton('glossary',e.source_term,'rejected','Reject')}</p>`).join('')||'No repeated glossary candidates.';}
-document.addEventListener('click',event=>{const button=event.target.closest('[data-approval-kind]');if(!button)return;const payload=button.dataset.approvalKind==='tm'?{id:Number(button.dataset.approvalKey),status:button.dataset.approvalStatus}:{source_term:button.dataset.approvalKey,status:button.dataset.approvalStatus};action(button.dataset.approvalKind==='tm'?'/api/tm':'/api/glossary',payload);});load();</script></body></html>"""
+function renderApprovals(){
+  document.getElementById('tm').innerHTML=data.translation_memory.map(e=>`<p>${esc(e.source_text)} → ${esc(e.target_text)} [${esc(e.status)}] ${approvalButton('tm',e.id,'approved','Approve')}${approvalButton('tm',e.id,'rejected','Reject')}</p>`).join('')||'No translation memory attached.';
+  const panel=document.getElementById('glossary'), files=data.glossary_files;
+  if(data.glossary_error){panel.textContent=data.glossary_error;return;}
+  const choices=files.map(f=>`<p><bdi>${esc(f.name)}</bdi> · ${esc(f.modified)}
+    ${f.name===data.glossary_file?'Selected':`<button data-file="${esc(f.name)}">Select file</button>`}</p>`).join('');
+  panel.innerHTML=files.length?'File ownership is unverified for this output. '+choices:`<p>New file · <bdi>${esc(data.glossary_file)}</bdi></p>`;
+  if(!data.glossary_file)return;
+  const cues=new Map(data.rows.map(r=>[r.id,r]));
+  panel.insertAdjacentHTML('beforeend',data.glossary.map(e=>{
+    const examples=e.example_cue_ids.map(id=>cues.get(id)).filter(Boolean);
+    const source=e.source_language==='auto'?'':e.source_language;
+    const button=(status,label)=>approvalButton('glossary',e.row_id,status,label);
+    return `<article data-row-id="${esc(e.row_id)}">
+      <strong><bdi>${esc(e.source_term)}</bdi></strong> · ${esc(e.status)}
+      <p>${e.suggested_target?`Suggested · <bdi>${esc(e.suggested_target)}</bdi>`:'Local candidate'}
+      ${e.target_term?` · Saved rendering · <bdi>${esc(e.target_term)}</bdi>`:''}</p>
+      ${examples.map(c=>`<p><small>#${esc(c.id)}</small> <bdi>${esc(c.original)}</bdi> → <bdi>${esc(c.translated)}</bdi></p>`).join('')||'<p>Unverified · no matching paired example.</p>'}
+      <label>Source code <input size="8" name="source" value="${esc(source||data.glossary_source_language)}" ${source?'readonly':''}></label>
+      <label>Target code <input size="8" name="target" value="${esc(e.target_language||data.glossary_target_language)}" ${e.target_language?'readonly':''}></label>
+      <label>Rendering <input dir="auto" name="term" maxlength="200" value="${esc(e.target_term||e.suggested_target)}"></label>
+      ${button('approved','Approve')}${button('rejected','Reject')}${button('proposed','Mark undecided')}
+      <button data-reset>Cancel edits</button></article>`;
+  }).join('')||'No glossary candidates.');
+}
+document.getElementById('approvals').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  const {file,approvalKind,approvalKey,approvalStatus:status}=button.dataset;
+  const revision=data.glossary_revision;
+  if(file){
+    if(glossaryDirty()&&!confirm('Discard unsaved glossary edits and switch files?'))return;
+    return action('/api/glossary',{select_file:file,revision});
+  }
+  if(approvalKind==='tm')return action('/api/tm',{id:Number(approvalKey),status});
+  const article=button.closest('article');
+  if(button.hasAttribute('data-reset'))return article.querySelectorAll('input').forEach(i=>i.value=i.defaultValue);
+  const entry=data.glossary.find(e=>e.row_id===approvalKey);
+  const payload={source_term:entry.source_term,row_id:entry.row_id,status,revision};
+  if(status==='approved'){
+    payload.target_term=article.querySelector('[name=term]').value;
+    payload.source_language=article.querySelector('[name=source]').value;
+    payload.target_language=article.querySelector('[name=target]').value;
+  }
+  action('/api/glossary',payload);
+});load();</script></body></html>"""
 
 
 def make_handler(session: ReviewSession, session_token: str):
@@ -512,7 +577,7 @@ def make_handler(session: ReviewSession, session_token: str):
                     session.set_tm_status(int(payload["id"]), str(payload["status"]))
                     self._json(200, {"ok": True})
                 elif self.path == "/api/glossary":
-                    session.set_glossary_status(str(payload["source_term"]), str(payload["status"]))
+                    session.glossary_action(payload)
                     self._json(200, {"ok": True})
                 else:
                     self._json(404, {"error": "not found"})

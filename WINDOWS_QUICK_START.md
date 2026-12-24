@@ -15,7 +15,7 @@ If Python is not found, your Windows machine does not have Python on PATH or Mic
 
 ## One-click setup — recommended
 
-Get `SubNyx-0.21.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest). Check its SHA-256 against `SHA256-DOWNLOADS.txt` before extracting it. Keep all the files together, including the older launchers used by the new commands.
+Get `SubNyx-0.22.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest). Check its SHA-256 against `SHA256-DOWNLOADS.txt` before extracting it. Keep all the files together, including the older launchers used by the new commands.
 
 For an upgrade or repair, first [save your work, stop SubNyx and back up your profile](README.md#upgrade-an-existing-python-installation). Extract the new full source ZIP into a fresh folder and run the installer there. Keep the old installer and backup for rollback.
 
@@ -130,7 +130,7 @@ Add `-DesktopShortcut` if you also want a desktop shortcut.
 ## Run the tool
 
 For a one-click or Windows Full installation, check the private runtime in PowerShell.
-Expect version 0.21.0.
+Expect version 0.22.0.
 
 ```powershell
 $nyx = "$env:LOCALAPPDATA\Programs\Nyx-AI-Translator\runtime\Scripts\subnyx.exe"

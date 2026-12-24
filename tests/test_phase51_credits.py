@@ -74,7 +74,8 @@ def test_schema_and_backup_migrations_preserve_credit(profile, raw):
 
 
 def test_fresh_profile_and_transfer(profile):
-    assert core.DEFAULT_TRANSLATOR_NOTE == GuiDefaults().translator_note_text == NEW
+    assert core.DEFAULT_TRANSLATOR_NOTE == NEW
+    assert KEY not in GuiDefaults().as_dict()
     cfg = core.load_config()
     assert not profile.exists()
     core.save_config(cfg)
@@ -87,26 +88,49 @@ def test_fresh_profile_and_transfer(profile):
     assert stored(profile)[KEY] == OLD
 
 
-@pytest.mark.parametrize("raw", [{}, {KEY: OLD}, {KEY: ""}, {KEY: "My Nyx studio"}])
-def test_gui_full_form_omission_and_explicit_edits(profile, raw):
+@pytest.mark.parametrize("raw,notice", [
+    ({}, False), ({KEY: OLD}, False), ({KEY: ""}, True), ({KEY: "My Nyx studio"}, True),
+    ({"add_translator_note": False}, True),
+])
+def test_gui_full_form_omission_and_explicit_edits(profile, raw, notice):
     write_profile(profile, raw)
     app = create_app(session_token="credits", job_db_path=profile.with_name("jobs.sqlite3"))
     with TestClient(app, base_url="http://127.0.0.1") as client:
         client.get("/")
+        bootstrap = client.get("/api/bootstrap")
+        assert bootstrap.json()["legacy_credit"] is notice and "My Nyx studio" not in bootstrap.text
         settings = client.get("/api/settings").json()
-        assert settings.pop(KEY) == ("My Nyx studio" if raw.get(KEY) == "My Nyx studio" else NEW)
-        settings["translator_note"] = False
-        assert client.post("/api/settings", json=settings).status_code == 200
-        assert not stored(profile)["add_translator_note"]
-        assert {k: v for k, v in stored(profile).items() if k == KEY} == raw
+        assert not {"translator_note", KEY, "contributor_opt_in"} & settings.keys()
+        settings["parallel"] = 3
+        saved = client.post("/api/settings", json=settings)
+        assert saved.status_code == 200 and saved.json() == settings
+        assert stored(profile)["parallel"] == 3
+        assert {k: v for k, v in stored(profile).items() if k == KEY} == {k: v for k, v in raw.items() if k == KEY}
+        assert stored(profile)["add_translator_note"] is raw.get("add_translator_note", True)
         before = profile.read_bytes()
-        assert client.post("/api/settings", json={**settings, KEY: "X" * 501}).status_code == 400
-        assert profile.read_bytes() == before
-        for text in ("ترجمة الفريق", "Translated by Nyx Translator", ""):
-            assert client.post("/api/settings", json={**settings, KEY: text}).status_code == 200
-            assert stored(profile)[KEY] == text
-        assert client.post("/api/settings", json={**settings, KEY: NEW}).status_code == 200
-        assert KEY not in stored(profile)
+        for change in ({"translator_note": False}, {"add_translator_note": False},
+                       {"contributor_opt_in": True}, {KEY: "private-name"}, {KEY: "X" * 501},
+                       {KEY: "ترجمة الفريق"}, {KEY: ""}, {KEY: NEW}):
+            response = client.post("/api/settings", json={**settings, **change})
+            assert response.status_code == 400 and "private-name" not in response.text
+            assert client.patch("/api/settings", json=change).status_code == 400
+            assert profile.read_bytes() == before
+
+
+def test_gui_import_warns_without_publishing_a_saved_name(profile):
+    payload = core.export_transferable_settings(core.default_config())
+    payload["general"].update(translator_note_text="private-name", add_translator_note=False)
+    path = profile.with_name("transfer.json")
+    path.write_text(json.dumps(payload), encoding="utf8")
+    app = create_app(session_token="credits", job_db_path=profile.with_name("jobs.sqlite3"))
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        client.get("/")
+        result = client.post("/api/settings/import", json={"path": str(path), "confirmed": True})
+        assert result.status_code == 200 and result.json()["legacy_credit"] is True
+        assert "private-name" not in result.text and KEY not in result.json()["settings"]
+        assert "private-name" not in client.get("/api/settings").text
+        assert client.get("/api/bootstrap").json()["legacy_credit"] is True
+    assert stored(profile)[KEY] == "private-name" and not stored(profile)["add_translator_note"]
 
 
 @pytest.mark.parametrize("label", SHIPPED)
@@ -128,7 +152,7 @@ def test_existing_openings_are_recognized_once(profile, label):
 
 @pytest.mark.parametrize("interface", ["gui", "cli"])
 @pytest.mark.parametrize("override", [None, OLD, "ترجمة الفريق", ""])
-def test_job_overrides_preserve_literal_labels(profile, monkeypatch, capsys, interface, override):
+def test_job_overrides_keep_fixed_credit(profile, monkeypatch, capsys, interface, override):
     original = write_profile(profile, {KEY: OLD, "add_translator_note": False})
     source = profile.with_name("example.en.srt")
     source.write_text("1\n00:00:01,000 --> 00:00:02,000\nA door\n\n"
@@ -143,7 +167,7 @@ def test_job_overrides_preserve_literal_labels(profile, monkeypatch, capsys, int
     monkeypatch.setattr(core, "translate_units", offline)
     if interface == "gui":
         spec = GuiJobSpec(input_path=str(source), provider="free", translator_note="on",
-                          translator_note_text=override)
+                          translator_note_text=override, contributor_opt_in=override == "ترجمة الفريق")
         cfg = GuiJobService._configured_copy(spec, core.load_config())
         path = core.translate_subtitle_file(source, "en", "ar", "free", cfg)
     else:
@@ -154,9 +178,8 @@ def test_job_overrides_preserve_literal_labels(profile, monkeypatch, capsys, int
         path = Path(capsys.readouterr().out.strip())
     assert calls == [("1", "A door"), ("2", "A window")]
     assert profile.read_bytes() == original
-    expected = NEW if override is None or (interface == "gui" and override == "") else override
+    expected = NEW + ("\nContributor — ترجمة الفريق" if override == "ترجمة الفريق" else "")
     doc = core.parse_subtitle_text(path.read_text(encoding="utf-8-sig"), ".srt")
-    assert len(doc.units) == 2 + bool(expected)
-    if expected:
-        assert doc.units[0].original_text == r"{\an8}" + expected
+    assert len(doc.units) == 3
+    assert doc.units[0].original_text == r"{\an8}" + expected
     assert [unit.text for unit in doc.units[-2:]] == list(replies.values())

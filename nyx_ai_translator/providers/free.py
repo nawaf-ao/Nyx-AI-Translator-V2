@@ -14,7 +14,9 @@ from typing import Any, Callable
 from urllib.parse import urlencode
 
 from nyx_ai_translator.pipeline import control
+from nyx_ai_translator.pipeline.edge_breaks import occupied_lines
 from nyx_ai_translator.models import ProviderError, ProviderUsage, TranslationUnit
+from nyx_ai_translator.providers.fallback import OPTIONAL_REVIEW_TERMINAL
 from nyx_ai_translator.providers.http import counted, json_get
 from nyx_ai_translator.providers.routing import provider_language_decision
 
@@ -118,24 +120,48 @@ MARKER_PATTERN = r"<(?:ASS_BREAK|TAG|INLINE_TAG)_\d+>"
 
 def _markers_preserved(source: str, translated: str) -> bool:
     markers = re.findall(MARKER_PATTERN, source)
+    if "<ASS_BREAK_" in source:
+        # Let the existing segment repair handle duplicates, swaps and newly
+        # empty lines. Source-authored empty lines must stay where they are.
+        return (markers == re.findall(MARKER_PATTERN, translated)
+                and occupied_lines(source) == occupied_lines(translated))
     return all(translated.count(marker) >= markers.count(marker) for marker in set(markers))
 
 
 def single_break(text: str) -> tuple[str, str] | None:
     """A single interior ASS break requires a second translation to locate its boundary."""
-    if "<ASS_BREAK_" in text:
+    if "<ASS_BREAK_" in text and "<NYX_LITERAL_" not in text:
         parts = re.split(f"({MARKER_PATTERN})", text)
-        if len(parts) == 3 and parts[0] and parts[2]:
+        if len(parts) == 3 and parts[1].startswith("<ASS_BREAK_") and occupied_lines(text) == [1, 2]:
             return parts[1], parts[2]
     return None
 
 
 def _place_break(full: str, marker: str, right: str) -> str:
-    without_marker = full.replace(marker, "")
-    boundary = without_marker.find(right.strip())
-    if boundary < 0:
+    probe = right.strip(" \t")
+    left, found, tail = full.partition(marker)
+    if not occupied_lines(probe) or (found and tail.strip(" \t") == probe):
         return full
-    return without_marker[:boundary].rstrip() + marker + without_marker[boundary:].lstrip()
+    if re.findall(MARKER_PATTERN, full) not in ([], [marker]) or "<NYX_LITERAL_" in full:
+        return full
+
+    # Keep a word separator at the old break. Only a unique, complete
+    # suffix at an ordinary space can identify a different safe boundary.
+    gap = " " if left and tail and not (left[-1].isspace() or tail[0].isspace()) else ""
+    joined = left + gap + tail
+    visible = joined.rstrip(" \t")
+    boundary = len(visible) - len(probe)
+    if (boundary <= 0 or not visible.endswith(probe) or visible.find(probe) != boundary
+            or visible[boundary - 1] not in " \t" or not occupied_lines(visible[:boundary])):
+        return full
+    return joined[:boundary].rstrip(" \t") + marker + joined[boundary:]
+
+
+def _repaired_fragment(source: str, translated: str) -> str:
+    """Restore the original separators that providers can trim from isolated words."""
+    leading = source[: len(source) - len(source.lstrip())]
+    trailing = source[len(source.rstrip()):]
+    return leading + translated.strip() + trailing
 
 
 def translate_batch_with_protected_markers(
@@ -170,7 +196,7 @@ def translate_batch_with_protected_markers(
     cursor = 0
     for output_index, parts, positions in repairs:
         for part_index in positions:
-            parts[part_index] = repaired_segments[cursor]
+            parts[part_index] = _repaired_fragment(parts[part_index], repaired_segments[cursor])
             cursor += 1
         translated[output_index] = "".join(parts)
     return translated
@@ -192,7 +218,7 @@ def translate_with_protected_markers(translate: Callable[[str], str], text: str)
         if re.fullmatch(marker_pattern, part):
             translated_parts.append(part)
         elif part.strip():
-            translated_parts.append(translate(part))
+            translated_parts.append(_repaired_fragment(part, translate(part)))
         else:
             translated_parts.append(part)
     return "".join(translated_parts)
@@ -220,6 +246,7 @@ def translate_free(
     refine_translation: Callable[[str, str, str], str],
     progress: Callable[[str], None] | None = None,
     usage: ProviderUsage | None = None,
+    optional_review: bool = False,
 ) -> dict[str, str]:
     decision = provider_language_decision("free", source_language, target_language)
     src, dst = decision.source_code or "auto", decision.target_code
@@ -242,6 +269,8 @@ def translate_free(
             except control.JobStopped:
                 raise
             except Exception as exc:
+                if optional_review and isinstance(exc, ProviderError) and exc.category in OPTIONAL_REVIEW_TERMINAL:
+                    raise
                 if fallback_src is None:
                     if isinstance(exc, ProviderError):
                         raise
@@ -262,8 +291,9 @@ def translate_free(
                     translated = alternative
             except control.JobStopped:
                 raise
-            except Exception:
-                if not translated:
+            except Exception as exc:
+                if not translated or (optional_review and isinstance(exc, ProviderError)
+                                      and exc.category in OPTIONAL_REVIEW_TERMINAL):
                     raise
         if not translated:
             raise RuntimeError("Free provider returned no translation.")

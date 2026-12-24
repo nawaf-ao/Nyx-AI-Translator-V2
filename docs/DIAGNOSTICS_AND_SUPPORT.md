@@ -8,11 +8,23 @@ times before reusing backup names. It leaves unmatched files in place and
 chooses another numeric suffix. Those preserved files can take additional space.
 
 If the storage lock is busy or rotation is unsafe, Diagnostics shows a delay
-warning. At the size limit SubNyx may omit events. When the same handler resumes
-writing, it records how many it omitted. That count is lost if the process
-exits first. Check the saved output and recovery paths before retrying a paid
-job. Never include subtitles, pending files or recovery contents in a support
-request.
+warning. The last record and any pending warning can cross the size limit.
+While rotation is delayed,
+SubNyx skips further events once the log reaches that limit. If the rotation
+record is locked, SubNyx may also skip an event when it cannot verify the
+active file. The same handler reports the count when it can write the warning.
+That count is lost if the process exits first. A disk write error can also
+leave gaps in the log.
+
+Writes can overlap when a process cannot get the lock, and records can be
+lost. Keep separate operating system profiles on separate log paths so they
+do not compete without shared rotation records.
+
+If a worker cannot start and the database also refuses the status update,
+the job may still appear queued. Once storage is available, stop that job
+or restart SubNyx to recover it. Check the saved output and recovery paths before retrying
+a paid job. Never include subtitles, pending files or recovery contents in a
+support request.
 
 SubNyx v0.15.0 records bounded technical metadata so a failed translation or
 playback preparation can be

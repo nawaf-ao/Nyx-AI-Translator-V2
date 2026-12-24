@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -81,6 +82,7 @@ def test_redesign_layer_is_loaded_last_and_has_no_light_theme() -> None:
 # block and the Basic/Advanced/Expert wrapper. Every other id of the classic interface must still exist.
 INTENTIONALLY_REMOVED_IDS = {
     "domainPack",  # Legacy jobs can still load this option, but it no longer changes dialogue.
+    "translatorNote", "settingsTranslatorNote", "settingsTranslatorNoteText",  # Fixed opening credit.
     "backFromFeatures", "backFromJobs", "backFromProjects", "backFromSettings", "backFromSetup",
     "backFromReview", "backToWorkspace", "expertControls", "heroTitle", "providerHeading", "sourceHint",
 }
@@ -91,6 +93,37 @@ def test_no_control_of_the_classic_interface_was_lost() -> None:
     old = {line for line in frozen.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")}
     new = set(re.findall(r'\bid="([^"]+)"', (STATIC / "index.html").read_text(encoding="utf-8")))
     assert old - new <= INTENTIONALLY_REMOVED_IDS
+
+
+def test_credit_preview_is_literal_with_optional_job_only_name(tmp_path: Path) -> None:
+    soup = page_soup(tmp_path)
+    assert not soup.select("#translatorNote, #settingsTranslatorNote, #settingsTranslatorNoteText")
+    preview = soup.select_one('#workspaceView .credit-preview[translate="no"][dir="ltr"][lang="en"]')
+    assert preview.find("div").get_text() == "Translated by SubNyx"
+    line = preview.select_one("#contributorLine[hidden]")
+    assert line.get_text() == "Contributor — " and line.select_one("bdi#contributorName")
+    opt_in = soup.select_one('#workspaceView #contributorOptIn[type="checkbox"][autocomplete="off"]')
+    assert not opt_in.has_attr("checked")
+    name = soup.select_one('#contributorField[hidden] #translatorNoteText[disabled][autocomplete="off"]')
+    assert name["dir"] == "auto" and not name.get_text()
+    assert soup.select_one("#legacyCreditNotice[hidden]")
+
+
+def test_credit_controls_and_upgrade_notice_are_localized() -> None:
+    soup = BeautifulSoup((STATIC / "index.html").read_text(encoding="utf-8"), "html.parser")
+    keys = {item.get_text(strip=True) for item in soup.select(
+        "#legacyCreditNotice, #creditHeading, .opening-credit small, .opening-credit label > span"
+    )}
+    keys.update({
+        "Only a direct CLI translation can hide the SubNyx credit.",
+        "Confirm the contributor for this job or clear the name.",
+        "Enter a contributor name or turn off the contributor option.",
+        "The translator credit contributor must be a single plain-text name",
+    })
+    for path in (STATIC / "locales").glob("*.json"):
+        strings = json.loads(path.read_bytes())["strings"]
+        for key in keys:
+            assert strings[key] and (path.stem == "en" or strings[key] != key), (path, key)
 
 
 def test_projects_page_has_tabs_and_the_series_features(tmp_path: Path) -> None:

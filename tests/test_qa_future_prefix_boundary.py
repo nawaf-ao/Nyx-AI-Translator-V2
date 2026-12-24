@@ -30,9 +30,9 @@ def test_unrepairable_first_line_stub_is_flagged():
 
 
 @pytest.mark.parametrize("punct", ["--", "—", "،", "!"])
-def test_conjunction_touching_punctuation_before_break_is_repaired(punct):
+def test_bare_letter_touching_punctuation_before_break_is_preserved(punct):
     text = f"الجيش المركزي{punct}و<ASS_BREAK_1>المواجهة النهائية"
-    assert qa.semantic_media_quality_issues("the army--and the showdown", text, domain_pack="none")
+    assert not qa.semantic_media_quality_issues("the army--and the showdown", text, domain_pack="none")
     fixed = qa.repair_arabic_line_break_prefixes(text)
-    assert fixed == f"الجيش المركزي{punct}<ASS_BREAK_1>والمواجهة النهائية"
+    assert fixed == text
     assert not qa.semantic_media_quality_issues("the army--and the showdown", fixed, domain_pack="none")

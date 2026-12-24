@@ -69,6 +69,7 @@ class AgentErrorCode(StrEnum):
     NEEDS_OCR = "needs_ocr"
     OCR_LANGUAGE_REQUIRED = "ocr_language_required"
     OCR_COMPONENT_MISSING = "ocr_component_missing"
+    MEDIA_TOOL_MISSING = "media_tool_missing"
     RATE_LIMITED = "rate_limited"
     TRANSLATION_FAILED = "translation_failed"
     QA_FAILED = "qa_failed"

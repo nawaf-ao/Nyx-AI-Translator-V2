@@ -14,7 +14,7 @@ function page(lang = "en") {
     if (!nodes.has(key)) nodes.set(key, {
       value:"", style:{}, dataset:{}, options:[], children:[], querySelector:element, querySelectorAll:() => [],
       classList:{add(){},remove(){},toggle(){}}, addEventListener(){}, setAttribute(name, value){ this[name] = value; },
-      replaceChildren(...children){ this.children = children; }, removeAttribute(){}, contains(){ return false; },
+      replaceChildren(...children){ this.children = children; }, removeAttribute(key){ delete this[key]; }, contains(){ return false; },
     });
     return nodes.get(key);
   };
@@ -38,6 +38,7 @@ function page(lang = "en") {
 
 const job = (n, extra = {}) => ({
   id:"demo", state:"translating", progress_current:n, progress_total:10, updated_at:n, usage:{},
+  progress_unit:"cues", progress_stage:"translating", progress_kept:0,
   summary:{input_mode:"subtitle",input_path:"demo.srt",target_languages:["ar"],provider:"demo"},
   message:"Translating chunk " + n + "/10 (1 subtitle text units)", ...extra,
 });
@@ -124,7 +125,7 @@ for (const [action, submit] of Object.entries(submissions)) {
   });
 }
 
-test("retry protection is per parent, leaves controls available and releases immediately on failure", async () => {
+test("retry protection is per parent, leaves controls available and releases immediately on rejection", async () => {
   const {run,calls,element} = retryPage();
   const pending = run(submissions["retry-selected"]);
   const other = run("runJobAction('other','retry')");
@@ -189,6 +190,127 @@ test("late list and poll replies cannot undo a newer page, job or progress", asy
   assert.equal(run("displayedJobs[0].progress_current"), 5);
   assert.deepEqual([...timers.values()], [600]);
   assert.equal(element("#jobSearch").value, "demo");
+});
+
+test("accepted work across targets drives the panel, status cell, details and accessible value", () => {
+  const {run,ctx,element} = page();
+  const track = element(".progress-track");
+  for (const [accepted,total,expected] of [
+    [0,10,0], [0,60,0], [18,60,30], [36,60,60], [54,60,90], [60,60,99],
+    [18,70,25], [35,70,50], [53,70,75], [70,70,99],
+    [4503599627370495,Number.MAX_SAFE_INTEGER,49],
+  ]) {
+    ctx.data = job(accepted, {progress_total:total, message:"Translating chunk 4/4 (6 subtitle text units)",
+      summary:{input_mode:"subtitle", target_languages:total === 70 ? ["ar","fr"] : ["ar"]}});
+    run("renderJob(data); renderJobs([data])");
+    const label = "Translating " + expected + "%", counts = accepted + " / " + total;
+    assert.equal(element("#jobState").textContent, label);
+    assert.equal(element("#progressFill").style.width, expected + "%");
+    assert.equal(track.hidden, false);
+    assert.equal(track["aria-valuenow"], String(expected));
+    assert.ok(track["aria-valuetext"].includes(label) && track["aria-valuetext"].includes(counts));
+    assert.ok(element("#jobProgressText").textContent.includes(counts));
+    assert.ok(element("#jobsList").innerHTML.includes(label));
+    assert.ok(run("jobDetails(data,false)").includes(counts));
+  }
+});
+
+test("100 requires complete accepted work, zero unresolved cues and verified publication", () => {
+  const {run,ctx,element} = page();
+  const draw = overrides => {
+    ctx.data = job(10, {state:"completed", progress_saved:true, output_path:"saved.srt", ...overrides});
+    run("renderJob(data)");
+    const label = element("#jobState").textContent;
+    assert.ok(run("jobStatusBadge(data)").includes(label));
+    return label;
+  };
+  assert.equal(draw({}), "Done 100%");
+  assert.equal(draw({state:"completed-with-warnings"}), "Done with warnings 100%");
+  for (const options of [{progress_saved:false},{progress_saved:undefined},{progress_saved:1},
+    {publication_failure:{}},{error:"Disk full"},{progress_kept:1},{progress_kept:null}]) {
+    assert.equal(draw(options), "Incomplete 99%");
+  }
+  assert.equal(draw({state:"completed-with-warnings",progress_kept:1,progress_current:8}), "Incomplete 80%");
+  assert.match(element("#jobProgressText").textContent, /Unresolved cues 1/);
+  for (const state of ["failed","paused","stopping","stopped","cancelled","needs-ocr","waiting-agent"]) {
+    assert.equal(draw({state,progress_stage:"saving"}), run("jobStateLabel(data.state)") + " 99%");
+  }
+  assert.equal(draw({state:"validating",progress_stage:"qa"}), "Quality checks 99%");
+  assert.equal(draw({state:"translating",progress_stage:"saving"}), "Saving 99%");
+});
+
+test("unknown, legacy and estimate rows never reuse a translation percentage", () => {
+  const {run,ctx,element} = page();
+  const track = element(".progress-track");
+  for (const options of [{progress_unit:null},{progress_unit:"batches"},{progress_current:-1},
+    {progress_total:null},{progress_total:10.2},{progress_current:11},{progress_current:null},
+    {progress_total:Number.MAX_SAFE_INTEGER + 1},{summary:{estimate_only:true}},{usage:{estimate:{}}}]) {
+    ctx.known = job(7);
+    ctx.data = job(10,{state:"completed",progress_saved:true,...options});
+    run("renderJob(known); renderJob(data)");
+    assert.equal(track.hidden,true);
+    assert.equal(track["aria-valuenow"],undefined);
+    assert.equal(track["aria-valuetext"],undefined);
+    assert.equal(element("#progressFill").style.width,"0%");
+    assert.equal(element("#jobProgressText").hidden,true);
+    assert.doesNotMatch(run("jobStatusBadge(data)"),/%/);
+  }
+});
+
+for (const lang of ["en","ar","fa","id","fr","es","it","pt-BR","da","vi"]) {
+  test(lang + " separates saving, unresolved work, no work and folder counts", () => {
+    const {run,ctx,element,strings} = page(lang);
+    const draw = data => {
+      ctx.data = data;
+      run("renderJob(data)");
+      const label = element("#jobState").textContent;
+      assert.ok(run("jobStatusBadge(data)").includes(label));
+      return label;
+    };
+    for (const key of ["Saving","Files saved","Files skipped","No work","Incomplete",
+      "No cues to translate","Cues accepted","Unresolved cues","Output not verified"]) {
+      assert.ok(strings[key] && (lang === "en" || strings[key] !== key), key);
+    }
+    assert.equal(draw(job(10,{progress_stage:"saving"})), strings.Saving + " 99%");
+    assert.ok(element(".progress-track")["aria-valuetext"].includes(strings["Cues accepted"]));
+    assert.equal(draw(job(0,{progress_total:0,state:"completed"})),strings["No work"]);
+    assert.equal(element(".progress-track").hidden,true);
+    const folder = job(10,{summary:{input_mode:"folder"},progress_files_saved:1,progress_files_skipped:2});
+    assert.equal(draw(folder),strings.Translating);
+    assert.ok(element("#jobProgressText").textContent.includes(strings["Files saved"] + " 1"));
+    assert.ok(element("#jobProgressText").textContent.includes(strings["Files skipped"] + " 2"));
+    assert.equal(element(".progress-track").hidden,true);
+    assert.equal(draw({...folder,state:"completed-with-warnings",progress_files_total:4}),strings.Incomplete);
+    assert.equal(draw({...folder,state:"completed",progress_files_total:2,progress_files_saved:0}),strings["No work"]);
+    assert.equal(draw({...folder,state:"completed",progress_files_total:3}),strings.Done);
+    assert.doesNotMatch(run("jobStatusBadge(data)"),/%/);
+  });
+}
+
+test("tied clocks cannot rewind accepted counts or hide real state changes", async () => {
+  const {run,calls,element} = page();
+  const load = async data => {
+    const pending = run("loadJobs()");
+    calls.at(-1).reply(listing(data));
+    await pending;
+  };
+  const poll = async data => {
+    const pending = run("pollJob('demo')");
+    calls.at(-1).reply(data);
+    await pending;
+  };
+  await load(job(5));
+  await load(job(3,{updated_at:5}));
+  assert.match(element("#jobsList").innerHTML,/Translating 50%/);
+  await poll(job(3,{updated_at:5}));
+  assert.equal(element("#jobState").textContent,"Translating 50%");
+  await poll(job(5,{state:"paused"}));
+  assert.equal(element("#jobState").textContent,"Paused 50%");
+  await poll(job(5,{state:"translating",updated_at:6}));
+  assert.equal(element("#jobState").textContent,"Translating 50%");
+  await poll(job(5,{state:"failed",updated_at:6}));
+  await load(job(7));
+  assert.match(element("#jobsList").innerHTML,/Failed 50%/);
 });
 
 test("stopped and cancelled jobs never show the success notice", async () => {

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Callable
 
 from nyx_ai_translator.languages import LANGUAGE_ALIASES, normalize_language
-from nyx_ai_translator.media.folder_sources import SDH_TOKENS as SDH_MARKERS, content_language
+from nyx_ai_translator.media.folder_sources import MARKER_TOKENS, SDH_TOKENS as SDH_MARKERS, content_language
 from nyx_ai_translator.media.probe import codec_to_ext, ffprobe_subtitle_tracks, score_subtitle_track, usable
 from nyx_ai_translator.models import SubtitleTrack
 from nyx_ai_translator.playback.contracts import SubtitleCandidate
@@ -53,25 +53,58 @@ def _opaque_id(prefix: str, identity: str) -> str:
     return f"{prefix}-{digest}"
 
 
+def file_reference(resolved_path: Path) -> str:
+    """Identify the canonical filename without merging case-distinct subtitles."""
+    return _opaque_id("file", str(resolved_path))
+
+
+def embedded_id(media: Path, track: SubtitleTrack) -> str:
+    return _opaque_id("embedded", f"{media}\0{track.subtitle_ordinal}\0{track.global_index}")
+
+
 def _language_label(language: str) -> str:
     return LANGUAGE_LABELS.get(language, language.upper() if language != "auto" else "Unknown")
 
 
-def _filename_tokens(media: Path, subtitle: Path) -> list[str]:
-    media_stem = media.stem.casefold()
-    sub_stem = subtitle.stem.casefold()
-    suffix = sub_stem[len(media_stem):] if sub_stem.startswith(media_stem) else sub_stem
-    return [token for token in SIDE_SUFFIX_RE.split(suffix.strip("._- ")) if token]
+def _filename_tokens(suffix: str) -> list[str]:
+    tokens: list[str] = []
+    for field in re.split(r"[.\s]+", suffix.strip("._- ")):
+        # Keep regional/script tags intact. A trailing HI or CC is accessibility metadata.
+        parts = SIDE_SUFFIX_RE.split(field)
+        if (len(parts) >= 2 and parts[0] in LANGUAGE_ALIASES.values()
+                and parts[1] not in SDH_MARKERS
+                and re.fullmatch(r"[a-z]{2}|\d{3}|hans|hant", parts[1])):
+            parts[:2] = ["-".join(parts[:2])]
+        tokens.extend(token for token in parts if token)
+    return tokens
 
 
-def _infer_language(tokens: list[str]) -> str:
+def _manual_suffix(tokens: list[str]) -> list[str]:
+    # Unrelated stems can contain short title words that resemble languages or flags.
+    # Accept one trailing language and its flags, including numbered review copies.
+    start = len(tokens)
+    found = False
+    while start > 1:
+        token = tokens[start - 1]
+        if (token in MARKER_TOKENS or token in FORCED_MARKERS or token in {"reviewed", "review", "ocr"}
+                or (token.isdigit() and len(token) <= 3)):
+            start -= 1
+            continue
+        if found or normalize_language(token).split("-", 1)[0] not in LANGUAGE_ALIASES.values():
+            break
+        found = True
+        start -= 1
+    return tokens[start:]
+
+
+def _infer_language(tokens: list[str], *, matched: bool) -> str:
     for token in tokens:
-        folded = token.casefold()
-        if folded in SDH_MARKERS or folded in FORCED_MARKERS:
+        if token in SDH_MARKERS or token in FORCED_MARKERS:
+            continue
+        if not matched and token in MARKER_TOKENS:
             continue
         normalized = normalize_language(token)
-        known = folded in LANGUAGE_ALIASES or normalized in LANGUAGE_ALIASES.values()
-        if known and normalized != "auto":
+        if normalized.split("-", 1)[0] in LANGUAGE_ALIASES.values() and normalized != "auto":
             return normalized
     return "auto"
 
@@ -106,29 +139,31 @@ def _sidecar_candidate(
     suffix = path.suffix.casefold()
     if suffix not in SIDECAR_EXTENSIONS:
         return None
-    match = _sidecar_match_score(media, path) if origin == "sidecar" else (90, ["manually selected"])
-    if match is None:
+    match = _sidecar_match_score(media, path)
+    if match is None and origin == "sidecar":
         return None
-    score, reasons = match
-    tokens = _filename_tokens(media, path)
-    language = _infer_language(tokens)
-    forced = any(token in FORCED_MARKERS for token in tokens)
+    score, reasons = match if match and origin == "sidecar" else (90, ["manually selected"])
+    stem = path.stem.casefold()
+    tokens = _filename_tokens(stem[len(media.stem.casefold()):] if match else stem)
+    flags = tokens if match else _manual_suffix(tokens)
+    language = _infer_language(flags, matched=match is not None)
+    forced = any(token in FORCED_MARKERS for token in flags)
     kind = "image" if suffix in IMAGE_EXTENSIONS else "text"
     editable = False
     state = "needs-ocr" if kind == "image" else "ready"
     hindi = False
     if kind == "text":
-        state, detail, hindi = _parseable(path, language == "auto" and "hi" in tokens)
+        state, detail, hindi = _parseable(path, language == "auto" and "hi" in flags)
         if hindi:
             language = "hi"
         reasons.append(detail)
         editable = state == "ready"
         score += 30 if editable else -100
-    hearing_impaired = any(token in SDH_MARKERS and (token != "hi" or not hindi) for token in tokens)
-    if language in preferred_languages:
-        score += 40
+    hearing_impaired = any(token in SDH_MARKERS and (token != "hi" or not hindi) for token in flags)
+    if language in preferred_languages or language.split("-", 1)[0] in preferred_languages:
+        score += 40 if language in preferred_languages else 35
         reasons.append("preferred language")
-    if "reviewed" in tokens:
+    if "reviewed" in flags:
         score += 15
         reasons.append("reviewed output")
     if forced:
@@ -139,15 +174,18 @@ def _sidecar_candidate(
         reasons.append("SDH/CC track")
     title_tokens = [
         token for token in tokens
-        if token.casefold() not in LANGUAGE_ALIASES
+        if token.casefold() not in LANGUAGE_ALIASES and "-" not in token
         and token.casefold() not in FORCED_MARKERS | SDH_MARKERS | {"reviewed", "ocr"}
         and not re.fullmatch(r"[a-zA-Z]{2}", token)
     ]
     title = " ".join(title_tokens).strip()
+    resolved = path.resolve()
+    # Image track IDs also participate in existing OCR draft associations.
+    identity = str(resolved).casefold() if kind == "image" else str(resolved)
     return SubtitleCandidate(
-        id=_opaque_id(origin, str(path.resolve()).casefold()),
+        id=_opaque_id(origin, identity),
         origin=origin,
-        source_ref=_opaque_id("file", str(path.resolve()).casefold()),
+        source_ref=file_reference(resolved),
         language=language,
         language_label=_language_label(language),
         title=title,
@@ -161,7 +199,7 @@ def _sidecar_candidate(
         state=state,
         recommended_score=score,
         reasons=reasons,
-        path=path.resolve(),
+        path=resolved,
     )
 
 
@@ -177,10 +215,7 @@ def _embedded_candidate(
     )
     extension = codec_to_ext(track.codec)
     return SubtitleCandidate(
-        id=_opaque_id(
-            "embedded",
-            f"{media.resolve()}\0{track.subtitle_ordinal}\0{track.global_index}",
-        ),
+        id=embedded_id(media.resolve(), track),
         origin="embedded",
         source_ref=f"stream-{track.subtitle_ordinal}",
         language=language,

@@ -8,7 +8,6 @@ from typing import Any, Mapping
 from nyx_ai_translator.gui.contracts import InlineStyleCleanup, validate_switches
 from nyx_ai_translator.pipeline.qa import RTL_INLINE_STYLE_CLEANUP_MODES
 from nyx_ai_translator.providers.routing import normalize_provider_alias
-from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, saved_credit_text
 
 
 QUALITY_CHOICES = {"fast", "balanced", "refined", "best"}
@@ -24,11 +23,9 @@ class GuiDefaults:
     target_language: str = "ar"
     quality: str = "balanced"
     overwrite: bool = False
-    translator_note: bool = True
     character_name_style: str = "auto"
     rtl_inline_style_cleanup: InlineStyleCleanup = "remove"
     rtl_ass_auto_direction: bool = True
-    translator_note_text: str = DEFAULT_TRANSLATOR_NOTE
     review_csv: bool = False
     review_html: bool = False
     report_json: bool = True
@@ -72,8 +69,6 @@ class GuiDefaults:
             raise ValueError("default batch token budget must be at least 100")
         if not 0.1 <= self.scene_gap_seconds <= 30.0:
             raise ValueError("default scene boundary gap must be between 0.1 and 30 seconds")
-        if len(self.translator_note_text) > 500:
-            raise ValueError("default translator note is too long")
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -82,6 +77,8 @@ class GuiDefaults:
     def from_mapping(cls, value: Mapping[str, Any]) -> "GuiDefaults":
         if not isinstance(value, Mapping):
             raise ValueError("default settings must be an object")
+        if {"translator_note", "add_translator_note", "translator_note_text", "contributor_opt_in"} & value.keys():
+            raise ValueError("Credit settings have changed. Reload the page and add a contributor per job.")
         allowed = {item.name for item in fields(cls)}
         unknown = sorted(set(value) - allowed)
         if unknown:
@@ -107,11 +104,9 @@ class GuiDefaults:
             target_language=str(general.get("default_target_language") or "ar"),
             quality=str(general.get("default_quality") or "balanced"),
             overwrite=general.get("overwrite_existing", False) is True,
-            translator_note=general.get("add_translator_note") is not False,
             character_name_style=str(general.get("character_name_style", "auto")),
             rtl_inline_style_cleanup=general.get("rtl_inline_style_cleanup", "remove"),
             rtl_ass_auto_direction=general.get("rtl_ass_auto_direction") is not False,
-            translator_note_text=saved_credit_text(str(general.get("translator_note_text") or DEFAULT_TRANSLATOR_NOTE)),
             review_csv=general.get("default_review_csv", False) is True,
             review_html=general.get("default_review_html", False) is True,
             report_json=general.get("default_report_json") is not False,
@@ -128,17 +123,14 @@ class GuiDefaults:
             ocr_keep_intermediate=ocr.get("keep_intermediate") is not False,
         )
 
-    def apply(self, cfg: dict[str, Any], *, update_credit_text: bool = True) -> dict[str, Any]:
+    def apply(self, cfg: dict[str, Any]) -> dict[str, Any]:
         general = cfg.setdefault("general", {})
-        if update_credit_text:
-            general["translator_note_text"] = self.translator_note_text
         general.update({
             "default_provider": self.default_provider,
             "default_source_language": self.source_language,
             "default_target_language": self.target_language,
             "default_quality": self.quality,
             "overwrite_existing": self.overwrite,
-            "add_translator_note": self.translator_note,
             "character_name_style": self.character_name_style,
             "rtl_inline_style_cleanup": self.rtl_inline_style_cleanup,
             "rtl_ass_auto_direction": self.rtl_ass_auto_direction,

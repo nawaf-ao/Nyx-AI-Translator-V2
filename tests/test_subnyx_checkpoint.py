@@ -13,7 +13,7 @@ OLD_DEFAULT = "Translated By Nyx Translator"
 
 
 @pytest.mark.parametrize("fingerprint", [checkpoint.translation_contract_fingerprint, checkpoint.resume_contract])
-def test_only_the_new_default_reuses_the_previous_contract(fingerprint):
+def test_credit_presentation_reuses_the_previous_default_contract(fingerprint):
     cfg = core.default_config()
     general = cfg["general"]
     current = fingerprint(cfg, "openrouter", "en", "fr")
@@ -22,8 +22,12 @@ def test_only_the_new_default_reuses_the_previous_contract(fingerprint):
     assert fingerprint(cfg, "openrouter", "en", "fr") == current
     for label in ("Translated by Nyx Translator", OLD_DEFAULT + " and friends", "ترجمة الفريق", ""):
         general["translator_note_text"] = label
-        assert fingerprint(cfg, "openrouter", "en", "fr") != current
+        assert fingerprint(cfg, "openrouter", "en", "fr") == current
     general.update(translator_note_text=OLD_DEFAULT, add_translator_note=False)
+    assert fingerprint(cfg, "openrouter", "en", "fr") == current
+    general.update(_credit_contributor="Selma", add_translator_note=True)
+    assert fingerprint(cfg, "openrouter", "en", "fr") == current
+    general.update(translation_style="formal")
     assert fingerprint(cfg, "openrouter", "en", "fr") != current
 
 

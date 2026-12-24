@@ -12,6 +12,9 @@ from nyx_ai_translator.models import PartialTranslationError, ProviderError, Req
 from .routing import normalize_provider_alias
 
 
+OPTIONAL_REVIEW_TERMINAL = frozenset({"delivery-uncertain", "quota", "authentication"})
+
+
 def route_with_fallback(
     primary: str,
     fallbacks: list[str],
@@ -21,7 +24,9 @@ def route_with_fallback(
     cue_ids: list[str] | None = None,
     request_units: list[TranslationUnit] | None = None,
     providers: dict[str, Any] | None = None,
+    optional_review: bool = False,
 ) -> dict[str, str]:
+    terminal = OPTIONAL_REVIEW_TERMINAL if optional_review else {"delivery-uncertain"}
     candidates = [normalize_provider_alias(primary), *[normalize_provider_alias(item) for item in fallbacks]]
     if "agent_assisted" in candidates[1:]:
         raise ValueError("Agent-assisted translation must be the primary provider, not a backup.")
@@ -51,7 +56,7 @@ def route_with_fallback(
             return {**completed, **result} if completed else result
         except PartialTranslationError as exc:
             # Retrying missing IDs would resend the DeepL group whose reply was lost.
-            if isinstance(exc.__cause__, ProviderError) and exc.__cause__.category == "delivery-uncertain":
+            if isinstance(exc.__cause__, ProviderError) and exc.__cause__.category in terminal:
                 record("failed", error_type=type(exc.__cause__).__name__)
                 raise exc.__cause__ from None
             if (candidate != "deepl" or request_units is None or not isinstance(exc.__cause__, ProviderError)
@@ -72,7 +77,7 @@ def route_with_fallback(
         except Exception as exc:
             last_error = exc
             record("failed", error_type=type(exc).__name__)
-            if isinstance(exc, ProviderError) and exc.category == "delivery-uncertain":
+            if isinstance(exc, ProviderError) and exc.category in terminal:
                 raise
     if last_error is not None:
         raise last_error

@@ -17,18 +17,18 @@ def is_sensitive_key(key: Any) -> bool:
     normalized = str(key).strip().lower().replace("-", "_")
     return normalized in SENSITIVE_CONFIG_KEYS or normalized.endswith("_api_key") or normalized.endswith("_secret") or normalized.endswith("_token")
 
-def collect_secret_values(value: Any) -> list[str]:
+def collect_secret_values(value: Any, *, min_length: int = 4) -> list[str]:
     """Collect configured secret strings for exact-value redaction."""
     secrets: set[str] = set()
     if isinstance(value, dict):
         for key, item in value.items():
-            if is_sensitive_key(key) and isinstance(item, str) and len(item) >= 4:
+            if is_sensitive_key(key) and isinstance(item, str) and len(item) >= min_length:
                 secrets.add(item)
             else:
-                secrets.update(collect_secret_values(item))
+                secrets.update(collect_secret_values(item, min_length=min_length))
     elif isinstance(value, (list, tuple, set)):
         for item in value:
-            secrets.update(collect_secret_values(item))
+            secrets.update(collect_secret_values(item, min_length=min_length))
     return sorted(secrets, key=len, reverse=True)
 
 def redact_text(value: Any, secrets: list[str] | None = None) -> str:

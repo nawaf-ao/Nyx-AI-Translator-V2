@@ -13,8 +13,15 @@ def test_numeric_preposition_after_break_is_not_broken_arabic(prefix, number):
 
 @pytest.mark.parametrize("text", [
     "المؤن<ASS_BREAK_1>لـ الجنود", "المؤن<ASS_BREAK_1>ل الجنود",
-    "المؤن لـ<ASS_BREAK_1>الجنود", "ضع<ASS_BREAK_1>نا هنا",
+    "المؤن لـ<ASS_BREAK_1>الجنود", "المؤن ل<ASS_BREAK_1>الجنود",
+    "المؤن لـ<ASS_BREAK_1>اَلجنود",
 ])
+def test_preposition_before_article_neither_rewritten_nor_flagged(text):
+    assert qa.repair_arabic_line_break_prefixes(text) == text
+    assert not qa.semantic_media_quality_issues("For the troops", text, domain_pack="none")
+
+
+@pytest.mark.parametrize("text", ["ضع<ASS_BREAK_1>نا هنا", "ساعد<ASS_BREAK_1>ني الآن"])
 def test_real_split_arabic_word_still_flagged(text):
     assert qa.semantic_media_quality_issues("For the troops", text, domain_pack="none")
 

@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT_FILES = (
     ".dockerignore",
+    ".gitattributes",
     ".gitignore",
     "1 - Install SubNyx.cmd",
     "2 - Open SubNyx Web GUI.cmd",

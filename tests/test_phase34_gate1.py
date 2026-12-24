@@ -14,6 +14,21 @@ from nyx_ai_translator.pipeline.source_language import SourceLanguageResolution
 from nyx_ai_translator.projects import ConsistencyAuditor, ProjectDefaults, ProjectStore, TerminologyManager, series
 
 
+def test_legacy_translated_opening_still_aligns(tmp_path):
+    from nyx_ai_translator.reports.review_server import ReviewSession
+
+    src, dst = tmp_path / "old.en.srt", tmp_path / "old.fr.srt"
+    original = core.add_translator_note_to_output("1\n00:00:07,000 --> 00:00:08,000\nWalk left.\n", "srt")
+    translated = original.replace("Translated by", "Traduit par").replace("Walk left.", "Allez à gauche.")
+    src.write_text(original, encoding="utf8")
+    dst.write_text(translated, encoding="utf8")
+    assert len(ReviewSession(src, dst).rows) == 2
+    assert len(ConsistencyAuditor._documents(src, dst)[1]) == 2
+    dst.write_text(translated.replace("07,000", "07,500"), encoding="utf8")
+    with pytest.raises(ValueError, match="timings"):
+        ReviewSession(src, dst)
+
+
 def term(source="Silo", target="Grenier", **kw):
     return dict(source_term=source, target_term=target, status="approved", **kw)
 
@@ -171,8 +186,19 @@ def test_credit_alignment_and_correction_on_workspace():
             edited = auditor.apply_corrections(out, {row.cue_id: replacement}, finding_ids=[row.id])
             assert edited.read_text(encoding="utf-8-sig") == text.replace(row.target_text, replacement, 1)
             assert out.read_text(encoding="utf-8") == text
-            signature = core.DEFAULT_TRANSLATOR_NOTE if suffix == ".srt" else "NYX-TRANSLATION"
-            out.write_text(text.replace(signature, "OTHER"), encoding="utf-8")
+            if suffix == ".srt":
+                unsigned = text.replace(core.DEFAULT_TRANSLATOR_NOTE, "OTHER")
+            else:
+                # Either exact metadata field identifies a supported opening.
+                from nyx_ai_translator.subtitles.credits import MARKERS
+
+                unsigned = text
+                for marker in MARKERS:
+                    assert text.count(marker) == 1
+                    out.write_text(text.replace(marker, "OTHER"), encoding="utf-8")
+                    assert any(f.expected == "Phare" for f in auditor.audit([(src, out)]))
+                    unsigned = unsigned.replace(marker, "OTHER")
+            out.write_text(unsigned, encoding="utf-8")
             with pytest.raises(ValueError):
                 auditor.audit([(src, out)])
 

@@ -179,7 +179,8 @@ def test_gui_estimate_button_uses_only_preview():
 
     handlers = "\n".join(map(function, [
         "batchSizeError", "workspaceOcrPermissions", "readingOptions", "providerJobOptions", "updateFolderSelection", "renderFolderCount",
-        "msg", "isolate", "renderEstimate", "refreshEstimate", "startTranslation",
+        "msg", "isolate", "renderEstimate", "refreshEstimate", "folderDiscoveryBody", "startTranslation",
+        "submitTranslation", "jobStorage", "stopJobPoll", "jobSubmissionRejected",
     ]))
     assert 'jsonRequest("/api/estimate"' in handlers
     node = shutil.which("node")
@@ -193,9 +194,11 @@ const $ = id => elements[id] ??= {value:"", hidden:true, checked:false, children
 let savedSettings = null, activeMode = "folder", validatedPath = "", selectedPathInfo, translationBusy = false;
 let prepareEmbeddedEstimate = false, estimateTimer, lastEstimate, changed = false, estimateRevision = 0;
 let activeJobId, resetMessage, delayed;
+let pollTimer, activeJobMayBill, displayedJob;
 const localStorage = {setItem(){}}, promptValue = (id, fallback) => $(id).value || fallback;
-function renderJob(){} function pollJob(){}
+function followJob(){}
 let selection = ["/inputs/ten.srt"], folderDiscovery = [{path:selection[0]}];
+let folderScan;
 const selectedFolderPaths = () => selection, selectedMediaTrack = () => null;
 const t = x => x, formatTokenCount = String, commaValues = () => [], parseCastSheet = () => [];
 const selectedSceneGapSeconds = () => 0, optionalNumber = () => null;
@@ -203,8 +206,10 @@ const updateNameFallbackWarning = () => false, setTranslationBusy = b => transla
 function sourceEncodingChoices(){} function scheduleEstimate(){} function renderPrivacyReceipt(){} function toast(){} function updateWorkerLimit(){}
 function resetEstimate(message){resetMessage = message; lastEstimate = null}
 async function validatePath(){
-  validatedPath = "/inputs";
+  validatedPath = $("#pathInput").value = "/inputs";
+  folderScan = {path:validatedPath, body:folderDiscoveryBody(), lost:[]};
   if (changed) $("#estimateOnly").checked = false;
+  return true;
 }
 async function jsonRequest(url, options){
   calls.push([url, JSON.parse(options.body)]);

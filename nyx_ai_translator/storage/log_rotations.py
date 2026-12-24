@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import lru_cache
 from hashlib import sha256
 import json
 import os
@@ -11,12 +12,19 @@ import time
 from typing import Iterator
 
 from .leases import Busy, Lease, state_directory
-from .ownership import stamp
+from .ownership import Stamp, stamp
 
 # Position 0 is the active file. Other positions hold the latest backups in
 # order, each with its actual numeric suffix (foreign names may occupy slots).
 Book = dict[str, list[int]]
 _LIMIT = 16384
+
+
+@lru_cache(maxsize=64)
+def _initialization_deadline(identity: Stamp) -> float:
+    # Share one bounded grace period per empty file, including after a crash.
+    # The cache grants no authority. A nonempty record is always verified.
+    return time.monotonic() + 0.5
 
 
 @contextmanager
@@ -30,6 +38,15 @@ def evidence(base: Path, *, update: bool = False) -> Iterator[Book]:
     while True:
         fresh = update and not os.path.lexists(path)
         try:
+            if not fresh:
+                current = stamp(path.lstat())
+                if not current.directory and current.size == 0:
+                    # O_EXCL creates the file before its creator can lock it.
+                    # Never take that first lock away or adopt an empty record.
+                    if not update or time.monotonic() >= min(deadline, _initialization_deadline(current)):
+                        raise ValueError("Unverified rotation record")
+                    time.sleep(0.005)
+                    continue
             held = Lease(path, exclusive=update, fresh=fresh, wait=False)
             break
         except (Busy, FileExistsError):

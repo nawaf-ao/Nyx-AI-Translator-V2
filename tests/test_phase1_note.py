@@ -6,7 +6,7 @@ import pytest
 
 from nyx_ai_translator.pipeline.qa import add_translator_note_to_output as decorate
 from nyx_ai_translator.subtitles import parse_subtitle_text
-from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, METADATA, authored_credit_id
+from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, METADATA, SUBNYX_METADATA, authored_credit_id
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "Nyx-AI-Translator.py"
@@ -61,12 +61,12 @@ def test_credit_size_inherits_last_default_style(ext, section, size, override):
         "[Events]\nFormat: Start, End, Style, Actor, Effect, Text\n"
     )
     cue = "Dialogue: 0:00:05.00,0:00:07.00,Default,Kim,,{\\fs32}Hello\n"
-    hidden = f"; {METADATA}\n" + header
+    hidden = f"; {METADATA}\n; {SUBNYX_METADATA}\n" + header
     assert decorate(header + cue, ext, visible=False) == hidden + cue
     label = "ترجمة, Team"
     result = decorate(header + cue, ext, label)
     credit = "Dialogue: 0:00:00.00,0:00:03.00,Default,Nyx Translator,nyx-translator-credit,"
-    assert result == hidden + credit + override + label + "\n" + cue
+    assert result == f"; {METADATA}\n" + header + credit + override + label + "\n" + cue
     assert decorate(result, ext, label) == result
 
 
@@ -92,15 +92,16 @@ def test_vtt_credit_style_is_scoped_and_avoids_existing_classes(ext):
               "REGION\nid:r\n\n")
     cue = ("id\n00:04.000 --> 00:06.000 region:r\n"
            "<c.blue.nyx-translator-credit-1>Hello</c> .nyx-translator-credit-2\n")
-    hidden = header + f"NOTE {METADATA}\n\n"
+    legacy_hidden = header + f"NOTE {METADATA}\n\n"
+    hidden = legacy_hidden + f"NOTE {SUBNYX_METADATA}\n\n"
     assert decorate(header + cue, ext, visible=False) == hidden + cue
     note = "A & <b> --> B"
     result = decorate(header + cue, ext, note)
     timing = "nyx-translator-note\n00:00:00.000 --> 00:00:03.000 line:5% position:50% align:center\n"
     rule = "STYLE\n::cue(.nyx-translator-credit-2) { font-size: 70%; }\n\n"
-    assert result == hidden + rule + timing + "<c.nyx-translator-credit-2>A &amp; &lt;b> --&gt; B</c>\n\n" + cue
+    assert result == legacy_hidden + rule + timing + "<c.nyx-translator-credit-2>A &amp; &lt;b> --&gt; B</c>\n\n" + cue
     assert decorate(result, ext, note) == result
-    legacy = hidden + timing + "A &amp; &lt;b> --&gt; B\n\n" + cue
+    legacy = legacy_hidden + timing + "A &amp; &lt;b> --&gt; B\n\n" + cue
     assert decorate(legacy, ext, note) == legacy
 
 

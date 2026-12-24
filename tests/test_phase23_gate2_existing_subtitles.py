@@ -188,11 +188,12 @@ def test_overwrite_never_replaces_a_downloaded_subtitle(tmp_path, fake_translati
     assert hashes(folder)["Ep.ar.srt"] == before["Ep.ar.srt"]
 
 
-def test_overwrite_still_replaces_nyx_own_output_when_asked(tmp_path, fake_translation):
+def test_folder_overwrite_does_not_trust_a_marker_alone(tmp_path, fake_translation):
     folder = tmp_path / "overwrite-own"
-    build(folder, "nyx-only")
+    _, before = build(folder, "nyx-only")
     results = run_folder(folder, "never-skip", overwrite_policy="always")
-    assert results[0].output_path.name == "Ep.ar.srt" and fake_translation[0][1] is True
+    assert results[0].output_path.name == "Ep.ar.2.srt" and fake_translation[0][1] is False
+    assert hashes(folder)["Ep.ar.srt"] == before["Ep.ar.srt"]
 
 
 def test_default_policy_is_nyx_only_everywhere():

@@ -324,6 +324,7 @@ def create_app(
             "app": core.APP_NAME,
             "version": core.VERSION,
             "local_only": True,
+            "legacy_credit": core.has_legacy_credit(cfg),
             "settings_warning_keys": (cfg.get("_runtime") or {}).get("settings_warning_keys", []),
             "providers": _masked_provider_data(cfg),
             "provider_routes": public_routes(cfg),
@@ -549,14 +550,22 @@ def create_app(
                 Path(str(payload.get("import_path") or "")),
                 str(payload.get("kind") or "glossary"),
             )
-            token = secrets.token_urlsafe(18)
-            terminology_previews[token] = (str(store.path), preview)
+            token = ""
+            if preview["ready"]:
+                token = secrets.token_urlsafe(18)
+                # A cancelled dialog leaves an unused snapshot. Keep a bounded
+                # number so simultaneous tabs can still confirm their own imports.
+                if len(terminology_previews) >= 8:
+                    terminology_previews.pop(next(iter(terminology_previews)))
+                terminology_previews[token] = (str(store.path), preview)
             return {
                 "token": token, "kind": preview["kind"], "format": preview["format"],
                 "row_count": len(preview["rows"]), "errors": preview["errors"],
                 "sample": preview["rows"][:20], "ready": preview["ready"],
+                "project_name": preview["project_name"], "language_pairs": preview["language_pairs"],
+                "other_pairs": preview["other_pairs"],
             }
-        except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, TypeError, ValueError, sqlite3.Error) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.post("/api/projects/cast")
@@ -585,11 +594,17 @@ def create_app(
             if token not in terminology_previews:
                 raise ValueError("terminology import preview expired or was not found")
             path, preview = terminology_previews.pop(token)
-            result = TerminologyManager(ProjectStore.open(Path(path))).apply_import(
-                preview, str(payload.get("conflict") or "skip"),
-            )
-            return result
-        except (OSError, TypeError, ValueError) as exc:
+            store = ProjectStore.open(Path(path))
+            with store.edit_lock():
+                project = store.load()
+                if (str(store.path) != path or project.project_id != preview["project_id"]
+                        or project.name != preview["project_name"]
+                        or project.defaults.source_language != preview["source_language"]
+                        or project.defaults.target_languages != preview["target_languages"]):
+                    raise ProjectError("The project changed. Preview the import again.")
+                # Only the staged rows can be applied, even if the file changed.
+                return TerminologyManager(store).apply_import(preview, str(payload.get("conflict") or "skip"))
+        except (OSError, TypeError, ValueError, sqlite3.Error) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.post("/api/projects/terminology/export")
@@ -850,7 +865,7 @@ def create_app(
                 raise ValueError("unknown default provider route")
             incoming["default_provider"] = canonical
             incoming.setdefault("default_model", cfg.get("providers", {}).get(canonical, {}).get("model") or "")
-            GuiDefaults.from_mapping(incoming).apply(cfg, update_credit_text="translator_note_text" in incoming)
+            GuiDefaults.from_mapping(incoming).apply(cfg)
             runtime.config_saver(cfg)
             return GuiDefaults.from_config(cfg).as_dict()
         except Exception as exc:
@@ -900,6 +915,7 @@ def create_app(
                 "status": "imported",
                 "path": str(source),
                 "settings": settings,
+                "legacy_credit": core.has_legacy_credit(cfg),
             }
         except (
             OSError,
@@ -1221,7 +1237,7 @@ def create_app(
     @app.post("/api/folders/discover")
     async def discover_folder(request: Request):
         try:
-            payload = _checked_switches(await request.json(), "recursive", "skip_existing", "ocr_enabled")
+            payload = _checked_switches(await request.json(), "recursive", "skip_existing", "ocr_enabled", "bilingual")
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         try:
@@ -1287,7 +1303,7 @@ def create_app(
                 existing = core.existing_subtitle_decision(
                     item, target,
                     suffix if suffix in core.SUPPORTED_SUBTITLES else ".srt" if suffix in core.IMAGE_SUBTITLE_EXTENSIONS else None,
-                    existing_policy, siblings=plan.index.files_in(item.parent),
+                    existing_policy, siblings=plan.index.files_in(item.parent), bilingual=payload.get("bilingual", False),
                 )
                 if existing.skip and skip_existing:
                     status, detail, selectable = "skipped-existing", existing.reason, False
@@ -1709,10 +1725,10 @@ def create_app(
     @app.get("/api/jobs/{job_id}")
     async def get_job(job_id: str, request: Request):
         if not valid_session(request):
-            return JSONResponse({"error": "invalid GUI session"}, status_code=403)
+            return JSONResponse({"error": "invalid GUI session", "code": "invalid-session"}, status_code=403)
         job = runtime.jobs.lookup(job_id)
         if job is None:
-            return JSONResponse({"error": "job not found"}, status_code=404)
+            return JSONResponse({"error": "job not found", "code": "job-not-found"}, status_code=404)
         return job.public()
 
     @app.api_route("/api/jobs/{job_id}/recovery", methods=["GET", "POST"])
@@ -2290,7 +2306,7 @@ def create_app(
     async def review_glossary(review_id: str, request: Request):
         try:
             payload = await request.json()
-            review_session(review_id).set_glossary_status(str(payload["source_term"]), str(payload["status"]))
+            await asyncio.to_thread(review_session(review_id).glossary_action, payload)
             return {"ok": True}
         except (KeyError, OSError, TypeError, ValueError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)

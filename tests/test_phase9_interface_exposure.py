@@ -81,6 +81,16 @@ def test_old_parity_contract_no_longer_claims_installation_is_in_gui() -> None:
     assert CLI_GUI_PARITY["--review-port"]["exposure"] == "not-applicable"
 
 
+def test_credit_exposure_keeps_opt_out_exclusive_to_the_cli() -> None:
+    flags = {flag: feature for feature in FEATURE_EXPOSURES for flag in feature.cli_flags}
+    assert flags["--translator-note"].surfaces == ("direct-cli",)
+    assert CLI_GUI_PARITY["--translator-note"]["exposure"] == "cli-only"
+    assert CLI_GUI_PARITY["--translator-note-text"]["exposure"] == "gui"
+    assert flags["--translator-note-text"].gui_controls == ("#contributorOptIn", "#translatorNoteText")
+    for key in ("general.add_translator_note", "general.translator_note_text"):
+        assert CONFIG_EXPOSURE[key] == "legacy-compatibility"
+
+
 class ConfigStore:
     def __init__(self) -> None:
         self.value = core.default_config()
@@ -104,7 +114,7 @@ def test_gui_defaults_round_trip_without_credentials(tmp_path: Path) -> None:
     payload = GuiDefaults(
         default_provider="openrouter", default_model="new-model",
         source_language="en", target_language="fr", quality="refined",
-        overwrite=True, translator_note=True, translator_note_text="Nyx reviewed",
+        overwrite=True,
         review_csv=True, review_html=True, report_json=True,
         parallel=3, request_interval=0.5, batch_mode="fixed", batch_tokens=700,
         scene_gap_seconds=4.0, artifact_directory=str(tmp_path / "reports"),
@@ -150,7 +160,7 @@ def test_settings_view_has_real_controls_and_workspace_application() -> None:
     for control in (
         "settingsProvider", "settingsModel", "settingsSourceLanguage",
         "settingsTargetLanguage", "settingsQuality", "settingsOverwrite",
-        "settingsTranslatorNote", "settingsReviewCsv", "settingsReviewHtml",
+        "settingsReviewCsv", "settingsReviewHtml",
         "settingsReportJson", "settingsParallel", "settingsRequestInterval",
         "settingsBatchMode", "settingsBatchTokens", "settingsOcrLanguage",
         "settingsSceneGapSeconds", "settingsArtifactDirectory",

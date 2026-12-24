@@ -476,7 +476,8 @@ def test_gui_shell_exposes_history_and_storage_controls_with_confirmations() -> 
     assert 'jsonRequest("/api/settings/import"' in js
     assert 'jsonRequest("/api/jobs/' in js and "/archive" in js
     assert "window.confirm" in js
-    assert 'error.message === "job not found"' in js
+    assert 'error.status === 404 && error.code === "job-not-found"' in js
+    assert 'error.message === "job not found"' not in js
     assert '$("#errorSummary").hidden = true' in js
 
 

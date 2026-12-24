@@ -208,6 +208,7 @@ def estimate_translation(
     context_overhead_tokens: int = ESTIMATE_PROMPT_OVERHEAD_TOKENS, *, batch_token_budget: int | None = None,
     quality: str | None = None, cfg: dict[str, Any] | None = None,
     planned: dict[str, Any] | None = None, first_pass_requests: int | None = None, provider: str = "openai",
+    skip_full_review: bool = False,
 ) -> dict[str, Any]:
     """Cost one target. Bare units have no prepared prompts, so use the measured overhead."""
     from nyx_ai_translator.pipeline.scheduler import chunk_units
@@ -231,7 +232,7 @@ def estimate_translation(
     result.update(units=len(units), characters=characters, estimated_requests=requests)
     mode = full_review_mode(cfg or {}, quality or "balanced") if first_pass_requests is None else ""
     if mode:
-        best = review_estimate(len(units), cfg or {}, mode=mode)
+        best = review_estimate(0 if skip_full_review else len(units), cfg or {}, mode=mode)
         result["full_review"] = best
         if mode == "best":
             result["best_quality"] = best
@@ -320,17 +321,27 @@ def _estimate_document(doc, path, cfg, provider, source, target, *, media_path, 
     review = math.ceil(len(units) * .10) if quality.selective_semantic_review and prompt_route else 0
     if general.get("review_max_cues"):
         review = min(review, max(0, int(general["review_max_cues"]) - work.review_passes))
-    if review:
+    reviews = work.review_progress
+    if reviews.retry:
+        # A complete primary has no batch tokens to scale. Allow for the
+        # explicitly requested pass over the rejected cue and its saved draft.
+        uid, _ = reviews.retry
+        unit = next(u for u in doc.units if u.id == uid)
+        review = 1
+        tokens += ESTIMATE_PROMPT_OVERHEAD_TOKENS + cue_tokens(unit) + estimate_context_tokens(work.translations[uid])
+        output += ESTIMATE_OUTPUT_TOKENS_PER_CUE
+    elif review:
         tokens += math.ceil(tokens * .10)
         output += math.ceil(output * .10)
-    glossary = int(general.get("glossary_analysis") == "ai")
+    glossary = int(general.get("glossary_analysis") == "ai" and not reviews.stopped)
     if glossary:
         tokens += estimate_context_tokens(glossary_analysis_prompt(doc.units, target))
         output += min(1200, max(80, len(doc.units) * 10))
     parallel = scheduler.effective_parallelism(32, mode, provider)
     if general.get("rolling_summary") or general.get("term_proposals"):
         parallel = 1
-    return estimate_translation(doc.units, input_price, output_price, quality=quality.name, cfg=run, provider=provider, planned={
+    return estimate_translation(doc.units, input_price, output_price, quality=quality.name, cfg=run, provider=provider,
+                                skip_full_review=bool(reviews.stopped and not reviews.retry), planned={
         **({"history_notice": run["_runtime"]["history_notice"]} if "history_notice" in run["_runtime"] else {}),
         **({"checkpoint_notice": run["_runtime"]["checkpoint_notice"]} if "checkpoint_notice" in run["_runtime"] else {}),
         **({"resume_blocked": True} if run["_runtime"].get("resume_blocked") else {}),
@@ -376,7 +387,7 @@ def preflight_resume_targets(path, cfg, provider, source_language, targets, *, c
     estimate = estimate_paths([path], cfg, provider, source_language, later, resume=True,
                               checkpoint_dir=directory, media_path=media_path, metadata_language=metadata_language)
     if estimate.get("resume_blocked"):
-        raise RetiredCheckpoint(RETIRED_NOTICE)
+        raise RetiredCheckpoint(estimate.get("checkpoint_notice") or RETIRED_NOTICE)
 
 
 def estimate_paths(paths: list[Path], cfg: dict[str, Any], provider: str, source_language: str,
@@ -443,7 +454,8 @@ def estimate_paths(paths: list[Path], cfg: dict[str, Any], provider: str, source
         subtotal["privacy_receipt"] = combine_receipts([p["privacy_receipt"] for p in parts], pending_files)
         subtotal["batch_plan"] = [row for p in parts for row in p["batch_plan"]]
         if subtotal.get("full_review"):
-            subtotal["full_review"]["eligible_cues_per_target"] = subtotal["units"]
+            subtotal["full_review"]["eligible_cues_per_target"] = sum(
+                p["full_review"]["eligible_cues_per_target"] for p in parts)
         estimates.append(subtotal)
     first = estimates[0]
     total = _sum_estimates(estimates)
@@ -468,8 +480,9 @@ def estimate_paths(paths: list[Path], cfg: dict[str, Any], provider: str, source
         from nyx_ai_translator.pipeline.glossary import skipped_notice
         result["glossary_pair_skipped"] = skipped
         result["note"] += " " + skipped_notice(skipped)
-    if any(part.get("resume_blocked") for parts in by_target for part in parts):
-        result.update(resume_blocked=True, checkpoint_notice=RETIRED_NOTICE)
+    blocked = next((part for parts in by_target for part in parts if part.get("resume_blocked")), None)
+    if blocked:
+        result.update(resume_blocked=True, checkpoint_notice=blocked.get("checkpoint_notice") or RETIRED_NOTICE)
     for key in ("checkpoint_notice", "history_notice"):
         notice = result.get(key) or next((part[key] for parts in by_target for part in parts if part.get(key)), None)
         if notice:

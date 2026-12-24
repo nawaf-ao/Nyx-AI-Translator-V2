@@ -25,15 +25,16 @@ from nyx_ai_translator.pipeline.readability import (
 from .wrap_groups import whole_span
 from nyx_ai_translator.pipeline.source_language import detect_unit_languages
 from nyx_ai_translator.subtitles import parse_srt_timestamp, parse_subtitle_text, restore_tags
-from nyx_ai_translator.subtitles.ass import INLINE_TAG_RE, physical_lines, strip_bidi_presentation_controls
+from nyx_ai_translator.subtitles.ass import INLINE_TAG_RE, markup_view, physical_lines, strip_bidi_presentation_controls
 from nyx_ai_translator.subtitles.integrity import payload, structure_errors
 from nyx_ai_translator.subtitles.vtt import escape_visible
 
 from nyx_ai_translator.subtitles.credits import (
-    DEFAULT_TRANSLATOR_NOTE, METADATA as NYX_TRANSLATION_METADATA, aligned_units, ass_credit_override,
-    authored_credit_id, decorate_srt, has_authored_marker,
+    DEFAULT_TRANSLATOR_NOTE, MARKERS, METADATA, SUBNYX_METADATA, VTT_TIMING, aligned_units, ass_credit_event, ass_credit_override,
+    authored_credit_id, authored_markers, decorate_srt, export_credit, portable_label,
 )
 
+NYX_TRANSLATION_METADATA = METADATA
 ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
 RTL_TARGET_LANGUAGES = frozenset({"ar", "fa", "he", "ur"})
 RTL_INLINE_STYLE_CLEANUP_MODES = ("remove", "keep", "automatic", "off", "emphasis")
@@ -890,86 +891,52 @@ def add_translator_note_to_output(
         return decorate_srt(output_text, note_text if visible else "")
     if visible and not note_text:
         return output_text
-    note_start = 0.0
-    note_end = 3.0
-    has_metadata = has_authored_marker(output_text, fmt)
+    markers = authored_markers(output_text, fmt)
     has_visible_note = not visible
-    if visible and has_metadata and fmt in {"ass","ssa","vtt","webvtt"}:
-        has_visible_note = authored_credit_id(parse_subtitle_text(output_text, "." + fmt)) is not None
+    if markers and fmt in {"ass", "ssa", "vtt", "webvtt"}:
+        parsed = parse_subtitle_text(output_text, "." + fmt)
+        if authored_credit_id(parsed):
+            # An old literal opening only has identity under the old signature.
+            if markers == {METADATA} and not authored_credit_id(parsed, portable_only=True):
+                return output_text
+            has_visible_note = True
 
-    def srt_time(seconds: float, separator: str = ",") -> str:
-        milliseconds = max(0, round(seconds * 1000))
-        hours, remainder = divmod(milliseconds, 3_600_000)
-        minutes, remainder = divmod(remainder, 60_000)
-        whole_seconds, millis = divmod(remainder, 1000)
-        return f"{hours:02d}:{minutes:02d}:{whole_seconds:02d}{separator}{millis:03d}"
-
-    def ass_time(seconds: float) -> str:
-        centiseconds = max(0, round(seconds * 100))
-        hours, remainder = divmod(centiseconds, 360_000)
-        minutes, remainder = divmod(remainder, 6_000)
-        whole_seconds, cents = divmod(remainder, 100)
-        return f"{hours}:{minutes:02d}:{whole_seconds:02d}.{cents:02d}"
-
+    legacy_literal = not has_visible_note and not portable_label(note_text)
+    required = (METADATA,) if legacy_literal else MARKERS
+    missing = [marker for marker in required if marker not in markers]
+    lines = physical_lines(output_text)
+    if legacy_literal and SUBNYX_METADATA in markers:
+        # Only the legacy library API can emit an arbitrary label. A previous
+        # hidden signature must not make the new opening unrecognizable.
+        if fmt in {"ass", "ssa"}:
+            lines = [line for line in lines if line.strip() != "; " + SUBNYX_METADATA]
+        else:
+            lines = [line for i, line in enumerate(lines) if not (
+                line.strip() == "NOTE " + SUBNYX_METADATA and (i == 0 or not lines[i - 1].strip())
+                and (i + 1 == len(lines) or not lines[i + 1].strip())
+            )]
     if fmt in {"ass", "ssa"}:
-        lines = physical_lines(output_text)
-        if not has_metadata:
-            script_info = next(
-                (index for index, line in enumerate(lines) if line.strip().casefold() == "[script info]"),
-                -1,
-            )
-            lines.insert(script_info + 1 if script_info >= 0 else 0, f"; {NYX_TRANSLATION_METADATA}")
+        insert_at = next((i + 1 for i, line in enumerate(lines) if line.strip().casefold() == "[script info]"), 0)
+        lines[insert_at:insert_at] = [f"; {marker}" for marker in missing]
         if not has_visible_note:
-            events_index = next(
-                (index for index, line in enumerate(lines) if line.strip().casefold() == "[events]"),
-                -1,
-            )
-            format_index = next(
-                (
-                    index for index in range(events_index + 1, len(lines))
-                    if lines[index].strip().casefold().startswith("format:")
-                ),
-                -1,
-            )
-            fields = (
-                [part.strip() for part in lines[format_index].split(":", 1)[1].split(",")]
-                if format_index >= 0 else
-                ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"]
-            )
-            values = {
-                "layer": "0", "marked": "Marked=0", "start": ass_time(note_start),
-                "end": ass_time(note_end), "style": "Default", "name": "Nyx Translator", "actor": "Nyx Translator",
-                "marginl": "0", "marginr": "0", "marginv": "0",
-                "effect": "nyx-translator-credit", "text": ass_credit_override(lines) + note_text,
-            }
-            note_line = "Dialogue: " + ",".join(values.get(field.casefold(), "") for field in fields)
-            event_indexes = [
-                index for index, line in enumerate(lines)
-                if index > events_index and line.strip().casefold().startswith(("dialogue:", "comment:"))
-            ]
-            insert_at = event_indexes[0] if event_indexes else (format_index + 1 if format_index >= 0 else len(lines))
-            # A custom label in an abbreviated format can lack the identifying
-            # fields for review. Avoid duplicating our exact generated event.
-            if not (has_metadata and insert_at < len(lines) and lines[insert_at] == note_line):
-                lines.insert(insert_at, note_line)
+            credit = ass_credit_override(lines) + note_text.replace("\n", r"\N")
+            index, event = ass_credit_event(lines, credit)
+            if not (markers and index < len(lines) and lines[index] == event):
+                lines.insert(index, event)
         return "\n".join(lines) + ("\n" if output_text.endswith("\n") else "")
     if fmt in {"vtt", "webvtt"}:
-        lines = physical_lines(output_text)
         # Header text and all header metadata form one block. STYLE and REGION
         # must also precede the first cue, including our optional credit.
         insert_at = next((i for i, line in enumerate(lines) if parse_srt_timestamp(line)), len(lines))
         if 0 < insert_at < len(lines) and lines[insert_at - 1].strip() and not (
                 insert_at == 1 and lines[0].startswith("WEBVTT")):
             insert_at -= 1
-        blocks: list[str] = []
-        if not has_metadata:
-            blocks.append(f"NOTE {NYX_TRANSLATION_METADATA}")
+        blocks = [f"NOTE {marker}" for marker in missing]
         if not has_visible_note:
             credit_class = _vtt_credit_class(output_text, lines[:insert_at])
             blocks.append(f"STYLE\n::cue(.{credit_class}) {{ font-size: 70%; }}")
             blocks.append(
-                "nyx-translator-note\n"
-                f"{srt_time(note_start, '.')} --> {srt_time(note_end, '.')} line:5% position:50% align:center\n"
+                f"nyx-translator-note\n{VTT_TIMING}\n"
                 f"<c.{credit_class}>{escape_visible(note_text)}</c>"
             )
         if blocks:
@@ -978,6 +945,7 @@ def add_translator_note_to_output(
             lines[insert_at:insert_at] = ["\n\n".join(blocks), ""]
         return "\n".join(lines) + "\n"
     return output_text
+
 
 def target_texts(doc, translations, target_language):
     """Renderer-only direction controls never enter provider or checkpoint state."""
@@ -990,8 +958,7 @@ def finalize_output(doc, output, intended, target_language, general, trace, resu
     """Check serialized player text after local layout, credit and RTL transformations."""
     from nyx_ai_translator.subtitles.ass import set_ass_auto_base_direction
 
-    visible = bool(general.get("add_translator_note"))
-    note = general.get("translator_note_text", DEFAULT_TRANSLATOR_NOTE) if visible else ""
+    visible, note = export_credit(general)
     auto = (general.get("rtl_ass_auto_direction") and doc.format == "ass"
             and script_language(target_language) in RTL_TARGET_LANGUAGES)
 
@@ -1556,12 +1523,20 @@ def rewrite_damage(reference: str, candidate: str, *, draft: str | None = None) 
     return ""
 
 
+def _unit_style_controls(unit: TranslationUnit, cleanup: str) -> tuple[str, ...]:
+    # A sentence starting with a single letter can otherwise resemble an
+    # emphasis tag. Only ignore brackets the format parser marked as dialogue.
+    text = unit.original_text
+    if "<" in unit.tags.values():
+        text = markup_view(text)
+    return style_control_sequence(text, ignore_inline_emphasis=cleanup == "emphasis")
+
+
 def cue_structure_changed(source, output, cleanup="off"):
     required = Counter(required_presentation_values(source, cleanup))
     return (any(output.original_text.count(marker) < count for marker, count in required.items())
             or Counter(_TRANSPORT_TOKEN.findall(source.original_text)) != Counter(_TRANSPORT_TOKEN.findall(output.original_text))
-            or style_control_sequence(source.original_text, ignore_inline_emphasis=cleanup == "emphasis")
-            != style_control_sequence(output.original_text, ignore_inline_emphasis=cleanup == "emphasis"))
+            or _unit_style_controls(source, cleanup) != _unit_style_controls(output, cleanup))
 
 def validate_output(
     doc: SubtitleDocument,
@@ -1576,6 +1551,7 @@ def validate_output(
     rtl_inline_style_cleanup: str = "off",
     style_reference: SubtitleDocument | None = None,
     expected_payloads: dict[str, str] | None = None,
+    approved_ids: set[str] | frozenset[str] = frozenset(),
 ) -> ValidationResult:
     errors: list[str] = []
     warnings: list[str] = []
@@ -1613,14 +1589,8 @@ def validate_output(
         reordered_controls = [
             source_unit.id
             for source_unit, output_unit in zip(style_units, parsed.units)
-            if style_control_sequence(
-                source_unit.original_text,
-                ignore_inline_emphasis=rtl_inline_style_cleanup == "emphasis",
-            )
-            != style_control_sequence(
-                output_unit.original_text,
-                ignore_inline_emphasis=rtl_inline_style_cleanup == "emphasis",
-            )
+            if _unit_style_controls(source_unit, rtl_inline_style_cleanup)
+            != _unit_style_controls(output_unit, rtl_inline_style_cleanup)
         ]
         if reordered_controls:
             sample = ", ".join(f"#{unit_id}" for unit_id in reordered_controls[:10])
@@ -1669,7 +1639,7 @@ def validate_output(
         if leftovers:
             sample = "; ".join(f"#{unit_id}: {', '.join(words[:3])}" for unit_id, _text, words in leftovers[:5])
             warnings.append(f"Arabic quality warning: {len(leftovers)} subtitle line(s) still contain likely untranslated English words ({sample})")
-        morphology_ids = arabic_bound_morphology_issue_ids(doc, output_text)
+        morphology_ids = arabic_bound_morphology_issue_ids(doc, output_text, approved_ids=approved_ids)
         if morphology_ids:
             sample = ", ".join(f"#{unit_id}" for unit_id in morphology_ids[:10])
             more = "..." if len(morphology_ids) > 10 else ""
@@ -1784,33 +1754,32 @@ def align_protected_style_translation(
     return translated
 
 
+_ARABIC_BREAK = rf"(?:{_PUNCTUATION_BREAK_RE.pattern})"
+_ARABIC_HOST = r"(?=[\u0621-\u063a\u0641-\u064a][\u064b-\u065f]*[\u0621-\u063a\u0641-\u064a])"
+# One unmarked letter may be a label. Require an explicit extender for
+# single-letter prefixes. Joining لـ to the article would require respelling.
+_ARABIC_PREFIX = (
+    rf"(?:و?سأـ?|الـ?|[وفبكس]ـ|لـ(?![ \t]*(?:{_ARABIC_BREAK}[ \t]*)?ا[\u064b-\u065f]*ل))"
+)
+_PREFIX_BEFORE_BREAK = rf"({_ARABIC_PREFIX})[ \t]*({_ARABIC_BREAK})[ \t]*{_ARABIC_HOST}"
+_PREFIX_AFTER_BREAK = rf"({_ARABIC_BREAK})[ \t]*({_ARABIC_PREFIX})[ \t]+{_ARABIC_HOST}"
+
+
 def repair_arabic_line_break_prefixes(translated: str) -> str:
     """Attach a stranded prefix to the following Arabic word, not the prior line.
 
     Keep every break token and its order. Do not cross style markers, quoted
     letters, Latin text, numbers, or move a suffix whose host is uncertain.
     """
-    boundary = r"(?:<ASS_BREAK_\d+>|\\[Nn]|\n)"
-    word = r"[\u0621-\u064a][\u064b-\u065f]*[\u0621-\u064a]"
-    # سأ is a future/conjugation prefix, not an independent Arabic word.
-    # Do not extend this to ست/سن/سي: they can be numbers, nouns, or letters.
-    prefix = r"(?:سأ|وسأ|[وفبكلس]|ال)"
-    # A comma or sentence terminator before the stranded conjunction does not
-    # change its attachment to the next word. Require an Arabic word before
-    # that punctuation so quoted isolated letters remain untouched.
+    # Only move a prefix off a line that retains an Arabic word.
     translated = re.sub(
-        rf"([\u0621-\u064a\u064b-\u065f][،,؛;:.!?؟…\-–—]+) *({prefix})ـ? *({boundary}) *(?={word})",
-        lambda m: m[1] + m[3] + m[2],
-        translated,
-    )
-    translated = re.sub(
-        rf"(?<=[\u0621-\u064a\u064b-\u065f]) +({prefix})ـ? *({boundary}) *(?={word})",
-        lambda m: m[2] + m[1],
+        rf"(?<=[\u0621-\u064a\u064b-\u065f])([،,؛;:.!?؟…\-–—]+[ \t]*|[ \t]+){_PREFIX_BEFORE_BREAK}",
+        lambda m: m[1].rstrip() + m[3] + m[2].removesuffix("ـ"),
         translated,
     )
     return re.sub(
-        rf"({boundary}) *({prefix})ـ? +(?={word})",
-        lambda m: m[1] + m[2],
+        _PREFIX_AFTER_BREAK,
+        lambda m: m[1] + m[2].removesuffix("ـ"),
         translated,
     )
 
@@ -1830,21 +1799,21 @@ def semantic_media_quality_issues(
     translated: str,
     *,
     domain_pack: str = "none",
+    approved: bool = False,
 ) -> list[str]:
     """Report stranded Arabic clitics and suffixes independently of source wording."""
     issues: list[str] = []
-    if re.search(
-        r"(?:^|[\s،,؛;:.!?؟…\-–—])(?:سأ|وسأ|[وفبكلس]|ال)ـ?\s*(?:<ASS_BREAK_\d+>|\\[Nn]|\n)"
-        # An Arabic preposition followed by a number/acronym (e.g. لـ 200)
-        # is valid typography, not an Arabic word split across the break.
-        r"|(?:<ASS_BREAK_\d+>|\\[Nn]|\n)\s*(?:سأ|وسأ|[وفبكلس]|ال)ـ?"
-        r"(?:[ \t]+(?=[\u0621-\u064a])|$)",
-        translated,
-    ):
+    # Respect approved typography, including explicit extenders. A future
+    # prefix or article on a line by itself still leaves an incomplete line.
+    if approved:
+        prefix = rf"(?:^|{_ARABIC_BREAK})[ \t]*(?=و?سأ|ال){_PREFIX_BEFORE_BREAK}"
+    else:
+        prefix = rf"(?:^|[\s،,؛;:.!?؟…\-–—]|{_ARABIC_BREAK}){_PREFIX_BEFORE_BREAK}|{_PREFIX_AFTER_BREAK}"
+    if re.search(prefix, translated):
         issues.append("Arabic bound clitic stranded across subtitle line break")
     if re.search(
         r"[\u0621-\u064a]{2,}\s*(?:<ASS_BREAK_\d+>|\\[Nn])\s*"
-        r"(?:ني|نا|ها|ه|ك)(?=\s|[،؛؟.!,:]|$)",
+        rf"(?:ني|نا)(?=\s|[،؛؟.!,:]|{_ARABIC_BREAK}|$)",
         translated,
     ):
         issues.append("Arabic bound suffix stranded across subtitle line break")
@@ -1854,6 +1823,8 @@ def semantic_media_quality_issues(
 def arabic_bound_morphology_issue_ids(
     doc: SubtitleDocument,
     output_text: str,
+    *,
+    approved_ids: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[str, ...]:
     """Return cues with an Arabic clitic/suffix stranded across a line break."""
 
@@ -1861,15 +1832,8 @@ def arabic_bound_morphology_issue_ids(
         parsed = parse_subtitle_text(output_text, doc.output_ext)
     except Exception:
         return ()
-    issue_prefixes = (
-        "Arabic bound clitic stranded across subtitle line break",
-        "Arabic bound suffix stranded across subtitle line break",
-    )
-    return tuple(
-        source.id
-        for source, target in zip(doc.units, parsed.units)
-        if any(
-            issue.startswith(issue_prefixes)
-            for issue in semantic_media_quality_issues(source.text, target.text)
-        )
-    )
+    failing = []
+    for source, target in zip(doc.units, aligned_units(doc, parsed)):
+        if semantic_media_quality_issues(source.text, target.text, approved=source.id in approved_ids):
+            failing.append(source.id)
+    return tuple(failing)

@@ -55,17 +55,22 @@ test("provider switch restores each model, only intentional changes are submitte
   assert.equal(run("settingsPayload().default_model"), undefined);
 });
 
-test("unchanged credit preferences are omitted, edits and explicit clears are submitted", () => {
+test("neither saved nor imported legacy credits opt in or become defaults", () => {
   const {run, el, change} = page();
   for (const credit of ["Translated by SubNyx", "ترجمة الفريق", "My Nyx Studio"]) {
-    run(`populateSettings({...savedSettings, translator_note_text:${JSON.stringify(credit)}}); applySettingsToWorkspace()`);
-    assert.equal(el("#translatorNoteText").value, credit);
+    run(`populateSettings({...savedSettings, translator_note:false, translator_note_text:${JSON.stringify(credit)}}); applySettingsToWorkspace()`);
+    assert.equal(el("#translatorNoteText").value, "");
+    assert.equal(el("#translatorNoteText").disabled, true);
+    assert.equal(el("#contributorOptIn").checked, false);
+    el("#contributorOptIn").checked = true;
+    change("#contributorOptIn", "on");
+    change("#translatorNoteText", "Alex", "input");
+    assert.equal(el("#contributorName").textContent, "Alex");
     change("#settingsProvider", "openrouter");
-    assert.equal(run('Object.hasOwn(settingsPayload(), "translator_note_text")'), false);
-    change("#settingsTranslatorNoteText", "Translated By Nyx Translator", "input");
-    assert.equal(run("settingsPayload().translator_note_text"), "Translated By Nyx Translator");
-    change("#settingsTranslatorNoteText", "", "input");
-    assert.equal(run("settingsPayload().translator_note_text"), "");
+    for (const field of ["translator_note", "translator_note_text", "contributor_opt_in"]) {
+      assert.equal(Object.hasOwn(run("settingsPayload()"), field), false);
+      assert.equal(Object.hasOwn(run('providerJobOptions(["fr"])'), field), false);
+    }
   }
 });
 

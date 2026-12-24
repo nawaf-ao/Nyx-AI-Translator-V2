@@ -155,6 +155,32 @@ def expose_leading_span(unit):
             unit.text, unit.tags = candidate.text, candidate.tags
 
 
+def _dialogue_wrappers(unit, answer):
+    """Only a complete cue gives us an unambiguous local placement for a moved pair."""
+    if "<INLINE_TAG_" not in unit.text:
+        return answer
+    tokens = TOKEN.findall(unit.text)
+    edges = [key for key in tokens if unit.tags.get(key) in ("<", ">", "#")]
+    if not edges:
+        return answer
+    if TOKEN.findall(answer) != tokens:
+        raise ValueError("lost or reordered placeholder in wrapped dialogue")
+    source = unit.text.strip()
+    if len(edges) == 2 and source.startswith(edges[0]) and source.endswith(edges[1]):
+        left, right = edges
+        if not (answer.strip().startswith(left) and answer.strip().endswith(right)):
+            body = answer.replace(left, "").replace(right, "").strip()
+            answer = left + body + right
+    # Hashes can surround bracketed dialogue. Pair the two kinds independently.
+    for kind in (("<", ">"), ("#",)):
+        keys = [key for key in edges if unit.tags[key] in kind]
+        for left, right in zip(keys[::2], keys[1::2]):
+            body = answer.partition(left)[2].partition(right)[0]
+            if not TOKEN.sub("", body).strip():
+                raise ValueError("empty protected dialogue")
+    return answer
+
+
 def finish(units, plans, mapping, cfg, target_language, progress):
     """Consume annotations before normalizing physical breaks in provider dialogue."""
     from nyx_ai_translator.models import PartialTranslationError, ProviderValidationError
@@ -187,7 +213,7 @@ def finish(units, plans, mapping, cfg, target_language, progress):
                 plain = (" " if "__ass_prefix__" in unit.tags else "\n").join(lines)
             if unit.text.strip() and not plain.strip():
                 raise ProviderValidationError("empty translation")
-            output[uid] = plain
+            output[uid] = _dialogue_wrappers(unit, plain)
             if uid in plans and not cutoff_suspected(plans[uid].plain, plain):
                 output[uid], omitted = restore(plans[uid], plain + sep + hints,
                                                line_width=configured_line_width(cfg, target_language))

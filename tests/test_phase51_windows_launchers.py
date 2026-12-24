@@ -175,7 +175,7 @@ def test_alias_checks_require_private_executable_and_unchanged_distribution_reco
     runtime = tmp_path / "install/runtime"
     scripts = runtime / "Scripts"
     scripts.mkdir(parents=True)
-    info = runtime / "Lib/site-packages/nyx_ai_translator-0.21.0.dist-info"
+    info = runtime / "Lib/site-packages/nyx_ai_translator-0.22.0.dist-info"
     info.mkdir(parents=True)
     alias = scripts / "subnyx-gui.exe"
     alias.write_bytes(b"synthetic launcher")

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+from dataclasses import replace
 import json
 from html.entities import html5
 import re
+import unicodedata
 import uuid
 
 from nyx_ai_translator.models import SubtitleDocument, TranslationUnit
@@ -88,26 +90,130 @@ def strip_bidi_presentation_controls(text: str) -> str:
     return BIDI_PRESENTATION_CONTROL_RE.sub("", text)
 
 
-def protect_inline_tags(text: str) -> tuple[str, dict[str, str]]:
+_SIMPLE_MARKS = re.compile(r"</?(?:[ibus]|strike)>|<(?:(?:ASS_BREAK|TAG)_\d+)>|\{\\[^{}]+\}|\\[Nnh]", re.I)
+_HASH_PAIR = re.compile(r"(?<![\w@#./])#(?!\s)([^#]+)(?<!\s)#(?![\w@#])")
+_TAG_NAMES = {"v", "lang", "c", "ruby", "rt", "font", "strike", "b", "s", "u", "i"}
+
+
+def _prose(body: str, *, angle: bool) -> bool:
+    """Require a phrase, with extra sentence evidence where tags are possible."""
+    words = body.split()
+    # Require two words. A number or a standalone quote can occur between them.
+    if len(words) < 2 or not any(c.isalpha() for c in words[0]) or not any(c.isalpha() for c in body[len(words[0]):]):
+        return False
+    if any(not (c.isalpha() or c.isdecimal() or c.isspace() or unicodedata.category(c).startswith("M")
+                or c in "\"“”«»‘’'-‐‑–—.,:;!?…¿¡؟،؛。！？") for c in body):
+        return False
+    if not angle:
+        return True
+    # A voice/language annotation, bare attribute, tag name, or identifier
+    # must not turn into words just because it contains whitespace.
+    head = words[0]
+    tag = re.fullmatch(r"([A-Za-z]+)(?:\.[\w-]+)*", head)
+    if tag and tag[1].casefold() in _TAG_NAMES and head != "I":
+        return False
+    return (body.endswith(tuple(".!?…؟。！？")) or not head[0].isascii()
+            or (head.istitle() and any(word.islower() for word in words[1:])))
+
+
+def markup_view(text: str) -> str:
+    """Mask only SRT/ASS dialogue brackets, preserving offsets for styling and review."""
+    if "<" not in text:
+        return text
+    # Look across simple emphasis and local controls without exposing their contents.
+    plain = _SIMPLE_MARKS.sub(lambda m: " " * len(m[0]), text)
+    closing = {s.casefold() for s in re.findall(r"</([a-zA-Z]+)\s*>", plain)}
+    view = list(text)
+    for match in re.finditer(r"(?<![\w@/])<([^<>]+)>(?!\w)", plain):
+        body = match[1].strip()
+        if _prose(body, angle=True) and body.split()[0].casefold() not in closing:
+            view[match.start()] = view[match.end() - 1] = " "
+    return "".join(view)
+
+
+def bind_dialogue_revision(doc: SubtitleDocument) -> SubtitleDocument:
+    """Invalidate older positional state only if we emitted delimiter markers."""
+    if any(value in {"<", ">", "#"} for unit in doc.units for key, value in unit.tags.items()
+           if key.startswith("<INLINE_TAG_")):
+        doc.interpretation += ":dialogue-delimiters-v1"
+    return doc
+
+
+def _inline(value: str, tags: dict[str, str]) -> str:
+    key = f"<INLINE_TAG_{len(tags) + 1}>"
+    tags[key] = value
+    return key
+
+
+def _one_word(body: str) -> bool:
+    """A single word, including combining marks and internal apostrophes or hyphens."""
+    word = body.rstrip(".!?…؟。！？")
+    if word != body:
+        word = word.rstrip(" \t\u00a0\u202f")
+    return all(part and part[0].isalpha() and
+               all(c.isalpha() or unicodedata.category(c).startswith("M") for c in part)
+               for part in re.split(r"['’‐‑-]", word))
+
+
+def paired_dialogue(source: TranslationUnit, target: TranslationUnit) -> TranslationUnit:
+    """Disambiguate a short reply only with its matching source's protected pairs."""
+    def edges(unit: TranslationUnit) -> list[str]:
+        return [value for key in re.findall(r"<INLINE_TAG_\d+>", unit.text)
+                if (value := unit.tags.get(key, "")) in ("<", ">", "#")]
+
+    expected = edges(source)
+    if not expected or edges(target) == expected:
+        return target
+    # Only a plain word may have been mistaken for an unknown tag/hashtag.
+    # Never unwrap attributes, paired markup, or an existing source literal.
+    tags = {k: v for k, v in target.tags.items() if not k.startswith("__")}
+    known = {v for k, v in source.tags.items() if k.startswith("<INLINE_TAG_")}
+
+    def split(match: re.Match[str]) -> str:
+        key, suffix = match.groups()
+        value = tags.get(key, key)
+        if value in known:
+            return match[0]
+        if "#" in expected and suffix and value.startswith("#"):
+            # The hashtag token ends before punctuation or an apostrophe.
+            body = value[1:] + suffix[:-1]
+            if _one_word(body):
+                tags[key] = "#"
+                return key + body + _inline("#", tags)
+        word = value[1:-1] if value.startswith("<") and value.endswith(">") else ""
+        if ("<" in expected and _one_word(word) and word.casefold() not in _TAG_NAMES
+                and f"</{word}>".casefold() not in target.original_text.casefold()):
+            if key in tags:
+                tags[key] = "<"
+            else:  # A word starting outside ASCII was already visible.
+                key = _inline("<", tags)
+            return key + word + _inline(">", tags) + suffix
+        return match[0]
+
+    text = re.sub(r"(<[^<>]+>)((?:[^<>#\n]*#)?)", split, target.text)
+    paired = replace(target, text=text, tags={**target.tags, **tags})
+    return paired if edges(paired) == expected else target
+
+
+def protect_inline_tags(text: str, *, srt: bool = False) -> tuple[str, dict[str, str]]:
     """Protect SRT/ASS HTML and WebVTT cue markup from translation providers."""
     text = strip_bidi_presentation_controls(text)
     text, tags = _protect_literal_placeholder_text(text)
 
-    return _protect_inline_tags_core(text, tags)
+    return _protect_inline_tags_core(text, tags, dialogue=srt)
 
 
 def _protect_inline_tags_core(
-    text: str, tags: dict[str, str] | None = None,
+    text: str, tags: dict[str, str] | None = None, *, dialogue: bool = False,
 ) -> tuple[str, dict[str, str]]:
     """Protect inline tags after any literal transport tokens are escaped."""
     tags = {} if tags is None else tags
 
-    def repl(match: re.Match[str]) -> str:
-        key = f"<INLINE_TAG_{len(tags) + 1}>"
-        tags[key] = match.group(0)
-        return key
-
-    return INLINE_TAG_RE.sub(repl, text), tags
+    if dialogue:
+        view = markup_view(text)
+        if view != text:
+            text = "".join(_inline(c, tags) if c != v else c for c, v in zip(text, view))
+    return INLINE_TAG_RE.sub(lambda m: _inline(m[0], tags), text), tags
 
 
 def _literal_call(text: str) -> bool:
@@ -123,11 +229,9 @@ def _literal_call(text: str) -> bool:
         return False
 
 
-def _protect_visible_literals(text: str, tags: dict[str, str]) -> str:
+def _protect_visible_literals(text: str, tags: dict[str, str], *, dialogue: bool = False) -> str:
     def store(match):
-        key = f"<INLINE_TAG_{len(tags) + 1}>"
-        tags[key] = match.group()
-        return key
+        return _inline(match[0], tags)
     # The ASCII semicolon terminates an entity; Arabic punctuation rules
     # apply to dialogue, not to that delimiter.
     text = re.sub(r"&(?:[A-Za-z][A-Za-z0-9]+|#\d+|#[xX][\da-fA-F]+);",
@@ -135,6 +239,12 @@ def _protect_visible_literals(text: str, tags: dict[str, str]) -> str:
     # Preserve actual destinations, not an at-sign in an email or an HTML colour.
     # Keep trailing sentence punctuation outside addresses.
     text = re.sub(r"(?i)\b(?:https?://|www\.)[^\s<>()]+[^\s<>().,!?;:]|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b", store, text)
+    if dialogue and "#" in text:
+        def pair(match: re.Match[str]) -> str:
+            if _prose(STRAY_PLACEHOLDER_RE.sub(" ", match[1]).strip(), angle=False):
+                return _inline("#", tags) + match[1] + _inline("#", tags)
+            return match[0]
+        text = _HASH_PAIR.sub(pair, text)
     text = re.sub(r"(?<![\w@#./])[@#][\w]+", store, text)
     if re.match(r"(?i)^\s*(?:copy|type|spell|write)\b", text) and re.search(r"(?i)\b(?:exactly|verbatim)\b", text):
         # Non-Latin examples inside an explicit English verbatim instruction.
@@ -142,7 +252,7 @@ def _protect_visible_literals(text: str, tags: dict[str, str]) -> str:
     return text
 
 
-def protect_inline_tags_and_linebreaks(text: str) -> tuple[str, dict[str, str]]:
+def protect_inline_tags_and_linebreaks(text: str, *, srt: bool = False) -> tuple[str, dict[str, str]]:
     """Protect inline markup and exact physical cue breaks for SRT/WebVTT."""
 
     # A complete JSON object/array is on-screen code, not a sentence with braces.
@@ -158,13 +268,13 @@ def protect_inline_tags_and_linebreaks(text: str) -> tuple[str, dict[str, str]]:
     # subject being defined. Regular ruby dialogue remains translatable.
     ruby = re.match(r"^<ruby>[^<]+<rt>[^<]+</rt></ruby>[\u3400-\u9fff]*(?=\s+means\b)", text, re.I)
     if ruby:
-        protected, tags = protect_inline_tags(text[ruby.end():])
+        protected, tags = protect_inline_tags(text[ruby.end():], srt=srt)
         key = f"<INLINE_TAG_{len(tags) + 1}>"
         tags[key] = ruby.group()
         protected = key + protected
     else:
-        protected, tags = protect_inline_tags(text)
-    protected = _protect_visible_literals(protected, tags)
+        protected, tags = protect_inline_tags(text, srt=srt)
+    protected = _protect_visible_literals(protected, tags, dialogue=srt)
     def override(match: re.Match[str]) -> str:
         key = f"<TAG_{len(tags) + 1}>"
         tags[key] = match.group()
@@ -208,9 +318,9 @@ def protect_ass_tags(text: str) -> tuple[str, dict[str, str]]:
         return key
 
     protected = ASS_CONTROL_RE.sub(control_repl, protected)
-    protected, inline_tags = _protect_inline_tags_core(protected)
+    protected, inline_tags = _protect_inline_tags_core(protected, dialogue=True)
     tags.update(inline_tags)
-    protected = _protect_visible_literals(protected, tags)
+    protected = _protect_visible_literals(protected, tags, dialogue=True)
     leading_keys: list[str] = []
     while True:
         match = re.match(r"^(<TAG_\d+>)", protected)
@@ -386,4 +496,4 @@ def parse_ass(text: str, ext: str) -> SubtitleDocument:
             units.append(TranslationUnit(str(len(units) + 1), clean, dialogue_text, line_index=index, tags=tags))
     if not found_events:
         doc.parse_errors.append("ASS/SSA file has no [Events] section")
-    return doc.with_line_endings(text)
+    return bind_dialogue_revision(doc).with_line_endings(text)

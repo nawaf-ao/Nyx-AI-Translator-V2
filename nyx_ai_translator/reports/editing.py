@@ -48,8 +48,15 @@ def validate_payload(before: str, after: str, *, ass: bool = False) -> str:
     after = after.replace("\r\n", "\n").replace("\r", "\n")
     if ass and "\n" in after:
         raise ValueError(r"ASS events must stay on one physical line. Use \N for a line break.")
-    if any(not line.strip() for line in after.split("\n")):
+    lines = after.split("\n")
+    if any(not line for line in lines) or not lines[0].strip() or not lines[-1].strip():
         raise ValueError("remove empty lines inside the edited cue")
+    # Parsed WebVTT may have authored layout between occupied lines. A text
+    # correction must keep each such line at its original index, byte for byte.
+    original_gaps = [(i, line) for i, line in enumerate(before.split("\n")) if line.isspace()]
+    edited_gaps = [(i, line) for i, line in enumerate(lines) if line.isspace()]
+    if edited_gaps != original_gaps:
+        raise ValueError("preserve the original whitespace-only lines inside the edited cue")
     if added_forbidden_controls(before, after):
         raise ValueError("text correction contains a control character")
     try:

@@ -10,10 +10,12 @@ import os
 import re
 import stat
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence, TextIO
 
 from nyx_ai_translator.agent.contracts import AgentAction
+from nyx_ai_translator.security import SENSITIVE_CONFIG_KEYS, is_sensitive_key, redact_text
 
 
 AGENT_ALLOWED_ROOTS_ENV = "NYX_AGENT_ALLOWED_ROOTS"
@@ -50,6 +52,97 @@ _PUBLIC_PATH_KEYS = {
 }
 _PUBLIC_PATH_LIST_KEYS = {"files", "selected_inputs"}
 _DIAGNOSTIC_PATH = re.compile(r"""[a-zA-Z]:[\\/]|\\\\|(?<![^\s'"])/(?=[^/\s])""")
+
+# Dialogue can contain slashes between words. Don't resolve a drive or network
+# share mentioned in untrusted text just to decide whether it can be shared.
+_EXCHANGE_PATH = re.compile(r"""\b[a-zA-Z]:[\\/]|\\\\|(?:^|[\s'"(=])/{1,2}(?=[^/\s])""")
+_CUE_MARKER = re.compile(r"<(?:TAG|INLINE_TAG|ASS_BREAK)_\d+>")
+_SPACE_AUTH = re.compile(r"(?i)bearer|deepl-auth-key")
+_LABEL_WORDS = 1 + max(key.count("_") for key in SENSITIVE_CONFIG_KEYS)
+_LABEL_PART = re.compile(r"\s+([\w-]+)")
+_SEPARATOR = r"(?:\s|<ASS_BREAK_\d+>)+"
+# Require a complete alphabetic word through any adjacent wraps or styling.
+# Punctuation inside a token and a marker before a suffix are not word ends.
+_PROSE_WORD = rf"[^\W\d_](?:[^\W\d_]|{_CUE_MARKER.pattern}|[\r\n])*[.!?,…]*(?=[ \t]|\Z)"
+_PROSE_BEARER = re.compile(
+    rf"(?<![\w-])(?i:bearer)(?={_SEPARATOR}(?:[A-Z]?[a-z]{{1,12}}|[A-Z]{{1,12}}){_SEPARATOR}{_PROSE_WORD})"
+)
+_SPOKEN_STATUS = re.compile(r"(?i:authorization):[ \t]+[a-z]{3,10}ed[.!?]?")
+
+
+class AgentDialogueWithheld(ValueError):
+    """The complete batch cannot be exchanged without altering a cue."""
+
+
+def _exchange_views(text: str) -> Iterator[str]:
+    """Check for sensitive text both across and adjacent to protected markers."""
+    yield text
+    if _CUE_MARKER.search(text):
+        parts = _CUE_MARKER.split(text)
+        yield " ".join(parts)
+        joined = "".join(parts)
+        yield joined
+        if len(parts) > 2:
+            # Styling can divide a label's letters while a line break divides its words.
+            yield _CUE_MARKER.sub(lambda m: " " if m[0].startswith("<ASS_BREAK_") else "", text)
+            # A marker can divide the scheme itself, while another separates
+            # the value. Restore only those boundaries in one linear pass.
+            boundaries = set(accumulate(map(len, parts[:-1])))
+            yield _SPACE_AUTH.sub(
+                lambda m: (" " if m.start() in boundaries else "") + m[0]
+                + (" " if m.end() in boundaries else ""), joined,
+            )
+
+
+def _restricted_exchange_text(text: str, policy: AgentPathPolicy) -> bool:
+    if policy.enabled and _EXCHANGE_PATH.search(text):
+        return True
+    # Check each possible field ending, bounded by the longest configured
+    # label. The value itself can appear later in the sentence.
+    for scheme in re.finditer(r"(?i)\bbearer\b", text):
+        offset = scheme.end()
+        words: list[str] = []
+        for _ in range(_LABEL_WORDS):
+            word = _LABEL_PART.match(text, offset)
+            if not word:
+                break
+            words.append(word[1])
+            if is_sensitive_key("_".join(words)):
+                return True
+            offset = word.end()
+    return False
+
+
+def withhold_guidance(text: str, secrets: list[str], policy: AgentPathPolicy) -> bool:
+    # Raw fields still go through the shared sanitizer. If a secret only
+    # emerges across markers, there is no safe substring to replace in place.
+    return any(
+        _restricted_exchange_text(view, policy)
+        or (view != text and redact_text(view, secrets) != view)
+        for view in _exchange_views(text)
+    )
+
+
+def check_dialogue(text: str, secrets: list[str], policy: AgentPathPolicy) -> bool:
+    """Return whether an authorized cue differs from its diagnostic rendering."""
+    if len(text) > AGENT_PUBLIC_STRING_LIMIT:
+        raise AgentDialogueWithheld("Batch withheld. Shorten the oversized cue in a separate source file.")
+    if not any(
+        _restricted_exchange_text(view, policy) or any(secret in view for secret in secrets)
+        for view in _exchange_views(text)
+    ):
+        # For a comparison only, neutralize the introducer in continuous speech
+        # or a whole status utterance with a lowercase past participle. Leave
+        # every potential value in place for the other shared credential checks.
+        probe = _PROSE_BEARER.sub("b_arer", text)
+        if _SPOKEN_STATUS.fullmatch(probe):
+            probe = probe.replace(":", " ", 1)
+        if all(redact_text(view) == view for view in _exchange_views(probe)):
+            return redact_text(text) != text
+    raise AgentDialogueWithheld(
+        "Batch withheld because a cue may contain credentials or a private path. "
+        "Review the local source and start a new job with a safe copy."
+    )
 
 
 class AgentUnsafePathError(ValueError):

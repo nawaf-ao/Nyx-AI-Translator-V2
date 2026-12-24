@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -13,16 +15,27 @@ from typing import Any, cast
 from nyx_ai_translator.diagnostics import record_exception
 from nyx_ai_translator.languages import target_is_arabic
 from nyx_ai_translator.providers.routing import normalize_provider_alias
-from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE
+from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, PORTABLE
 
 
 TRANSLATION_CONTRACT_VERSION = 2
+# Stored separately so the default translation digest remains byte-for-byte
+# compatible with Phase 53. Never substitute current user preferences here.
+_CONTRACT_REVISION = 1
+_OUTPUT_DEFAULTS = {
+    "default_report_json": True, "default_review_csv": False, "default_review_html": False,
+    "default_artifact_directory": "", "overwrite_existing": False, "bilingual_output": False,
+}
 _PREVIOUS_PROMPT = "entity-quotes-2"
 LLM_TRANSLATION_PROMPT_REVISION = "dialogue-3"
 ARABIC_REFINEMENT_REVISION = "explicit-only-1"
 RETIRED_NOTICE = (
     "Resume stopped. This saved job used an earlier translation policy. "
     "Saved work is preserved. Starting a new translation without resume may incur charges."
+)
+AMBIGUOUS_NOTICE = (
+    "Resume stopped. Saved progress conflicts or cannot be verified. "
+    "Starting a new translation without resume may repeat requests and incur charges."
 )
 
 
@@ -86,6 +99,7 @@ def _stable_contract_value(value: Any) -> Any:
 def translation_contract_fingerprint(
     cfg: dict[str, Any], provider: str, source_language: str,
     target_language: str, *, context_fingerprint: str = "", legacy: bool = False,
+    historical: bool = False, previous_credits: set[str] | None = None,
 ) -> str:
     """Fingerprint every setting that may change translated subtitle text.
 
@@ -94,10 +108,11 @@ def translation_contract_fingerprint(
     deliberately conservative so a changed translation contract starts cleanly.
     """
     general = dict(cfg.get("general") or {})
-    # Keep the v0.20.4 spelling in the hash only. The local credit is added
-    # after translation, so a rename must not resend completed cues on resume.
-    if general.get("translator_note_text") == DEFAULT_TRANSLATOR_NOTE:
-        general["translator_note_text"] = "Translated By Nyx Translator"
+    if not (historical or legacy):
+        general.update(_OUTPUT_DEFAULTS)
+    # Credit presentation is local. Preserve the old default digest byte for byte.
+    general.pop("_credit_contributor", None)
+    general.update(add_translator_note=True, translator_note_text="Translated By Nyx Translator")
     # Keep reuses the exact pre-upgrade contract of its legacy spelling.
     if general.get("rtl_inline_style_cleanup") == "keep":
         general["rtl_inline_style_cleanup"] = "off"
@@ -148,11 +163,28 @@ def translation_contract_fingerprint(
         payload["llm_prompt_revision"] = _PREVIOUS_PROMPT if legacy else LLM_TRANSLATION_PROMPT_REVISION
     if not legacy and ARABIC_REFINEMENT_REVISION and _arabic_refinement(cfg, provider, target_language):
         payload["arabic_refinement"] = ARABIC_REFINEMENT_REVISION
-    raw = json.dumps(
-        _stable_contract_value(payload), ensure_ascii=False, sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    snapshot = _stable_contract_value(payload)
+
+    def digest() -> str:
+        raw = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()
+
+    canonical = digest()
+    if previous_credits is not None:
+        previous_credits.add(canonical)
+        # Before the change, both the visible switch and the exact label entered the
+        # digest. Reproduce the *entire* old contract, changing only these two fields.
+        labels = set(PORTABLE)
+        saved = runtime.get("credit_profile", (None, None))[1]
+        for value in ((cfg.get("general") or {}).get("translator_note_text"), saved, runtime.get("credit_request_text")):
+            if isinstance(value, str):
+                labels.add(value)
+        labels.discard(DEFAULT_TRANSLATOR_NOTE)  # Already mapped to the old spelling in Phase 57.
+        for label in labels:
+            for visible in (True, False):
+                snapshot["general"].update(add_translator_note=visible, translator_note_text=label)
+                previous_credits.add(digest())
+    return canonical
 
 
 def file_sha256(path: Path) -> str:
@@ -175,7 +207,8 @@ def verified_file(path: Path, digest: str | None) -> bool:
         return False
 
 
-def resume_contract(cfg: dict[str, Any], provider: str, source: str, target: str, *, legacy: bool = False) -> str:
+def resume_contract(cfg: dict[str, Any], provider: str, source: str, target: str, *, legacy: bool = False,
+                    previous_credits: set[str] | None = None) -> str:
     """Bind the translation contract and local output choices, excluding run-time controls."""
     general = dict(cfg["general"])
     if normalize_provider_alias(provider) == "auto" and affected_resume(cfg, provider, target) and not legacy:
@@ -195,9 +228,12 @@ def resume_contract(cfg: dict[str, Any], provider: str, source: str, target: str
             extra[key] = current_policy().resolve(Path(value).expanduser(), label=key)
     ocr = cfg.get("ocr") or {}
     extra["ocr"] = {k: ocr.get(k) for k in ("enabled", "engine", "language", "confidence_threshold")}
+    # Durable Jobs and folder runs still bind their original output layout
+    # and overwrite setting, even when a new job can reuse the primary cues.
     return translation_contract_fingerprint(
         {**cfg, "general": general}, provider, source, target,
         context_fingerprint=json.dumps(_stable_contract_value(extra), sort_keys=True), legacy=legacy,
+        historical=True, previous_credits=previous_credits,
     )
 
 
@@ -239,6 +275,17 @@ def load_checkpoint(path: Path) -> dict[str, Any]:
         return {}
 
 
+def _cleanup_temporary(action: Callable[[], None], operation: str, original: BaseException) -> None:
+    """Report secondary failures without hiding the save error or logging paths."""
+    try:
+        action()
+    except Exception as exc:
+        original.add_note(f"Could not {operation} the temporary progress file.")
+        with suppress(Exception):
+            record_exception("checkpoint", "checkpoint.cleanup.failed", exc,
+                             stage="checkpoint-cleanup", state=operation)
+
+
 def save_checkpoint(
     path: Path, input_path: Path, source_language: str, target_language: str,
     provider: str, model: str, translations: dict[str, str],
@@ -252,6 +299,8 @@ def save_checkpoint(
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "schema_version": 3,
+        "contract_revision": _CONTRACT_REVISION,
+        "credit_normalized": True,
         "input_path": str(input_path),
         "input_sha256": input_sha256 or file_sha256(input_path),
         "source_language": source_language,
@@ -267,20 +316,26 @@ def save_checkpoint(
         "review_cue_passes": review_cue_passes,
     }
     serialized = json.dumps(payload, ensure_ascii=False, indent=2)
-    temporary: Path | None = None
+    handle = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent,
+        prefix=f".{path.name}.", suffix=".tmp", delete=False,
+    )
+    temporary = Path(handle.name)
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent,
-            prefix=f".{path.name}.", suffix=".tmp", delete=False,
-        ) as handle:
-            handle.write(serialized)
+        try:
+            if handle.write(serialized) != len(serialized):
+                raise OSError("Incomplete write to the temporary progress file.")
             handle.flush()
             os.fsync(handle.fileno())
-            temporary = Path(handle.name)
+        except BaseException as exc:
+            # A second flush during close can fail for the same full disk.
+            _cleanup_temporary(handle.close, "close", exc)
+            raise
+        handle.close()
         os.replace(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    except BaseException as exc:
+        _cleanup_temporary(lambda: temporary.unlink(missing_ok=True), "remove", exc)
+        raise
 
 
 def compatible_checkpoint(
@@ -292,25 +347,7 @@ def compatible_checkpoint(
     input_sha256: str = "", cue_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     state = load_checkpoint(path)
-    if not state:
-        return {}
-    translations = state.get("translations")
-    version = state.get("schema_version", 1)
-    if (type(version) is not int or version not in (1, 2, 3)
-            or not isinstance(translations, dict)
-            or (cue_ids is not None and not translations.keys() <= cue_ids)
-            or not all(isinstance(k, str) and isinstance(v, str) for k, v in translations.items())
-            or type(state.get("review_cue_passes", 0)) is not int
-            or state.get("review_cue_passes", 0) < 0
-            or not isinstance(state.get("context_metadata", {}), dict)):
-        return {}
-    if state.get("input_sha256") != (input_sha256 or file_sha256(input_path)):
-        return {}
-    if state.get("source_language") != source_language or state.get("target_language") != target_language:
-        return {}
-    if state.get("provider") != provider:
-        return {}
-    if model is not None and state.get("model", "") != model:
+    if not _matches_source(state, input_path, input_sha256, source_language, target_language, provider, model):
         return {}
     if context_fingerprint is not None and state.get("context_fingerprint", "") != context_fingerprint:
         return {}
@@ -319,7 +356,29 @@ def compatible_checkpoint(
         and state.get("contract_fingerprint", "") != contract_fingerprint
     ):
         return {}
-    return state
+    return state if _valid_progress(state, cue_ids) else {}
+
+
+def _matches_source(state: dict[str, Any], path: Path, digest: str, source: str, target: str,
+                    provider: str, model: str | None) -> bool:
+    version = state.get("schema_version", 1)
+    return (type(version) is int and version in (1, 2, 3)
+            and state.get("source_language") == source and state.get("target_language") == target
+            and state.get("provider") == provider and (model is None or state.get("model", "") == model)
+            and state.get("input_sha256") == (digest or file_sha256(path)))
+
+
+def _valid_progress(state: dict[str, Any], cue_ids: set[str] | None) -> bool:
+    translations = state.get("translations")
+    passes = state.get("review_cue_passes", 0)
+    revision = state.get("contract_revision", _CONTRACT_REVISION)
+    return (type(revision) is int and revision == _CONTRACT_REVISION
+            and state.get("credit_normalized", True) is True
+            and ("contract_revision" not in state or "review_cue_passes" in state)
+            and isinstance(translations, dict)
+            and (cue_ids is None or translations.keys() <= cue_ids)
+            and all(isinstance(k, str) and isinstance(v, str) for k, v in translations.items())
+            and type(passes) is int and passes >= 0 and isinstance(state.get("context_metadata", {}), dict))
 
 
 def _retired_contracts(cfg: dict[str, Any], provider: str, source: str, target: str, context: str) -> set[str]:
@@ -338,6 +397,59 @@ def _retired_contracts(cfg: dict[str, Any], provider: str, source: str, target: 
     return fingerprints
 
 
+def _best_progress(matches: Iterable[tuple[Path, dict[str, Any]]]) -> tuple[Path, dict[str, Any]] | None:
+    """Pick one record covering all compatible evidence. Never combine records."""
+    best = None
+    rank = (-1, False)
+    evidence: dict[str, tuple[str, bool, bool]] = {}
+    review: tuple[int, Any] | None = None
+    for candidate, state in matches:
+        metadata = state.get("context_metadata", {})
+        unresolved = metadata.get("unresolved_cue_ids", [])
+        blocked = metadata.get("blocked_cue_ids", [])
+        if (not isinstance(unresolved, list) or not isinstance(blocked, list)
+                or not all(isinstance(uid, str) for uid in (*unresolved, *blocked))):
+            raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        unresolved, blocked = set(unresolved), set(blocked)
+        for uid, text in state["translations"].items():
+            cue = text, uid in unresolved, uid in blocked
+            if evidence.setdefault(uid, cue) != cue:
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        passes = state.get("review_cue_passes", 0)
+        outcomes = metadata.get("review_outcomes", [])
+        spent = bool(passes or outcomes != [])
+        if spent:
+            if review is not None and review != (passes, outcomes):
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+            review = passes, outcomes
+        score = len(state["translations"]), spent
+        if score >= rank:  # Scan newest index first, keep the lowest index on ties.
+            best, rank = (candidate, state), score
+    # A larger primary cannot erase a smaller record's review reservation.
+    if best and rank != (len(evidence), review is not None):
+        raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+    return best
+
+
+def _occupied_slots(preferred: Path) -> Iterable[tuple[int, Path]]:
+    """Visit newer slots before older ones, even when there are gaps."""
+    suffix = os.path.normcase("." + preferred.name)
+    if preferred.parent.is_dir():
+        indices = set()
+        for entry in preferred.parent.iterdir():
+            name = os.path.normcase(entry.name)
+            if not name.endswith(suffix):
+                continue
+            number = name.removesuffix(suffix)
+            if (len(number) <= 5 and number.isascii() and number.isdigit()
+                    and not number.startswith("0") and 2 <= int(number) <= 10000):
+                indices.add(int(number))
+        for index in sorted(indices, reverse=True):
+            yield index, preferred.with_name(f"{index}.{preferred.name}")
+    if os.path.lexists(preferred):
+        yield 1, preferred
+
+
 def resume_slot(
     path: Path, checkpoint_dir: Path | None, checkpoint_path: Path,
     effective_source_language: str, target_language: str, provider: str,
@@ -345,66 +457,122 @@ def resume_slot(
     *, input_sha256: str = "", cue_ids: set[str] | None = None, cfg: dict[str, Any] | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     """Keep incompatible slots intact, including historical automatic routes."""
-    guard = bool(cfg and not (cfg.get("_runtime") or {}).get("fresh_translation"))
-    check_style = bool(guard and cfg and (cfg.get("_runtime") or {}).get("inline_style_revision"))
-    retired = False
-    prior: set[str] = set()
+    runtime = (cfg or {}).get("_runtime", {})
+    runtime.pop("fresh_start_slot", None)
+    retired = ambiguous = False
+    credit_contracts: dict[bool, set[str]] = {}
+    prior: set[str] | None = None
 
-    def read_progress(candidate: Path) -> dict[str, Any]:
-        nonlocal retired
+    def read_progress(candidate: Path, *, target_active: bool = False) -> dict[str, Any]:
+        nonlocal retired, ambiguous, prior
         if candidate.is_symlink() or not candidate.is_file() or candidate.lstat().st_nlink != 1:
             return {}
-        state = compatible_checkpoint(
-            candidate, path, effective_source_language, target_language, provider,
-            model=model,
-            input_sha256=input_sha256, cue_ids=cue_ids,
-        )
+        state = load_checkpoint(candidate)
+        if not _matches_source(state, path, input_sha256, effective_source_language, target_language, provider, model):
+            return {}
         saved = state.get("contract_fingerprint", "")
         same_context = state.get("context_fingerprint", "") == context_fingerprint
-        if not state or (same_context and saved == contract_fingerprint):
+        unmarked = "contract_revision" not in state
+        if state.get("credit_normalized", True) is not True:
+            raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        old_credit = "credit_normalized" not in state
+        matches_contract = saved == contract_fingerprint
+        if same_context and cfg and old_credit and not matches_contract and isinstance(saved, str):
+            # Pre-revision files additionally included the original output preferences.
+            for historical in (False, True) if unmarked else (False,):
+                if historical not in credit_contracts:
+                    credit_contracts[historical] = set()
+                    translation_contract_fingerprint(
+                        cfg, provider, effective_source_language, target_language,
+                        context_fingerprint=context_fingerprint, historical=historical,
+                        previous_credits=credit_contracts[historical])
+                if saved in credit_contracts[historical]:
+                    matches_contract = True
+                    break
+        if same_context and matches_contract:
+            if not _valid_progress(state, cue_ids):
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
             return state
-        # An upgraded default can also change sentence-layout context. Do
-        # not silently rebill old progress, even when that context differs.
-        if (check_style and state["translations"]
-                and "rtl_inline_style_cleanup" not in state.get("context_metadata", {})):
+        if not cfg or (target_active and not old_credit):
+            return {}
+        # An upgraded default can also change sentence-layout context.
+        metadata = state.get("context_metadata", {})
+        if (runtime.get("inline_style_revision") and state.get("translations")
+                and isinstance(metadata, dict) and "rtl_inline_style_cleanup" not in metadata):
             retired = True
         if not same_context:
+            if old_credit and not retired:
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
             return {}
-        if guard and cfg and not retired and isinstance(saved, str):
-            if not prior:
-                prior.update(_retired_contracts(cfg, provider, effective_source_language,
-                                                target_language, context_fingerprint))
-            retired = saved in prior or (not saved and _arabic_refinement(cfg, provider, target_language))
+        if prior is None:
+            prior = _retired_contracts(cfg, provider, effective_source_language, target_language, context_fingerprint)
+        if (isinstance(saved, str) and saved in prior) or (not saved and _arabic_refinement(cfg, provider, target_language)):
+            retired = True
+        elif old_credit:
+            # The old label might be unknown. Never guess it or submit a second paid request.
+            raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        elif unmarked or not _valid_progress(state, cue_ids) or not isinstance(saved, str) or not saved:
+            # An opaque old digest could differ only in an output preference.
+            # We cannot infer the old setting or safely retry a spent review.
+            if state.get("review_cue_passes") or (isinstance(metadata, dict) and metadata.get("review_outcomes")):
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+            ambiguous = True
         return {}
 
-    # Never overwrite another contract, malformed state, or the legacy
-    # input-only checkpoint. Stable numbered slots also survive a restart.
-    preferred = checkpoint_path
-    legacy = checkpoint_path_for(path, checkpoint_dir)
-    if not os.path.lexists(preferred):
-        state = read_progress(legacy)
-    else:
-        for slot in range(2, 10002):
-            state = read_progress(checkpoint_path)
-            if state or not os.path.lexists(checkpoint_path):
+    occupied = iter(_occupied_slots(checkpoint_path))
+    restarted = False
+
+    def matches() -> Iterable[tuple[Path, dict[str, Any]]]:
+        nonlocal restarted
+        for index, candidate in occupied:
+            if not (state := read_progress(candidate)):
+                continue
+            metadata = state.get("context_metadata", {})
+            if "fresh_start_slot" in metadata:
+                start = metadata["fresh_start_slot"]
+                if "contract_revision" not in state or type(start) is not int or start != index:
+                    raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+                # A verified old credit may be reused but cannot supersede a different digest.
+                restarted = state.get("contract_fingerprint") == contract_fingerprint
+            yield candidate, state
+            if restarted:
                 break
-            checkpoint_path = preferred.with_name(f"{slot}.{preferred.name}")
-        else:
-            raise ValueError("No free checkpoint slot")
-    if guard and not state and preferred.parent.is_dir():
-        # Missing slots must not hide newer compatible progress or a retired
-        # checkpoint. The input-only legacy slot remains read-only, and cannot
-        # override an existing target-specific file.
-        if preferred != checkpoint_path:
-            read_progress(legacy)
-        suffix = "." + preferred.name
-        vacancy = 1 if preferred == checkpoint_path else int(checkpoint_path.name.split(".")[0])
-        slots = (p.name.removesuffix(suffix) for p in preferred.parent.iterdir() if p.name.endswith(suffix))
-        for index in sorted(int(s) for s in slots if s.isascii() and s.isdigit() and not s.startswith("0")):
-            if vacancy < index <= 10000:
-                entry = preferred.with_name(f"{index}.{preferred.name}")
-                if current := read_progress(entry):
-                    return entry, current
-        if retired:
-            raise RetiredCheckpoint(RETIRED_NOTICE)
-    return checkpoint_path, state
+
+    first = 1
+    if runtime.get("fresh_translation"):
+        # A deliberate restart supersedes older work only after a successful
+        # save, and only for this exact input, route, context and contract.
+        first = next(occupied, (0, checkpoint_path))[0] + 1
+    else:
+        best = _best_progress(matches())
+        if restarted and best:
+            if start := best[1].get("context_metadata", {}).get("fresh_start_slot"):
+                runtime["fresh_start_slot"] = start
+            return best
+        # An input-only legacy record is read-only and cannot supersede an
+        # occupied target-specific file. Its spent review must still be
+        # accounted for in a verified migration, including any later passes.
+        legacy = read_progress(checkpoint_path_for(path, checkpoint_dir), target_active=bool(best))
+        if not best and legacy and not os.path.lexists(checkpoint_path):
+            return checkpoint_path, legacy
+        if legacy and "credit_normalized" not in legacy:
+            if not best or not legacy["translations"].items() <= best[1]["translations"].items():
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        spent = legacy.get("review_cue_passes", 0)
+        outcomes = legacy.get("context_metadata", {}).get("review_outcomes", [])
+        if spent or outcomes != []:
+            current = best[1].get("context_metadata", {}).get("review_outcomes", []) if best else []
+            if not spent or not isinstance(current, list) or len(current) < spent or current[:spent] != outcomes:
+                raise RetiredCheckpoint(AMBIGUOUS_NOTICE)
+        if best:
+            return best
+        if retired or ambiguous:
+            raise RetiredCheckpoint(RETIRED_NOTICE if retired else AMBIGUOUS_NOTICE)
+
+    for index in range(first, 10001):
+        slot = checkpoint_path if index == 1 else checkpoint_path.with_name(f"{index}.{checkpoint_path.name}")
+        if not os.path.lexists(slot):
+            if runtime.get("fresh_translation"):
+                runtime["fresh_start_slot"] = index
+            return slot, {}
+    raise ValueError("No free checkpoint slot")

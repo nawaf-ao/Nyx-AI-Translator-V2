@@ -48,6 +48,7 @@ def test_publish_manifest_matches_every_staged_file(staged) -> None:
     }
     assert manifest_paths == actual_paths
     allowlist = json.loads((destination / "PUBLISH_ALLOWLIST.json").read_text(encoding="utf-8"))
+    assert (destination / ".gitattributes").read_bytes() == (ROOT / ".gitattributes").read_bytes()
     assert allowlist["root_files"] == list(ROOT_FILES)
     assert allowlist["root_directories"] == list(ROOT_DIRECTORIES)
 

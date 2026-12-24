@@ -1,14 +1,37 @@
 # Known limitations
 
-## Upgrading to 0.21.0
+## Upgrading to 0.22.0
+
+Keep the active Jobs database on a local disk. Testing on a pooled Windows volume has produced intermittent SQLite lock errors. If an operation fails, check Jobs and the saved files before resubmitting work. A provider may already have received the request.
+
+When reviewing glossary suggestions, check the selected file and language pair before saving. A matching filename alone cannot prove which job created a glossary. Reopen review if another editor changed a file.
 
 Older versions may queue completed files again, especially SRT files with the new `Translated by SubNyx` opening credit. Review the [rollback safeguards](docs/MIGRATION_V0.21.0.md#before-a-rollback) before submitting a folder.
 
-The platform and provider results below describe earlier builds. They do not certify 0.21.0.
+The platform and provider results below describe earlier builds. They do not certify 0.22.0.
 Cast replacement warnings protect edits within the current page. Save or copy drafts
 before closing the tab, reloading or restarting SubNyx. Older versions may be unable to
 read updated data. Keep a private pre-upgrade backup and follow the
 [upgrade and rollback instructions](README.md#upgrade-an-existing-python-installation).
+
+## Where to keep active databases
+
+Keep Jobs history and other active SQLite databases on a local drive with
+reliable file locking. On one Windows DrivePool volume, two processes
+creating the same database at once produced errors and, in a separate
+SQLite test, left some databases unreadable at their original paths.
+Missing progress or request history can lead to repeated work or charges.
+A successful retry or integrity check cannot confirm that every job was saved.
+
+SubNyx normally keeps Jobs in the configuration folder. On Windows this
+is under `%APPDATA%`. Folder translations also keep a progress database
+in `.nyx-runs` beside the inputs by default. If the input folder is on
+storage with uncertain locking, use the CLI option `--run-dir` to select a dedicated local
+folder for a new run. Keep that same folder for resume.
+
+After a database error, close all writers and preserve the database and
+its companion files. Check saved subtitles and provider usage before
+retrying. If the history is damaged, recover from a known good backup.
 
 ## Diagnostic log rotation
 

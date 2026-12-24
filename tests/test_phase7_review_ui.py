@@ -32,5 +32,8 @@ def test_review_session_can_approve_memory_and_glossary(tmp_path):
     session = ReviewSession(source, output, memory_path=memory)
     session.set_tm_status(entry_id, "approved")
     assert session.data()["translation_memory"][0]["status"] == "approved"
-    session.set_glossary_status("Maya", "approved")
+    data = session.data()
+    session.set_glossary_status("Maya", "approved", row_id=data["glossary"][0]["row_id"],
+                                revision=data["glossary_revision"], target_term="مايا", target_language="ar")
     assert session.data()["glossary"][0]["status"] == "approved"
+    assert session.data()["glossary"][0]["target_term"] == "مايا"

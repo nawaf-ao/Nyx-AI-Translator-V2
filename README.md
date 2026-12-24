@@ -1,6 +1,6 @@
 # SubNyx — AI Subtitle Translator
 
-**Formerly Nyx AI Translator.** [See what changed in 0.21.0](docs/MIGRATION_V0.21.0.md).
+[What’s new in 0.22.0](CHANGELOG.md) · **Formerly Nyx AI Translator.** [See what changed in 0.21.0](docs/MIGRATION_V0.21.0.md).
 
 **English** · [العربية](docs/README.ar.md) · [Features](#features) · [Live Review](#live-review) · [Install](#install) · [AI agent guide](docs/AGENT_INTEGRATION.md)
 
@@ -139,7 +139,7 @@ SubNyx keeps the timing, styles and positions on your computer. It gives each li
 - **[Arabic gender agreement](#tone-formality-and-arabic-agreement)** · For English to Arabic with compatible models, use context, request a recheck of doubtful lines or prefer masculine forms when evidence is unclear.
 - **[Right-to-left text and hidden marks](#names-text-direction-and-credits)** · SubNyx removes direction overrides, preserves joining controls and adds direction marks for right-to-left text. Compatible ASS players can choose direction per line.
 - **[Arabic, Persian and Urdu punctuation](#names-text-direction-and-credits)** · SubNyx adjusts punctuation in these languages while preserving numeric separators and English-only lines.
-- **[SubNyx credit line](#names-text-direction-and-credits)** · Keep the three-second opening credit, write your own or turn it off to preserve the original cue count.
+- **[SubNyx credit line](#names-text-direction-and-credits)** · Add your name beneath the fixed SubNyx credit for a single translation.
 
 </details>
 
@@ -379,7 +379,9 @@ Under **Advanced settings → Style and wording**, **Remove** is the fresh-insta
 
 ### Names, text direction and credits
 
-Under **Style and wording**, choose how character names appear. Ask a compatible model to use parentheses or quotes, format only approved names locally or turn wrapping off. For right-to-left subtitles, check automatic ASS direction and punctuation in a player. The optional three-second opening credit reads `Translated by SubNyx` by default. You can customize the wording. To keep the original event count, disable the credit.
+Under **Style and wording**, choose how character names appear. Ask a compatible model to use parentheses or quotes, format only approved names locally or turn wrapping off. For right-to-left subtitles, check automatic ASS direction and punctuation in a player. New translations open with `Translated by SubNyx` for three seconds. Add a contributor for this job to put a name beneath it in the same cue. For example, `--translator-note-text "Alex"` adds `Contributor — Alex`. Only a direct CLI translation with `--translator-note off` hides the visible credit for that run.
+
+ASS, SSA and WebVTT also carry a SubNyx identifier in a comment. SRT uses ordinary timed cues. An editor or format conversion can remove attribution. Earlier custom labels and saved off settings no longer control new exports.
 
 In ASS/SSA, SubNyx sets only the new opening credit to 70% of the font size in the `Default` style. Shared styles stay unchanged. In WebVTT, the credit appears at 70% of the usual size in players that support cue styling. SRT credit styling is unchanged.
 
@@ -452,8 +454,11 @@ Two dash-led lines in one cue can represent two speakers. SubNyx can tell a comp
 
 ### Glossary, series memory and translation memory
 
+When importing translation memory, check the project and language pairs in the preview. A two-column file uses the project’s source and single target. For multiple targets, include a `target_language` column for each row.
+
 - **Terms → Glossary → Add entry**. Enter the source, preferred translation and language pair. Set **Approved** and save. A match guides the model and review checks. You can [limit an entry to a cue range](docs/SOURCE_EVIDENCE.md) when it only applies to one scene.
 - **Glossary suggestions after the job**. **On this computer** finds recurring terms locally. **With AI** adds an analysis request per target. Supported models can also propose terms within translation batches for extra output tokens. Review proposals before approving them.
+- **Check a spelling in context**. Open the original and translation in **Live Review → Text only**. Choose the matching glossary if several are listed. Check the examples and language codes, then edit and approve the spelling or reject the proposal. Select that glossary for a later job. Approval leaves the current subtitles unchanged.
 - **Translation memory**. Approve a complete translation for reuse when the normalized source, language pair and local context match. A context-free entry remains a suggestion. For separate jobs across a season, enable **Series memory** and use the same show name to share cast, approved terms and memory locally. Glossary translations stay specific to each language pair.
 
 ### Choose where a term applies
@@ -546,7 +551,7 @@ To consult your own agent, copy a group of up to ten source and translated lines
 1. In **Translate**, choose **Subtitle file**, **Subtitle inside a video** or **Folder of files**. Pick the source and select **Check**. For an episode, verify that the chosen track contains the full dialogue. A forced track may contain only signs.
 2. Set the source and target languages. If a track is mislabeled, choose it explicitly. For picture subtitles, check local OCR and the language data first. A misread name can reach every later step.
 3. Choose a translator and a quality preset. Inspect the batch plan and the information that may leave the computer. For a planning run, select **Only estimate the cost, don't translate**. To translate, clear that option and start after checking the destination and cost.
-4. For a season, review the selected files, existing subtitles and skip reasons. Choose **Never overwrite** to preserve other copies. Watch each episode in **Jobs**. Afterward open the output path SubNyx reports, especially if a numbered copy was needed.
+4. For a season, review the selected files, existing subtitles and skip reasons. Folder jobs always preserve existing files. Choose **Translate everything** to create new copies. Watch each episode in **Jobs**. Afterward open the output path SubNyx reports, especially if a numbered copy was needed.
 
 ### Choose a track and read picture subtitles
 
@@ -564,7 +569,7 @@ Set **Files at a time** to 1–4. OCR, shared translation memory and some provid
 
 ### Protect existing subtitles
 
-SubNyx normally writes a UTF-8 subtitle beside the source, using the target language in the filename. A text subtitle keeps its format. Picture subtitles and extracted mov_text use SRT. With **Never overwrite**, look for a numbered copy if the planned filename is already taken. Check the path shown for each target before opening it.
+SubNyx normally writes a UTF-8 subtitle beside the source, using the target language in the filename. A text subtitle keeps its format. Picture subtitles and extracted mov_text use SRT. For folder jobs, look for a numbered copy if the planned filename is already taken. Check the path shown for each target before opening it.
 
 ## Choose a translation service
 
@@ -602,6 +607,8 @@ For custom pricing, enter separate rates per million input and output tokens. Af
 
 | What happened | What SubNyx does | What to check next |
 | --- | --- | --- |
+| The subtitle was saved with review incomplete | SubNyx kept the valid translation and accepted edits. The optional review stopped. | Open the saved file. If the reply was lost, check provider usage before requesting another review. |
+| A finished file appears in the folder queue again | Short text can be hard to identify. Bilingual scans also need to match the original lines and cannot verify embedded tracks or image subtitles. | Check the saved file and deselect finished inputs before starting to avoid paying twice. |
 | One translation is missing | Keeps valid answers where possible and targets the missing IDs. A failed batch can be split. | Check unresolved cues and retry counts. Repeated calls can cost money. |
 | A service throttled requests | Supported routes respect retry delays and reduce concurrency. | Check quota and enabled backups before trying again. A backup can be another recipient. |
 | The connection dropped after submission | The provider may still have processed the request. | Check provider activity before resending. A missing receipt does not establish a zero charge. |
@@ -625,13 +632,17 @@ After a restart, check completed files and recovery copies first. For an interru
 
 While translation runs, open the job to preview the draft and check progress for each file. You can pause, continue or stop the job. Check which files finished before retrying just the failures.
 
+For one input, the percentage counts accepted cues across all target languages. Retries do not count twice. It stays below 100% during quality checks and saving, and reaches 100% only after every output is saved with no unresolved cues. Folder jobs show file counts instead.
+
+If the browser loses contact, choose **Reconnect** to check the same job. If the submission reply never arrived, open **Jobs** and look for the original before trying again. Dismissing the warning leaves the server job running if it already started. Sending the file again could cost you twice.
+
 Search **Jobs** by filename or filter by status. Expand a job for its files and costs. Before translating, choose CSV, JSON or HTML reports where available under **Output files**. In a project, **Compare translators → Provider benchmark matrix** shows recorded requests, tokens and costs by provider. Unknown usage can still incur charges.
 
 For a [private benchmark](docs/BENCHMARK.md) built from correction records, run `subnyx benchmark verify --data FOLDER` before comparing scores. Scoring uses cached judgments by default. A positive `--max-usd` allows paid OpenRouter requests.
 
 ## Install
 
-Choose `SubNyx-0.21.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
+Choose `SubNyx-0.22.0-Public-Source.zip` from [GitHub Releases](https://github.com/nawaf-ao/SubNyx-AI-Subtitle-Translator/releases/latest), compare its SHA-256 with `SHA256-DOWNLOADS.txt` on that page and extract it to a writable folder. Setup requires internet access for dependencies. [Upgrading? Back up first.](#upgrade-an-existing-python-installation)
 
 **Windows** · Double-click `1 - Install SubNyx.cmd`. It installs dependencies and opens the local Web GUI. Later use `2 - Open SubNyx Web GUI.cmd` or `3 - Open SubNyx CLI Menu.cmd`. See the [Windows quick start](WINDOWS_QUICK_START.md).
 
@@ -648,7 +659,7 @@ subnyx-gui
 
 For video and embedded tracks add FFmpeg and FFprobe. MKVToolNix is optional. PGS/SUP picture subtitles need Tesseract and the matching language data for local OCR to SRT. Windows full setup includes these tools and English OCR. See [native tools](docs/ADVANCED_USAGE.md#native-media-tools) and [platform limits](KNOWN_LIMITATIONS.md).
 
-For Python packaging, choose `nyx_ai_translator-0.21.0-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.21.0.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
+For Python packaging, choose `nyx_ai_translator-0.22.0-py3-none-any.whl` or the source distribution `nyx_ai_translator-0.22.0.tar.gz`. Install [the local wheel](docs/ADVANCED_USAGE.md#install-or-repair-a-local-wheel) in a virtual environment. Get the full ZIP for the Windows launchers.
 
 ### Upgrade an existing Python installation
 

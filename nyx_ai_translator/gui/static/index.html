@@ -7,8 +7,8 @@
   <title>SubNyx — AI Subtitle Translator</title>
   <link rel="icon" type="image/png" href="/static/nyx-logo.png?v=e74ba088">
   <link rel="stylesheet" href="/static/nyx.css">
-  <link rel="stylesheet" href="/static/nyx-ui.css?v=0.21.0">
-  <link rel="stylesheet" href="/static/playback-review.css?v=0.15.0">
+  <link rel="stylesheet" href="/static/nyx-ui.css?v=0.22.0">
+  <link rel="stylesheet" href="/static/playback-review.css?v=0.22.0">
 </head>
 <body data-ui-language="en">
   <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -56,6 +56,7 @@
         <button id="retryStartup" type="button">Retry</button>
       </div>
       <p id="settingsWarning" class="call-warning" role="alert" hidden></p>
+      <p id="legacyCreditNotice" class="call-warning" role="status" hidden>New translations always show SubNyx. Saved settings that hid or replaced the credit no longer apply. Add a contributor for each job under Style and wording.</p>
       <div id="workspaceView">
       <header class="topbar">
         <div><h1>Translate</h1><p class="page-lead">Translate a subtitle into another language. Timing, styling and positions stay exactly as they are.</p></div>
@@ -74,7 +75,17 @@
 
       <section id="jobPanel" class="job-panel" aria-labelledby="jobHeading" aria-live="polite" hidden>
         <div class="job-topline"><h2 id="jobHeading">Translation progress</h2><span id="jobState" class="state-badge loading">Queued</span></div>
-        <div class="progress-track" role="progressbar" aria-label="Translation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill"></span></div>
+        <div id="jobContact" class="call-warning" hidden>
+          <p id="jobContactMessage" role="alert" translate="no"></p>
+          <div class="job-controls">
+            <button id="reconnectJob" type="button" class="primary-button compact-button">Reconnect</button>
+            <button id="openJobHistory" type="button" class="secondary-button compact-button">Open Jobs</button>
+            <button id="dismissJobContact" type="button" class="ghost-button compact-button">Dismiss warning</button>
+          </div>
+        </div>
+        <div id="jobDisplay">
+        <div class="progress-track" role="progressbar" aria-labelledby="jobHeading" aria-valuemin="0" aria-valuemax="100" hidden><span id="progressFill"></span></div>
+        <p id="jobProgressText" class="job-progress-text" translate="no" hidden></p>
         <p id="jobMessage" class="job-message">Preparing translation…</p>
         <p id="jobDomainWarning" class="job-message" translate="no" hidden></p>
         <div id="jobSupportActions" class="support-actions" hidden>
@@ -104,6 +115,7 @@
         </div>
         <details id="jobEventsPanel" class="job-events"><summary>Activity log</summary><ol id="jobEvents" class="event-list"></ol></details>
         <details id="draftPreviewPanel" hidden><summary>Live draft of the latest lines</summary><p>Updates after each batch. Final checks may still change these lines. Closing this page does not stop the translation.</p><p id="draftPreviewStatus" translate="no" dir="auto"></p><div id="draftPreviewRows" translate="no" class="bulk-changes"></div></details>
+        </div>
       </section>
 
       <div class="translate-layout">
@@ -153,7 +165,7 @@
             <label class="check-line"><input id="folderRecursive" type="checkbox"><span>Include subfolders</span></label>
             <label><span>When a translation already exists</span><select id="folderExistingSubtitles"><option value="nyx-only" selected>Skip files SubNyx already translated</option><option value="any-valid">Skip files that already have any subtitle in this language</option><option value="never-skip">Translate everything</option></select><small>Existing files are never changed. A new file gets the next free name, for example .ar.2.srt.</small></label>
             <label><span>Files at a time</span><select id="episodeWorkers"><option value="1">1 · One by one</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select><small>Each file keeps its own context. Shared memory, OCR and some providers use one file at a time.</small></label>
-            <label><span>Overwrite</span><select id="folderOverwritePolicy"><option value="never">Never overwrite</option><option value="always">Overwrite files SubNyx made before</option></select></label>
+            <input type="hidden" id="folderOverwritePolicy" value="never">
             <label><span>Folder for progress files <em>optional</em></span><div class="path-control"><input id="folderRunDir" type="text" spellcheck="false" placeholder="Default: .nyx-runs inside the folder"><button class="mini-browse" type="button" data-picker-kind="run-directory" data-picker-target="folderRunDir">Browse…</button></div><small>Only progress and reports go here. Translations are saved next to each file.</small></label>
             <label><span>Continue an earlier run <em>optional</em></span><input id="folderResumeRun" type="text" spellcheck="false" placeholder="Run ID from an earlier folder job"></label>
           </div>
@@ -209,8 +221,20 @@
             <label class="check-line span-2"><input id="bilingualOutput" type="checkbox"><span>Show the original line above the translation (no extra cost)</span></label>
             <label class="check-line span-2"><input id="rtlAssAutoDirection" type="checkbox" checked><span>ASS files: let the player decide the line direction</span></label>
             <label><span>Character names</span><select id="characterNameStyle"><option value="auto">Use saved default</option><option value="off">Off</option><option value="quotes">Approved names: quotes</option><option value="parentheses">Approved names: parentheses</option><option value="model-quotes">AI: recognize names and add quotes</option><option value="model-parentheses">AI: recognize names and add parentheses</option></select><small>Approved names use your cast or glossary. AI recognizes names during translation without a cast list.</small></label>
-            <label><span>SubNyx credit line</span><select id="translatorNote"><option value="auto">Use my default</option><option value="off">Off</option><option value="on">On: first 3 seconds</option></select></label>
-            <label><span>Credit text</span><input id="translatorNoteText" type="text" spellcheck="false"></label>
+            <div class="opening-credit" role="group" aria-labelledby="creditHeading">
+              <strong id="creditHeading">SubNyx credit line</strong>
+              <small>SubNyx appears for the first three seconds. You can add a contributor below it for this job.</small>
+              <div class="credit-preview" dir="ltr" lang="en" translate="no" aria-live="polite">
+                <div>Translated by SubNyx</div>
+                <div id="contributorLine" hidden>Contributor — <bdi id="contributorName"></bdi></div>
+              </div>
+              <label class="check-line"><input id="contributorOptIn" type="checkbox" autocomplete="off" aria-controls="contributorField"><span>Add a contributor for this job</span></label>
+              <label id="contributorField" hidden>
+                <span>Contributor name</span>
+                <textarea id="translatorNoteText" rows="1" dir="auto" autocomplete="off" spellcheck="false" aria-describedby="contributorHint" disabled></textarea>
+                <small id="contributorHint">One plain-text name, up to 24 display columns and 96 UTF-8 bytes.</small>
+              </label>
+            </div>
           </div>
         </details>
 
@@ -953,8 +977,6 @@
             <fieldset><legend>Output and reports</legend>
               <label class="check-line"><input id="settingsOverwrite" type="checkbox"><span>Overwrite the normal target output by default</span></label>
               <label class="check-line"><input id="settingsRtlAssAutoDirection" data-help-key="rtlAssAutoDirection" type="checkbox" checked><span>ASS files: let the player decide the line direction</span></label>
-              <label class="check-line"><input id="settingsTranslatorNote" type="checkbox"><span>Add translator note by default</span></label>
-              <label><span>Translator note text</span><input id="settingsTranslatorNoteText" type="text" spellcheck="false"></label>
               <label class="check-line"><input id="settingsReviewCsv" type="checkbox"><span>Write cue review CSV</span></label>
               <label class="check-line"><input id="settingsReviewHtml" type="checkbox"><span>Write HTML review report when supported</span></label>
               <label class="check-line"><input id="settingsReportJson" type="checkbox"><span>Write JSON report</span></label>
@@ -1075,7 +1097,7 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/static/nyx.js?v=0.21.0" defer></script>
-  <script src="/static/playback-review.js?v=0.15.0" type="module"></script>
+  <script src="/static/nyx.js?v=0.22.0" defer></script>
+  <script src="/static/playback-review.js?v=0.22.0" type="module"></script>
 </body>
 </html>

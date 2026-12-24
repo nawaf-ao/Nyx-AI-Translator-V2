@@ -13,6 +13,7 @@ import re
 import secrets
 import stat
 import sys
+import threading
 import warnings as runtime_warnings
 
 from nyx_ai_translator.pipeline import control
@@ -35,6 +36,26 @@ def current_event() -> Path | None:
     return _events.get()
 
 
+class FolderNames:
+    """One set of case-insensitive claims for the batch, including companions.
+
+    Keep names reserved even if a file disappears. Other batches and external
+    writers are fenced separately by the exclusive filesystem operation.
+    """
+
+    def __init__(self, reserved: Iterable[Path]):
+        self._taken = {os.path.abspath(path).casefold() for path in reserved}
+        self._lock = threading.Lock()
+
+    def claim(self, path: Path) -> bool:
+        key = os.path.abspath(path).casefold()
+        with self._lock:
+            if key in self._taken:
+                return False
+            self._taken.add(key)
+            return True
+
+
 @dataclass
 class Result:
     """Private per-target or per-run evidence. Never infer a path from a log."""
@@ -44,6 +65,7 @@ class Result:
     warnings: list[str] = field(default_factory=list)
     run_id: str | None = None
     on_saved: Callable[[str, Path, str], None] | None = None
+    folder_names: FolderNames | None = None
 
     def saved(self, kind: str, path: Path, data: bytes) -> None:
         self.paths[kind] = path
@@ -359,7 +381,10 @@ def promote(stage: Stage, data: bytes, candidates: Iterable[Path], *,
             recheck: Callable[[], None] | None = None, numbered: bool = False) -> Path:
     if validate:
         validate(stage.path)
+    claims = result().folder_names if numbered and replacement is None else None
     for path in candidates:
+        if claims is not None and not claims.claim(path):
+            continue
         _hook("before_publish", path)
         if recheck:
             recheck()
@@ -418,13 +443,14 @@ def _record_srt(digest: str, kind: str, evidence: Result, progress=None) -> None
 
 
 def translated(path: Path, data: bytes, extension: str, general: dict, progress) -> None:
-    from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, PORTABLE
+    from nyx_ai_translator.subtitles.credits import export_credit, portable_label
 
     evidence = result()
     evidence.saved("failed-output" if extension.startswith(".failed.") else "translated-output", path, data)
     if extension == ".srt":
-        note = general.get("translator_note_text", DEFAULT_TRANSLATOR_NOTE).strip() if general.get("add_translator_note") else ""
-        if note not in PORTABLE:
+        _, note = export_credit(general)
+        note = note.strip()
+        if not portable_label(note):
             _record_srt(evidence.hashes["translated-output"], "custom" if note else "off", evidence, progress)
 
 
@@ -443,6 +469,10 @@ def reviewed(doc: SubtitleDocument, text: str, candidates: Iterable[Path], *,
     from nyx_ai_translator.subtitles import parse_subtitle_text
 
     from nyx_ai_translator.subtitles import credits
+
+    credit_id = credits.authored_credit_id(doc)
+    if credit_id and credit_id in expected:
+        raise ValueError("Review cannot edit the generated translator credit")
 
     reference = doc
     if doc.format == "srt":
@@ -468,7 +498,7 @@ def reviewed(doc: SubtitleDocument, text: str, candidates: Iterable[Path], *,
     verified.source_sha256 = hashlib.sha256(data).hexdigest()
     if doc.format == "srt":
         kind = credits.provenance(doc)
-        if kind and credits.srt_label(verified) not in credits.PORTABLE:
+        if kind and not credits.portable_label(credits.srt_label(verified)):
             label = credits.srt_label(doc)
             custom = kind in {"custom", "marker"} and label and label.strip() and label == credits.srt_label(verified)
             _record_srt(verified.source_sha256, "custom" if custom else "off", result())

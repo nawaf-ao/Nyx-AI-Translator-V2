@@ -28,13 +28,9 @@ def test_arabic_refinement_preserves_words_and_checks_line_breaks(options):
     assert qa.refine_arabic_media_translation(source, translated, "ar", **options) == translated
     assert qa.semantic_media_quality_issues(source, translated, **options) == []
 
-    broken = "اذهب و<ASS_BREAK_1>انتظر."
-    assert qa.semantic_media_quality_issues("Go and wait.", broken, **options) == [
-        "Arabic bound clitic stranded across subtitle line break",
-    ]
-    assert qa.refine_arabic_media_translation("Go and wait.", broken, "ar", **options) == (
-        "اذهب<ASS_BREAK_1>وانتظر."
-    )
+    ambiguous = "اذهب و<ASS_BREAK_1>انتظر."
+    assert qa.semantic_media_quality_issues("Go and wait.", ambiguous, **options) == []
+    assert qa.refine_arabic_media_translation("Go and wait.", ambiguous, "ar", **options) == ambiguous
     assert qa.semantic_media_quality_issues("Help me.", "ساعد<ASS_BREAK_1>ني.", **options) == [
         "Arabic bound suffix stranded across subtitle line break",
     ]

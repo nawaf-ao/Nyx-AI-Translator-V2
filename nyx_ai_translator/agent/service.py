@@ -29,15 +29,23 @@ from nyx_ai_translator.agent.contracts import (
     AgentRequest,
     AgentStatus,
 )
-from nyx_ai_translator.agent.exchange import AgentTranslationExchange, bounded_cue_notes
+from nyx_ai_translator.agent.exchange import (
+    AGENT_BATCH_MAX_TEXT_CHARACTERS,
+    AgentTranslationBatch,
+    AgentTranslationExchange,
+    bounded_cue_notes,
+)
 from nyx_ai_translator.agent.security import (
     AGENT_FOLDER_FILE_LIMIT,
     AGENT_PUBLIC_STRING_LIMIT,
+    AgentDialogueWithheld,
     AgentPathNotAllowedError,
     AgentPathPolicy,
     AgentUnsafePathError,
     bound_public_value,
+    check_dialogue,
     validate_artifact_kind,
+    withhold_guidance,
 )
 from nyx_ai_translator.gui.contracts import GuiJobSpec, InvalidJobOption, estimate_input_mode
 from nyx_ai_translator.gui.contracts import JobState
@@ -49,6 +57,7 @@ from nyx_ai_translator.providers.discovery import discover_models, provider_heal
 from nyx_ai_translator.providers.http import json_get
 from nyx_ai_translator.playback.discovery import discover_subtitles
 from nyx_ai_translator.playback.proxy import choose_playback_route, probe_media
+from nyx_ai_translator.media.tools import MissingFFprobe
 from nyx_ai_translator.security import collect_secret_values, redact_text, redact_value
 from nyx_ai_translator.diagnostics import (
     activate_diagnostic_context,
@@ -89,6 +98,55 @@ class AgentDispatch:
     error: AgentError | None = None
     exit_code: AgentExitCode = AgentExitCode.SUCCESS
     path_policy: AgentPathPolicy | None = None
+    pending_batch: AgentTranslationBatch | None = None
+
+
+# Older clients could have seen a redacted version of this same pending row.
+# Distinguish corrected presentations without touching the worker's replay key.
+_CORRECTED_BATCH = "-v2"
+
+
+def _exchange_id(batch: AgentTranslationBatch, policy: AgentPathPolicy, secrets: list[str]) -> str:
+    corrected = False
+    for unit_id, text in batch.units:
+        if len(text) > AGENT_BATCH_MAX_TEXT_CHARACTERS:
+            raise AgentDialogueWithheld("Batch withheld. A cue exceeds the exchange text limit.")
+        corrected |= check_dialogue(text, secrets, policy)
+        if policy.scrub_public_paths(text) != text or redact_text(unit_id, secrets) != unit_id:
+            raise AgentDialogueWithheld("Batch withheld. A cue cannot be delivered intact.")
+    return batch.batch_id + (_CORRECTED_BATCH if corrected else "")
+
+
+def _public_batch(
+    batch: AgentTranslationBatch, policy: AgentPathPolicy, cfg: dict[str, Any], warnings: list[str],
+) -> dict[str, Any]:
+    secrets = collect_secret_values(cfg, min_length=1)
+    wire_id = _exchange_id(batch, policy, secrets)
+    raw = batch.public()
+    raw["batch_id"] = wire_id
+    guidance = raw["guidance"]
+    for key, value in guidance.items():
+        if isinstance(value, str) and withhold_guidance(value, secrets, policy):
+            guidance[key] = "{}" if key == "cue_notes" else "[REDACTED]"
+    # Notes contain serialized structured metadata. Apply sensitive-key
+    # redaction to the decoded fields before bounding complete JSON entries.
+    if guidance.get("cue_notes"):
+        notes = json.loads(guidance["cue_notes"])
+        guidance["cue_notes"] = json.dumps(redact_value(notes, secrets), ensure_ascii=False, separators=(",", ":"))
+    # Very short configured strings also apply to free text, but must not
+    # rewrite generated identifiers, language codes or the response schema.
+    raw["guidance"] = redact_value(guidance, secrets)
+    public: dict[str, Any] = redact_value(policy.scrub_public_paths(raw), collect_secret_values(cfg))
+    if public["batch_id"] != wire_id or public["job_id"] != batch.job_id:
+        raise AgentDialogueWithheld("Batch withheld. Its identifiers cannot be delivered intact.")
+    for unit, (_, text) in zip(public["units"], batch.units, strict=True):
+        unit["text"] = text  # Only the individually checked dialogue gets its original wording.
+    notes_text = public["guidance"].get("cue_notes")
+    if notes_text:
+        public["guidance"]["cue_notes"] = bounded_cue_notes(notes_text, AGENT_PUBLIC_STRING_LIMIT)
+        if len(notes_text) > AGENT_PUBLIC_STRING_LIMIT:
+            warnings.append("Cue notes were limited to complete entries for this batch.")
+    return public
 
 
 def _completed(
@@ -172,6 +230,10 @@ def _classify_error(
     exc: BaseException, *, category: str | None = None, retry_after: float | None = None,
 ) -> tuple[AgentErrorCode, AgentExitCode, bool, dict[str, Any] | None]:
     message = str(exc).strip().casefold()
+    if isinstance(exc, MissingFFprobe):
+        return AgentErrorCode.MEDIA_TOOL_MISSING, AgentExitCode.READINESS, True, {
+            "type": "locate_media_tool", "tool": "ffprobe",
+        }
     if isinstance(exc, ProjectError) and message.startswith("project is busy"):
         return AgentErrorCode.INVALID_INPUT, AgentExitCode.REQUEST_OR_INPUT, True, {"type": "retry_later"}
     if message.startswith("ocr review required"):
@@ -411,13 +473,10 @@ class AgentService:
                 for artifact in dispatched.artifacts
             )
             public = redact_value(policy.scrub_public_paths(dispatched.result), secrets)
-            if request.action == AgentAction.AGENT_BATCH and public.get("batch"):
-                guidance = public["batch"]["guidance"]
-                notes = guidance.get("cue_notes")
-                if notes:
-                    guidance["cue_notes"] = bounded_cue_notes(notes, AGENT_PUBLIC_STRING_LIMIT)
-                    if len(notes) > AGENT_PUBLIC_STRING_LIMIT:
-                        dispatched.warnings.append("Cue notes were limited to complete entries for this batch.")
+            if request.action == AgentAction.AGENT_BATCH and dispatched.pending_batch is not None:
+                public["batch"] = _public_batch(
+                    dispatched.pending_batch, policy, cfg, dispatched.warnings,
+                )
             envelope = AgentEnvelope(
                 nyx_version=core.VERSION,
                 status=dispatched.status,
@@ -508,6 +567,7 @@ class AgentService:
                     status=status,
                     request_id=request_id,
                     error=error,
+                    warnings=(error.message,) if isinstance(exc, AgentDialogueWithheld) else (),
                     artifacts=tuple(artifacts),
                     usage=failed_usage,
                 ),
@@ -532,7 +592,10 @@ class AgentService:
                 usage={"provider_requests": 0},
             )
         if action == AgentAction.INSPECT:
-            _reject_unknown(payload, {"input_path", "recursive", "target_language", "existing_subtitles", "source_language", "input_encoding"}, action)
+            _reject_unknown(payload, {"input_path", "recursive", "target_language", "existing_subtitles",
+                                      "source_language", "input_encoding", "bilingual"}, action)
+            if type(payload.get("bilingual", False)) is not bool:
+                raise InvalidJobOption("bilingual must be a boolean")
             return _completed(self._inspect(payload), usage={"provider_requests": 0})
         if action in {AgentAction.REVIEW_EDIT, AgentAction.MEMORY_SUGGEST}:
             from nyx_ai_translator.reports.editing import agent_review_operation
@@ -618,7 +681,7 @@ class AgentService:
             return self._agent_batch(payload)
         if action == AgentAction.SUBMIT_AGENT_BATCH:
             return _completed(
-                self._submit_agent_batch(payload),
+                self._submit_agent_batch(payload, collect_secret_values(cfg, min_length=1)),
                 usage={"provider_requests": 0},
             )
         if action in {
@@ -942,7 +1005,7 @@ class AgentService:
         rows = ComparisonManager(store).get()
         return {"comparisons": rows[:min(limit, 50)], "truncated": len(rows) > min(limit, 50)}
 
-    def _check_exchange_owner(self, job_id: str) -> bool:
+    def _check_exchange_owner(self, job_id: str) -> tuple[bool, AgentPathPolicy]:
         """Only a single matching durable owner can authorize a restricted exchange."""
         from nyx_ai_translator.agent.jobs import default_agent_job_db
 
@@ -956,6 +1019,7 @@ class AgentService:
         restricted = self._path_policy.enabled or any("_agent_roots" in job for job, _ in owners.values())
         if len(owners) > 1 or (restricted and not owners):
             raise AgentPathNotAllowedError("No unique authorized job owns this exchange")
+        policy = self._path_policy
         for payload, run_id in owners.values():
             policy = self._path_policy.for_owner(payload)
             policy.check_job(payload, run_id=run_id)
@@ -971,7 +1035,7 @@ class AgentService:
             provider = (route or {}).get("provider", spec.provider)
             if core.normalize_provider_alias(provider) != "agent_assisted":
                 raise AgentPathNotAllowedError("Job does not own an agent exchange")
-        return database in owners
+        return database in owners, policy
 
     def _agent_batch(self, payload: dict[str, Any]) -> AgentDispatch:
         _reject_unknown(payload, {"job_id"}, AgentAction.AGENT_BATCH)
@@ -979,7 +1043,7 @@ class AgentService:
         if not isinstance(job_id, str) or not job_id.strip():
             raise ValueError("job_id is required")
         job_id = job_id.strip()
-        wake = self._check_exchange_owner(job_id)
+        wake, policy = self._check_exchange_owner(job_id)
         with self._exchange_factory() as exchange:
             batch = exchange.next_batch(job_id)
             summary = exchange.job_summary(job_id)
@@ -1028,15 +1092,16 @@ class AgentService:
                 warnings=[],
                 status=AgentStatus.RUNNING,
             )
-        return _completed(
-            {
-                "batch": batch.public(),
-                "exchange": summary,
-            },
+        return AgentDispatch(
+            result={"exchange": summary},
+            pending_batch=batch,
+            path_policy=policy,
+            warnings=[],
+            artifacts=[],
             usage={"provider_requests": 0},
         )
 
-    def _submit_agent_batch(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _submit_agent_batch(self, payload: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
         _reject_unknown(
             payload,
             {"job_id", "batch_id", "translations"},
@@ -1052,15 +1117,23 @@ class AgentService:
         if not isinstance(translations, dict):
             raise ValueError("translations must be an object")
         job_id = job_id.strip()
-        wake = self._check_exchange_owner(job_id)
+        wake, policy = self._check_exchange_owner(job_id)
+        wire_id = batch_id.strip()
+
+        def check_batch(batch: AgentTranslationBatch) -> None:
+            if _exchange_id(batch, policy, secrets) != wire_id:
+                raise ValueError("Stale agent-assisted batch. Fetch the current batch before submitting.")
+
         with self._exchange_factory() as exchange:
             result = exchange.submit(
                 job_id=job_id,
-                batch_id=batch_id,
+                batch_id=wire_id.removesuffix(_CORRECTED_BATCH),
                 translations=translations,
+                check_batch=check_batch,
             )
+        result["batch_id"] = wire_id
         worker_relaunched = False
-        if wake and self._check_exchange_owner(job_id):
+        if wake and self._check_exchange_owner(job_id)[0]:
             with self._job_manager_factory() as manager:
                 worker_relaunched = manager.wake_agent_assisted(job_id)
         result["worker_relaunched"] = worker_relaunched
@@ -1105,7 +1178,8 @@ class AgentService:
                     suffix = item.suffix.casefold()
                     ext = suffix if suffix in core.SUPPORTED_SUBTITLES else ".srt" if suffix in core.IMAGE_SUBTITLE_EXTENSIONS else None
                     decision = core.existing_subtitle_decision(
-                        item, target, ext, policy, siblings=index.files_in(item.parent))
+                        item, target, ext, policy, siblings=index.files_in(item.parent),
+                        bilingual=payload.get("bilingual", False))
                     decisions.append({"path": name, "skip": decision.skip,
                                       "existing_path": str(decision.path) if decision.path else None,
                                       "reason": decision.reason,
@@ -1308,8 +1382,12 @@ class AgentService:
                         warnings.append(
                             "An internal OCR artifact was omitted by the allowed-root policy"
                         )
-            target_warnings = _qa_warnings(trace) + evidence.warnings
-            warnings.extend(target_warnings)
+            target_warnings = list(dict.fromkeys(_qa_warnings(trace) + evidence.warnings))
+            if review_notice := (trace.get("review_incomplete") or {}).get("message"):
+                target_warnings = list(dict.fromkeys([review_notice, *target_warnings]))
+                if review_notice not in warnings:
+                    warnings.insert(0, review_notice)
+            warnings.extend(item for item in target_warnings if item not in warnings)
             if notice := trace.get("checkpoint_notice"):
                 target_warnings.insert(0, notice)
                 if notice not in warnings:

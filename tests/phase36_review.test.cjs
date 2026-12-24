@@ -101,7 +101,7 @@ test("Save All invalidates original cache and names failed tracks", async () => 
 
 function textReview(rows) {
   const context = {activeReviewId:"A",readingOptions:()=>({}), updateReadings(){}, refreshReviewContext(){}, reviewBaseline:Object.fromEntries(rows.map(r=>[r.dataset.reviewEdit,r.value])),
-    reviewSaved:{},reviewSaveGeneration:0,reviewApprovalGeneration:0,
+    reviewSaved:{},reviewSaveGeneration:0,reviewApprovalGeneration:0,glossaryDrafts:new Map(),
     document:{querySelectorAll:()=>rows,querySelector:()=>rows[0]},CSS:{escape:x=>x},
     unsavedReview:()=>false,$:()=>({}), t:x=>x,toast(){}, renderReview(){}, currentReviewEdits:()=>Object.fromEntries(rows.map(r=>[r.dataset.reviewEdit,r.value]))};
   vm.runInNewContext(gui.slice(gui.indexOf("async function saveReview("),gui.indexOf("async function loadBenchmarks(")), context);

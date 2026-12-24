@@ -149,6 +149,22 @@ def test_gate1_image_inspection_reports_recoverable_ocr_requirement(tmp_path):
     assert payload["result"]["ocr_language_source"] == "user-confirmed"
 
 
+def test_missing_media_probe_is_a_local_readiness_failure(monkeypatch, tmp_path):
+    from nyx_ai_translator.media.probe import ffprobe_subtitle_tracks
+
+    source = tmp_path / "sample.mkv"
+    source.write_bytes(b"video")
+    monkeypatch.setattr(core, "ffprobe_subtitle_tracks",
+                        lambda path: ffprobe_subtitle_tracks(path, find_executable_func=lambda _: None))
+    code, payload, _raw, _stderr = _invoke(
+        ["inspect", "--input", str(source)], service=AgentService(config_loader=_config),
+    )
+    assert code == 3
+    assert payload["error"]["code"] == "media_tool_missing"
+    assert payload["error"]["required_action"] == {"type": "locate_media_tool", "tool": "ffprobe"}
+    assert payload["error"]["recoverable"] is True
+
+
 def test_gate1_video_inspection_returns_track_identifiers(monkeypatch, tmp_path):
     source = tmp_path / "sample.mkv"
     source.write_bytes(b"video")

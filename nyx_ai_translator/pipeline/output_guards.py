@@ -22,18 +22,24 @@ PLACEHOLDER_RE = re.compile(r"<(?:TAG|ASS_BREAK|INLINE_TAG)_\d+>")
 BIDI_RE = re.compile("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 # Letters used by Persian/Urdu but not by Arabic (Arabic writes ي ك, never ی ک).
 PERSIAN_URDU_LETTERS = frozenset("پچژگکیٹڈڑںےۀ")
+# An inability to translate can itself be dialogue. Retain assistant framing
+# and refusals of assistance explicitly tied to a translation request.
 CHAT_EN_RE = re.compile(
     r"\b(?:here(?:'s| is| are) (?:the|your|my) (?:translation|translations|translated|subtitles?)|as an ai\b|"
-    r"i(?: cannot|can't|'m unable to| am unable to) (?:translate|help with|assist)|"
+    r"i(?: cannot| can['’]t|['’]m unable to| am unable to) "
+    r"(?:help with|assist)\b[^.!?;]{0,40}\btranslat|"
     r"translations? (?:below|follows?)\b|sure[,!] here (?:is|are)\b)",
     re.IGNORECASE,
 )
 CHAT_AR_RE = re.compile(
     r"(?:إليك(?:م)? (?:ال)?ترجم|ها هي (?:ال)?ترجم|فيما يلي (?:ال)?ترجم|بصفتي (?:نموذج|مساعد)|"
-    r"كنموذج (?:ذكاء|لغوي)|لا أستطيع (?:ترجمة|المساعدة)|الترجمة المطلوبة)"
+    r"كنموذج (?:ذكاء|لغوي)|لا أستطيع المساعدة[^.!؟؛]{0,40}ترجم|الترجمة المطلوبة)"
 )
+# Transport and envelope errors are handled before this point. An error
+# label alone could be a sign or speech. Require a code or service diagnostic.
 ERROR_RE = re.compile(
-    r"(?:^\s*(?:error|exception|traceback)\b|\b[45]\d\d\b[^\n]{0,30}\b(?:gateway|time-?out|error|unavailable|"
+    r"(?:^traceback \(most recent call last\):|^(?:error|exception|traceback)\b\W*[45]\d\d\b|"
+    r"\b[45]\d\d\b[^\n]{0,30}\b(?:gateway|time-?out|error|unavailable|"
     r"too many requests|bad request)\b|\b(?:rate limit(?:ed)?|internal server error|service unavailable)\b)",
     re.IGNORECASE,
 )

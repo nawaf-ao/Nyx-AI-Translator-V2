@@ -32,6 +32,6 @@
     }
   },
   "if": {"properties": {"action": {"enum": ["estimate", "translate", "start"]}}},
-  "then": {"properties": {"payload": {"maxProperties": 82}}},
+  "then": {"properties": {"payload": {"maxProperties": 83}}},
   "else": {"properties": {"payload": {"maxProperties": 80}}}
 }

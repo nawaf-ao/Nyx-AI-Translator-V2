@@ -362,9 +362,8 @@ def diagnostic_paths(log_dir: Path) -> DiagnosticPaths:
 class SharedRotatingFileHandler(RotatingFileHandler):
     """Release Windows handles between events so another Nyx process can rotate.
 
-    Rotation is best effort under simultaneous writers: a sharing violation
-    defers it until a later event, rather than losing the current event or
-    contaminating a machine-readable CLI's stderr with a logging traceback.
+    Rotation is best effort under simultaneous writers. When rotation or
+    ownership checks must wait, count omitted events for a later notice.
     """
 
     _created: os.stat_result | None = None
@@ -474,7 +473,7 @@ class SharedRotatingFileHandler(RotatingFileHandler):
                 except (Busy, FileExistsError):
                     # Only fall back on acquisition. A later receipt error must not replay a line.
                     self.rotation_deferred = True
-                    logging.FileHandler.emit(self, record)
+                    self._emit_busy(record, base)
                     return
                 self._emit_locked(record, base, book)
         except Exception:
@@ -482,6 +481,55 @@ class SharedRotatingFileHandler(RotatingFileHandler):
             self.handleError(record)
         finally:
             self.close()
+
+    def _write_line(self, record: logging.LogRecord) -> int:
+        # StreamHandler.emit swallows write and flush errors. Here we need
+        # positive confirmation before advancing a witness or clearing a count.
+        stream = self.stream
+        if stream is None:
+            raise OSError("Diagnostic stream is closed")
+        line = self.format(record) + self.terminator
+        size = len(line.replace("\n", os.linesep).encode(stream.encoding, stream.errors or "strict"))
+        if stream.write(line) != len(line):
+            raise OSError("Incomplete diagnostic write")
+        self.flush()
+        return size
+
+    def _report_missed(self) -> int:
+        if not self._missed:
+            return 0
+        notice = logging.LogRecord("nyx", logging.WARNING, "", 0,
+                                   "Diagnostic rotation delayed. Omitted events: %d.", (self._missed,), None)
+        try:
+            size = self._write_line(notice)
+        except Exception:
+            self.handleError(notice)
+            return 0
+        self._missed = 0
+        return size
+
+    def _emit_busy(self, record: logging.LogRecord, base: Path) -> None:
+        if self.stream is None:
+            self.stream = self._open()
+        before = os.fstat(self.stream.fileno())
+        if ((self.maxBytes and before.st_size >= self.maxBytes) or self._created is None
+                or log_rotations.entry(0, before) != log_rotations.entry(0, self._created)):
+            self._missed += 1
+            return
+        appended = self._report_missed() + self._write_line(record)
+        try:
+            written = os.fstat(self.stream.fileno())
+            self.close()
+            # We cannot update the shared receipt here. Carry the local
+            # witness only through our own bytes, never a competing append.
+            if written.st_size == before.st_size + appended:
+                self._remember_append(base, before, written, {})
+            else:
+                self._created = None
+        except (OSError, ValueError):
+            # The record was flushed. A failed identity check is not an omission.
+            self._created = None
+            self.handleError(record)
 
     def _emit_locked(self, record: logging.LogRecord, base: Path, book: log_rotations.Book) -> None:
         if self.shouldRollover(record):
@@ -496,11 +544,7 @@ class SharedRotatingFileHandler(RotatingFileHandler):
         if self.stream is None:
             self.stream = self._open()
         before = os.fstat(self.stream.fileno())
-        if self._missed:
-            notice = logging.LogRecord("nyx", logging.WARNING, "", 0,
-                                       "Diagnostic rotation delayed. Omitted events: %d.", (self._missed,), None)
-            logging.FileHandler.emit(self, notice)
-            self._missed = 0
+        self._report_missed()
         logging.FileHandler.emit(self, record)
         written = os.fstat(self.stream.fileno())
         self.close()

@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
-from nyx_ai_translator.media.tools import find_executable, run_command
+from nyx_ai_translator.media.tools import MissingFFprobe, find_executable, run_command
 from nyx_ai_translator.languages import normalize_language
 from nyx_ai_translator.models import IMAGE_CODECS, TEXT_CODECS, SourceTrackMismatch, SubtitleTrack, TrackScore, TrackSelection
 from nyx_ai_translator.subtitles import parse_subtitle_text
@@ -85,7 +85,7 @@ def ffprobe_subtitle_tracks(
     )
     ffprobe = find_executable_func("ffprobe")
     if not ffprobe:
-        exc = RuntimeError("ffprobe not found")
+        exc: RuntimeError = MissingFFprobe("ffprobe not found")
         record_exception(
             "media", "media.probe.failed", exc,
             stage="media-probe", tool="ffprobe", component_ready=False,
@@ -159,25 +159,48 @@ def usable(track: SubtitleTrack) -> bool:
     return track.kind == "text" or (track.kind == "image" and codec_to_ext(track.codec) == ".sup")
 
 
+# Container tags only. Keep the caller's source, raw stream tags and output
+# language unchanged for provider dispatch, filenames and resume identities.
+_TRACK_CODES = {
+    "hun": "hu", "bul": "bg", "nor": "no", "nob": "nb", "nno": "nn",
+    "may": "ms", "msa": "ms", "ben": "bn", "urd": "ur", "tam": "ta", "cat": "ca",
+    "slo": "sk", "slk": "sk", "srp": "sr", "hrv": "hr", "swa": "sw", "slv": "sl",
+}
+_NORWEGIAN_ALTERNATIVES = {"no": {"nb", "nn"}, "nb": {"no"}, "nn": {"no"}}
+
+
+def _track_language(value: str) -> str:
+    base = normalize_language(normalize_language(value).split("-", 1)[0])
+    return _TRACK_CODES.get(base, base)
+
+
+def matching_source_tracks(tracks: list[SubtitleTrack], source: str) -> list[SubtitleTrack]:
+    """Prefer an exact tag before compatible Norwegian metadata, keeping ordinal order."""
+    code = _track_language(source)
+    if code == "auto":
+        return tracks
+    exact, compatible = [], []
+    alternatives = _NORWEGIAN_ALTERNATIVES.get(code, set())
+    for track in tracks:
+        language = _track_language(getattr(track, "language", ""))
+        if language == code:
+            exact.append(track)
+        elif language in alternatives:
+            compatible.append(track)
+    return exact or compatible
+
+
 def source_matches(track: SubtitleTrack, source: str) -> bool:
-    code = normalize_language(source).split("-", 1)[0]
-    return code == "auto" or normalize_language(track.language).split("-", 1)[0] in {code, "auto"}
+    return (_track_language(source) == "auto" or _track_language(track.language) == "auto"
+            or bool(matching_source_tracks([track], source)))
 
 
 def source_tracks(tracks: list[SubtitleTrack], source: str) -> list[SubtitleTrack]:
     """Restrict Auto before scoring or extracting samples. Keep original ordinals."""
+    matches = matching_source_tracks(tracks, source) or [t for t in tracks if _track_language(t.language) == "auto"]
+    if matches or _track_language(source) == "auto":
+        return matches
     code = normalize_language(source).split("-", 1)[0]
-    if code == "auto":
-        return tracks
-    matches, untagged = [], []
-    for track in tracks:
-        language = normalize_language(track.language).split("-", 1)[0]
-        if language == code:
-            matches.append(track)
-        elif language == "auto":
-            untagged.append(track)
-    if matches or untagged:
-        return matches or untagged
     available = ", ".join(f"{t.subtitle_ordinal}={t.language[:16]}" for t in tracks[:12])
     raise SourceTrackMismatch(
         f"source-track-mismatch: no {code[:24]} track. Available: {available}. "
@@ -237,7 +260,10 @@ def normalize_language_preferences(languages: list[str] | tuple[str, ...] | None
         if not value:
             continue
         base = value.split("-", 1)[0]
-        normalized.add(aliases.get(value, aliases.get(base, value)))
+        if base in _TRACK_CODES or base in _TRACK_CODES.values() or value == "norwegian":
+            normalized.add(_track_language(value))
+        else:
+            normalized.add(aliases.get(value, aliases.get(base, value)))
     return normalized
 
 def score_subtitle_track(track: SubtitleTrack, preferred_languages: list[str] | tuple[str, ...] | None = None, mode: str = "dialogue") -> TrackScore:
@@ -251,6 +277,10 @@ def score_subtitle_track(track: SubtitleTrack, preferred_languages: list[str] | 
         points = 100 if lang != "und" else 15
         score += points
         reasons.append(f"+{points} unlabelled" if lang == "und" else f"+{points} preferred language {track.language}")
+    elif preferred.intersection(_NORWEGIAN_ALTERNATIVES.get(lang, set())):
+        # A metadata preference is a ranking hint, not an explicit source filter.
+        score += 60
+        reasons.append(f"+60 compatible language {track.language}")
     elif lang not in {"", "und"}:
         score -= 20
         reasons.append(f"-20 non-preferred language {track.language}")

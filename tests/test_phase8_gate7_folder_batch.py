@@ -223,7 +223,9 @@ def test_gate7_shell_exposes_folder_discovery_filters_and_selected_retry():
         text = client.get("/").text
     assert "Files in this folder" in text
     assert "Include subfolders" in text
-    assert "Overwrite files SubNyx made before" in text
+    assert "Overwrite files SubNyx made before" not in text
+    assert '<input type="hidden" id="folderOverwritePolicy" value="never">' in text
+    assert "Existing files are never changed" in text
     script = (Path(__file__).parents[1] / "nyx_ai_translator" / "gui" / "static" / "nyx.js").read_text(encoding="utf-8")
     assert "/api/folders/discover" in script
     assert "Retry selected failures" in script

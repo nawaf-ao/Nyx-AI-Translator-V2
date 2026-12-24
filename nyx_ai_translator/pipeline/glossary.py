@@ -235,9 +235,14 @@ def skipped_notice(count):
 
 def job_candidates(candidates, context, source, target):
     """Label new local artifacts without changing checkpoint proposal metadata."""
-    known = {row.get("source_term") for row in candidates}
+    # A repeated source with no rendering is separate from a proposed spelling.
+    known = {(row.get("source_term"), row.get("suggested_target")) for row in candidates}
     if context:
-        candidates.extend(dict(row) for row in context.proposed_terms if row["source_term"] not in known)
+        for proposal in context.proposed_terms:
+            key = (proposal["source_term"], proposal.get("suggested_target"))
+            if key not in known:
+                candidates.append(dict(proposal))
+                known.add(key)
     for row in candidates:
         row["target_language"] = normalize_language(target)
         if source and source != "auto":

@@ -30,8 +30,8 @@ def test_playback_workspace_is_complete_and_has_no_inline_script() -> None:
         "estimateEmbeddedButton", "reviewTranslationArtifact",
     }
     assert required <= {str(element.get("id")) for element in soup.select("[id]")}
-    assert soup.select_one('script[src="/static/playback-review.js?v=0.15.0"][type="module"]')
-    assert soup.select_one('link[href="/static/playback-review.css?v=0.15.0"]')
+    assert soup.select_one('script[src="/static/playback-review.js?v=0.22.0"][type="module"]')
+    assert soup.select_one('link[href="/static/playback-review.css?v=0.22.0"]')
     assert not soup.select("[onclick], [onchange], [onsubmit], [oninput]")
     ids = [str(element.get("id")) for element in soup.select("[id]")]
     assert len(ids) == len(set(ids))

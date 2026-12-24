@@ -14,7 +14,7 @@ from nyx_ai_translator.pipeline.readability import RTL_LANGUAGES
 from nyx_ai_translator.pipeline.sentence_style import _NON_DIALOGUE
 from nyx_ai_translator.pipeline.style_profile import presentation_kind
 from .ass import (
-    ASS_CONTROL_RE, ASS_TAG_RE, INLINE_TAG_RE, protect_ass_tags,
+    ASS_CONTROL_RE, ASS_TAG_RE, INLINE_TAG_RE, markup_view, protect_ass_tags,
     protect_inline_tags_and_linebreaks, strip_bidi_presentation_controls,
 )
 from .integrity import payload
@@ -67,15 +67,22 @@ _STATIC = re.compile(
 _HTML = re.compile(r"<(/?)([ibus]|strike|font|v|lang|ruby|rt|c)([. \t][^<>]*)?>", re.I)
 
 
-def _clean(text: str, remove_all: bool, ass: bool) -> str:
+def _clean(text: str, remove_all: bool, fmt: str) -> str:
     """Pair HTML spans and trace ASS switches independently, including leading ones."""
-    parts = _MARKUP.split(text)
+    view = text if fmt == "vtt" else markup_view(text)
+    parts = _MARKUP.split(view)
     visible = [unescape(strip_bidi_presentation_controls(s)) for s in parts[::2]]
-    if ass:
+    if fmt == "ass":
         visible = [ASS_CONTROL_RE.sub(" ", s) for s in visible]
     plain = "".join(visible)
     if not plain.strip() or any(re.search(r"[{}]|</?[a-z]", s, re.I) for s in parts[::2]):
         return text
+    if view != text:
+        # The scan ignores literal brackets, but edits always use original bytes.
+        offset = 0
+        for index, part in enumerate(parts):
+            parts[index] = text[offset:offset + len(part)]
+            offset += len(part)
 
     stack: list[tuple[str, int]] = []
     active: dict[str, list[tuple[int, int]]] = {}
@@ -158,7 +165,7 @@ def prepare_document(doc: SubtitleDocument, target: str, mode: str) -> SubtitleD
         if not ("<" in unit.original_text or "{\\" in unit.original_text) or not _dialogue(unit):
             continue
         source = payload(result, unit)
-        cleaned = _clean(source, remove_all, result.format == "ass")
+        cleaned = _clean(source, remove_all, result.format)
         if cleaned == source:
             continue
         if unit.line_index is not None:
@@ -179,7 +186,7 @@ def prepare_document(doc: SubtitleDocument, target: str, mode: str) -> SubtitleD
                     and end < len(result.original_lines) and parse_srt_timestamp(result.original_lines[end])):
                 continue
             cleaned = cleaned.strip()
-            protected, tags = protect_inline_tags_and_linebreaks(cleaned)
+            protected, tags = protect_inline_tags_and_linebreaks(cleaned, srt=result.format == "srt")
             result.original_lines[start:end] = lines
         else:
             continue

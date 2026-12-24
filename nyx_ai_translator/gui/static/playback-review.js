@@ -368,14 +368,17 @@ async function resumeCueFollow() {
   await updateActiveCue(true);
 }
 
-// Unique, readable labels for every track (duplicates get the track title or stream number).
+// Both pickers use the full session order, even when one omits the active track.
 function trackLabels(tracks) {
   const base = tracks.map((track) => trackLabel(track));
   const counts = new Map();
   base.forEach((label) => counts.set(label, (counts.get(label) || 0) + 1));
-  return tracks.map((track, index) => counts.get(base[index]) > 1
-    ? `${base[index]} · ${track.title || track.filename || `${tr("track")} ${track.source_id.replace(/\D+/g, "")}`}`
-    : base[index]);
+  const labels = tracks.map((track, index) => counts.get(base[index]) > 1 && track.title
+    ? `${base[index]} · ${track.title}` : base[index]);
+  counts.clear();
+  labels.forEach((label) => counts.set(label, (counts.get(label) || 0) + 1));
+  return labels.map((label, index) => counts.get(label) > 1
+    ? `${base[index]} · ${tr("track")} ${index + 1}` : label);
 }
 
 function trackOptionLabel(track, label) {

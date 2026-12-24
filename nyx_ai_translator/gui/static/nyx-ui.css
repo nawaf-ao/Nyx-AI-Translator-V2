@@ -278,6 +278,13 @@ button:disabled { opacity: .5; cursor: not-allowed; filter: none; }
 }
 .adv-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); padding: var(--s4) var(--s4) var(--s5); border-top: 1px solid var(--nyx-line-soft); align-items: start; }
 .adv-subhead { margin: var(--s2) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--nyx-muted); }
+.opening-credit { display: grid; min-width: 0; gap: var(--s2); }
+.credit-preview {
+  padding: var(--s3); background: var(--nyx-void); border-radius: var(--radius-sm);
+  text-align: center; overflow-wrap: anywhere; color: var(--nyx-text);
+}
+#contributorLine { font-size: var(--fs-sm); color: var(--ui-body); }
+#translatorNoteText { min-height: var(--control-h); resize: vertical; }
 .readability-custom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
 
 .summary-card { display: grid; gap: var(--s4); }
@@ -314,10 +321,20 @@ button:disabled { opacity: .5; cursor: not-allowed; filter: none; }
 
 /* ---------- job panel ---------- */
 .job-panel { margin: 0 0 var(--s4); display: grid; gap: var(--s3); }
-.job-topline { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+#jobDisplay { display: contents; }
+#jobContact { margin: 0; overflow-wrap: anywhere; }
+#jobContactMessage { margin: 0 0 var(--s2); }
+#jobContact button { white-space: normal; height: auto; max-width: 100%; }
+.job-topline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); }
 .job-topline h2 { margin: 0; font-size: var(--fs-lg); }
-.progress-track { height: 8px; border-radius: 99px; background: var(--nyx-line-soft); overflow: hidden; }
-.progress-track span { display: block; height: 100%; border-radius: 99px; background: var(--nyx-blue); }
+.job-topline .state-badge, .jobs-table .state-badge {
+  height: auto; min-height: 24px; max-width: 100%; padding-block: 2px;
+  white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.job-progress-text { display: block; margin: 0; overflow-wrap: anywhere; color: var(--ui-body); font-variant-numeric: tabular-nums; }
+.jobs-table .job-progress-text { max-width: 16rem; margin-top: var(--s1); white-space: normal; color: var(--nyx-muted); font-size: var(--fs-xs); }
+.progress-track { height: 8px; margin: 0; border-radius: 99px; background: var(--nyx-line-soft); overflow: hidden; }
+.progress-track span { display: block; height: 100%; border-radius: 99px; background: var(--nyx-blue); transition: none; }
 .job-message { margin: 0; color: var(--ui-body); }
 .job-controls, .artifact-row, .support-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .artifact-row code { flex-basis: 100%; color: var(--nyx-muted); overflow-wrap: anywhere; }

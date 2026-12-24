@@ -163,6 +163,8 @@ def test_static_and_literal_arabic_coverage():
         parser.labels.update(re.findall(r'\b(?:t|tr|msg)\("([^"\\]+)"(?=[,)])', (STATIC / script).read_text("utf8")))
     # Product/command names, technical identifiers and literal examples.
     parser.labels -= {
+        # Exact output preview. These two strings stay in English for every UI language.
+        "Contributor —", "Translated by SubNyx",
         "Big5", "EUC-KR", "GBK", "Shift-JIS", "Windows-1251", "Windows-1253", "Windows-1255",
         "SubNyx — AI Subtitle Translator", "ar", "ar / en-US", "ar, fr", "en", "en, ar", "episode-01.en.srt",
         "docs/AGENT_INTEGRATION.md", "install-windows-full.ps1", "uninstall-windows-full.ps1",

@@ -39,8 +39,9 @@ def default_agent_job_db() -> Path:
 def _fingerprint(spec: GuiJobSpec, parent: str | None = None) -> str:
     if spec.rtl_inline_style_cleanup == "keep":
         spec = replace(spec, rtl_inline_style_cleanup="off")
+    payload = spec.durable_dict()
     encoded = json.dumps(
-        {"retry_of": parent, "spec": spec.as_dict()} if parent else spec.as_dict(),
+        {"retry_of": parent, "spec": payload} if parent else payload,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),

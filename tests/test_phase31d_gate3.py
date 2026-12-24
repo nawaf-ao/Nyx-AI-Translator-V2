@@ -339,7 +339,8 @@ with AgentJobManager(db_path=root/"jobs.db", agent_exchange_db_path=root/"exchan
         with manager._db as db:
             db.execute("UPDATE gui_jobs SET state='waiting-agent' WHERE id=?", (name,))
 """
-    payload = spec(src).as_dict()
+    payload = spec(src).durable_dict()
+    assert "contributor_opt_in" not in payload
     # The old client omitted this option. Its stored job materialized off,
     # and replay must find that reservation even after the default changed.
     payload.pop("rtl_inline_style_cleanup")

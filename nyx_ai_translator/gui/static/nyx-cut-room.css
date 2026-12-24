@@ -1129,4 +1129,27 @@ dialog::backdrop {
 .review-corrections .approval-item strong { font-size: 14px; }
 .review-corrections .approval-item small { font-size: 12px; color: var(--cue-secondary); overflow-wrap: anywhere; }
 .review-corrections .approval-item button { min-height: var(--control-height); font-size: 12px; background: var(--cut-raised); color: var(--cue-primary); }
+#reviewGlossary, #reviewGlossary fieldset, .glossary-entry, .glossary-entry label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: 8px;
+}
+#reviewGlossary fieldset { border: 0; padding: 0; margin: 0; }
+#reviewGlossary { color: var(--cue-secondary); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+#reviewGlossary p { margin: 0; }
+#reviewGlossary button { white-space: normal; min-width: 0; min-height: 40px; }
+#reviewGlossary [data-glossary-file] { display: block; text-align: start; padding-block: 8px; }
+#reviewGlossary [aria-current="true"] { opacity: 1; border-color: var(--nyx-teal); }
+#reviewGlossary [data-glossary-notice] { color: var(--nyx-warning); }
+.glossary-entry { padding: 12px; border: 1px solid var(--nyx-line); border-radius: 7px; background: var(--cut-reel); }
+.glossary-entry input { min-width: 0; width: 100%; }
+.glossary-heading, .glossary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.glossary-heading { justify-content: space-between; }
+.glossary-heading strong { color: var(--cue-primary); font-size: 15px; }
+.glossary-actions button { flex: 1 1 auto; }
+.glossary-languages { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 120px),1fr)); gap: 8px; }
+.glossary-languages label { align-content: space-between; }
+.glossary-example { padding-inline-start: 10px; border-inline-start: 2px solid var(--nyx-line); }
+.glossary-example p { white-space: pre-wrap; color: var(--cue-primary); }
 @media (max-width: 600px) { .review-corrections input, .review-corrections select { min-height: 44px; } }

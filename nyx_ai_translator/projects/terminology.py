@@ -21,10 +21,11 @@ from xml.etree.ElementTree import ParseError
 from defusedxml import ElementTree as SafeElementTree  # type: ignore[import-untyped]
 from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped]
 
-from nyx_ai_translator.languages import normalize_language
+from nyx_ai_translator.languages import LANG_CODE_RE, normalize_language
 from nyx_ai_translator.pipeline.glossary import approved_forms, validate_scope
 from nyx_ai_translator.pipeline.memory import TranslationMemory, matching_memory, normalize_memory_text, storage_key
 
+from .contracts import ProjectDefaults
 from .store import ProjectError, ProjectStore
 
 
@@ -114,6 +115,34 @@ class GlossaryEntry:
             created_at=str(value.get("created_at") or timestamp),
             updated_at=str(value.get("updated_at") or timestamp),
         )
+
+
+def _import_language(value: Any, default: str, *, source: bool) -> str:
+    # DictReader represents omitted trailing fields as None, as does JSON null.
+    if value is None:
+        value = ""
+    if isinstance(value, str):
+        raw = value.strip() or default
+        if isinstance(raw, str) and raw.strip():
+            code = normalize_language(raw)
+            if (source and code == "auto") or (LANG_CODE_RE.fullmatch(code) and not code.startswith("und-")):
+                return code
+    if source:
+        raise ProjectError("Set source_language to a language code or auto.")
+    raise ProjectError("Set target_language to a language code such as fr.")
+
+
+def _import_memory_row(row: Mapping[str, Any], defaults: ProjectDefaults, path: Path) -> dict[str, Any]:
+    targets = defaults.target_languages
+    return _memory_row({
+        **row,
+        "source_language": _import_language(row.get("source_language", ""), defaults.source_language, source=True),
+        "target_language": _import_language(row.get("target_language", ""),
+                                            targets[0] if len(targets) == 1 else "", source=False),
+        "source_text": row.get("source_text", row.get("source_term")),
+        "target_text": row.get("target_text", row.get("target_term")),
+        "source": row.get("source") or f"import:{path.name}",
+    })
 
 
 def _memory_row(value: Mapping[str, Any]) -> dict[str, Any]:
@@ -419,7 +448,29 @@ class TerminologyManager:
             raise ProjectError("terminology import exceeds the 5 MB safety limit")
         return path.read_text(encoding="utf-8-sig")
 
+    def _has_other_pairs(self, rows: list[dict[str, Any]]) -> bool:
+        # Compare stored codes verbatim, just like matching_memory. Normalizing
+        # a legacy alias here would hide a separate entry under Skip or Replace.
+        if not self.store.memory_path.is_file():
+            return False
+        pairs: dict[tuple[str, str], set[tuple[str, str]]] = {}
+        for row in rows:
+            source, target, text, context = _identity(row)
+            pairs.setdefault((text, context), set()).add((source, target))
+        with TranslationMemory(self.store.memory_path, read_only=True) as memory:
+            db = memory.connection
+            if not db.execute("PRAGMA table_info(translations)").fetchone():
+                return False
+            for old in db.execute("SELECT source_language,target_language,source_text,context_hash FROM translations"):
+                source, target, text, context = _identity(old)
+                incoming = pairs.get((text, context))
+                if incoming and incoming != {(source, target)}:
+                    return True
+        return False
+
     def preview_import(self, path: Path, kind: str) -> dict[str, Any]:
+        if kind not in {"memory", "glossary"}:
+            raise ProjectError("terminology kind must be glossary or memory")
         text = self._read_import(path)
         suffix = path.suffix.casefold()
         if suffix == ".json":
@@ -467,7 +518,8 @@ class TerminologyManager:
             raise ProjectError("invalid or oversized terminology import")
         normalized = []
         errors = []
-        default_target = self._default_target() if kind == "glossary" else ""
+        project = self.store.load()
+        default_target = project.defaults.target_languages[0] if kind == "glossary" else ""
         # Old CSV transfers sometimes supplied only the target. Preserve a unique
         # existing pair on replacement instead of broadening it to all sources.
         previous: dict[tuple, set[str]] = {}
@@ -501,12 +553,7 @@ class TerminologyManager:
                         item = replace(item, source_language=next(iter(languages)))
                     entry = item.as_dict()
                 else:
-                    entry = _memory_row({
-                        **row,
-                        "source_text": row.get("source_text", row.get("source_term")),
-                        "target_text": row.get("target_text", row.get("target_term")),
-                        "source": row.get("source") or f"import:{path.name}",
-                    })
+                    entry = _import_memory_row(row, project.defaults, path)
                 source = entry["source_term"] if kind == "glossary" else entry["source_text"]
                 target = entry["target_term"] if kind == "glossary" else entry["target_text"]
                 if not source or not target:
@@ -514,10 +561,15 @@ class TerminologyManager:
                 normalized.append(entry)
             except (TypeError, ValueError, OverflowError) as exc:
                 errors.append({"row": index, "error": str(exc)})
+        ready = bool(normalized) and not errors
         return {
             "kind": kind, "format": suffix.lstrip("."), "path": str(path.resolve()),
             "rows": normalized, "errors": errors,
-            "ready": bool(normalized) and not errors,
+            "ready": ready, "project_name": project.name, "project_id": project.project_id,
+            "source_language": project.defaults.source_language, "target_languages": project.defaults.target_languages,
+            "language_pairs": list(dict.fromkeys((r["source_language"], r["target_language"]) for r in normalized))
+            if kind == "memory" else [],
+            "other_pairs": kind == "memory" and ready and self._has_other_pairs(normalized),
         }
 
     def apply_import(self, preview: Mapping[str, Any], conflict: str = "skip") -> dict[str, int]:

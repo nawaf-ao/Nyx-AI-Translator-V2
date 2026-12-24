@@ -17,13 +17,13 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, MutableSequence, Sequence
 
 from nyx_ai_translator import core
-from nyx_ai_translator.subtitles.credits import DEFAULT_TRANSLATOR_NOTE, saved_credit_text
 from nyx_ai_translator.storage import leases, publication, recovery
 from nyx_ai_translator.agent.exchange import AgentExchangePending, AgentTranslationExchange
 from nyx_ai_translator.agent.security import AgentPathPolicy, current_policy, validate_artifact_kind
@@ -34,6 +34,7 @@ from nyx_ai_translator.providers.routing import authorized_route, normalize_prov
 from nyx_ai_translator.providers.capabilities import provider_capabilities
 from nyx_ai_translator.pipeline import checkpoint, control, execution
 from nyx_ai_translator.pipeline.profiles import resolve_target_profile
+from nyx_ai_translator.pipeline.work_progress import WorkProgress
 from nyx_ai_translator.projects import ProjectError, ProjectStore
 from nyx_ai_translator.reports.editing import publish_estimate_report
 from nyx_ai_translator.gui.providers import ROUTES_BY_VALUE
@@ -46,12 +47,12 @@ from nyx_ai_translator.diagnostics import (
 
 
 IMAGE_SUBTITLE_EXTENSIONS = frozenset({".sup"})
-_PROGRESS_RE = re.compile(r"(?:chunk|batch)\s+(\d+)\s*/\s*(\d+)", re.IGNORECASE)
 GUI_DB_SCHEMA_VERSION = 5
 DEFAULT_HISTORY_PAGE_SIZE = 25
 MAX_HISTORY_PAGE_SIZE = 100
 DEFAULT_MAX_TERMINAL_JOBS = 2000
 _RECOVERY_ID = re.compile(r"[a-f0-9]{32}")
+_INCOMPLETE_REVIEW = "Subtitle saved — review incomplete. "
 _UNVERIFIED_RUN = "Cannot verify the original folder run. Check prior outputs and submit a new job."
 _RETRY_OTHER_FILES = (
     "Nothing in the last selection needs retrying. Open Details → Per-file results, "
@@ -166,6 +167,31 @@ class JobRecord:
     _executing: bool = field(default=False, repr=False, compare=False)
     _resume: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
+    def cue_progress(self, active: WorkProgress | None = None) -> None:
+        """Combine the current plan with already verified, saved targets only."""
+        finished = self._resume.get("targets", {})
+        counts = [entry.get("work") for entry in finished.values()]
+        if active:
+            counts.append(asdict(active))
+        # A legacy receipt proves the saved output, not how many cues were accepted.
+        if not counts or any(
+            not isinstance(row, dict)
+            or any(type(row.get(key)) is not int or not 0 <= row[key] <= row["planned"]
+                   for key in ("planned", "accepted", "kept"))
+            for row in counts
+        ):
+            self.progress_current = self.progress_total = None
+            self._resume.pop("cue_progress", None)
+            return
+        # Targets share one input and track. Refuse a percentage on inconsistent plans.
+        plans = {row["planned"] for row in counts}
+        self.progress_total = len(self.spec.target_languages) * counts[0]["planned"] if len(plans) == 1 else None
+        self.progress_current = sum(row["accepted"] for row in counts)
+        self._resume["cue_progress"] = {
+            "kept": sum(row["kept"] for row in counts),
+            "stage": active.stage if active else "translating",
+        }
+
     def remember(self, kind: str, path: Path, digest: str, *, run: str | None = None) -> None:
         self._resume.setdefault("files", {})[kind] = {
             "path": str(path.absolute()), "sha256": digest, "job": self.id, "run": run,
@@ -223,8 +249,37 @@ class JobRecord:
             return str(self._route["provider"])
         return self.spec.provider
 
+    def _saved_all(self) -> bool:
+        """Use publication receipts, never a message or a finished loop."""
+        if (self.state not in {JobState.COMPLETED, JobState.COMPLETED_WITH_WARNINGS}
+                or self.error or self._resume.get("publication_failure") or not self.output_path):
+            return False
+        targets = self._resume.get("targets") or {}
+        return bool(targets) and set(targets) == set(self.spec.target_languages) and all(
+            row.get("output") and re.fullmatch("[0-9a-f]{64}", str(row.get("sha256")))
+            for row in targets.values()
+        )
+
+    def _file_counts(self) -> dict[str, int | None]:
+        if self.spec.input_mode != "folder" or self.spec.estimate_only:
+            return {}
+        done = self.state in {JobState.COMPLETED, JobState.COMPLETED_WITH_WARNINGS, JobState.FAILED}
+        if self.batch_results:
+            saved = sum(1 for row in self.batch_results if row.get("output_path")
+                        and row.get("status") in {"completed", "completed-with-warnings"})
+            skipped = sum(row.get("status") in {"skipped-existing", "not-queued"} for row in self.batch_results)
+            total = len(self.batch_results) if done else None
+        else:
+            saved, skipped, total = self._resume.get("folder_counts", (None, None, None))
+        return {"progress_files_saved": saved, "progress_files_skipped": skipped, "progress_files_total": total}
+
     def public(self) -> dict[str, Any]:
         failure = self._resume.get("publication_failure") if self.state == JobState.FAILED else None
+        cues = self._resume.get("cue_progress")
+        if (not isinstance(cues, dict) or cues.get("stage") not in ("translating", "qa", "saving")
+                or type(cues.get("kept")) is not int or cues["kept"] < 0
+                or self.spec.estimate_only or self.spec.input_mode == "folder"):
+            cues = {}
         return {
             "id": self.id,
             **({"domain_pack_warning": core.LEGACY_PACK_NOTICE} if self.spec.domain_pack == "fantasy-rpg" else {}),
@@ -252,6 +307,11 @@ class JobRecord:
             "message": self.message,
             "progress_current": self.progress_current,
             "progress_total": self.progress_total,
+            "progress_unit": "cues" if cues else None,
+            "progress_stage": cues.get("stage"),
+            "progress_kept": cues.get("kept"),
+            "progress_saved": bool(cues) and self._saved_all(),
+            **self._file_counts(),
             "output_path": str(self.output_path) if self.output_path else None,
             "report_path": str(self.report_path) if self.report_path else None,
             "error": self.error,
@@ -303,6 +363,16 @@ def _manifest_results(manifest: Path, run_id: str, folder: Path) -> list[dict[st
             "ORDER BY a.id DESC LIMIT 1) AS digest FROM jobs j WHERE run_id=? ORDER BY input_path",
             (run_id,),
         ).fetchall()
+        # The manifest keeps successful warnings in the latest attempt trace, not error_message.
+        review_messages: dict[int, str] = {}
+        for job_id, raw in db.execute(
+            "SELECT e.job_id,e.details_json FROM events e JOIN jobs j ON j.id=e.job_id "
+            "WHERE j.run_id=? AND j.status='completed-with-warnings' AND e.event='pipeline-trace' ORDER BY e.id",
+            (run_id,),
+        ):
+            review = (_history_spec(raw) or {}).get("review_incomplete")
+            message = review.get("message") if isinstance(review, dict) else None
+            review_messages[job_id] = message if isinstance(message, str) and message.startswith(_INCOMPLETE_REVIEW) else ""
     results = []
     for row in rows:
         # Legacy runs without folder identity can show progress, never grant file access.
@@ -315,7 +385,7 @@ def _manifest_results(manifest: Path, run_id: str, folder: Path) -> list[dict[st
                 output = None
                 detail = "Saved file changed or unavailable. Check the original run."
             elif not detail and row["status"] != "failed":
-                detail = "Saved translated subtitle next to source: " + Path(output).name
+                detail = review_messages.get(row["id"]) or "Saved translated subtitle next to source: " + Path(output).name
         results.append({"input_path": row["input_path"], "status": row["status"],
                         "output_path": output, "detail": detail})
     return results
@@ -335,6 +405,13 @@ def _history_text(raw: str, path: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _history_fold(value: Any) -> str:
+    """Match canonical equivalents without discarding accents or expanding SQL wildcards."""
+    if not isinstance(value, str):
+        return ""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
+
+
 def _ensure_history_functions(db: sqlite3.Connection) -> None:
     try:
         db.execute("SELECT json_valid('{}'), json_extract('{}', '$.provider')")
@@ -344,6 +421,7 @@ def _ensure_history_functions(db: sqlite3.Connection) -> None:
         # This private connection only uses these functions for history filters.
         db.create_function("json_valid", 1, lambda raw: _history_spec(raw) is not None)
         db.create_function("json_extract", 2, _history_text)
+    db.create_function("nyx_history_fold", 1, _history_fold, deterministic=True)
 
 
 class StaleJob(ValueError):
@@ -371,6 +449,7 @@ class GuiJobService:
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="nyx-gui")
         self._lock = threading.RLock()
         self._jobs: dict[str, JobRecord] = {}
+        self._invalidated_jobs: set[str] = set()
         self._last_persisted: dict[str, float] = {}
         self._stop_requested: set[str] = set()
         self._control = threading.Condition(self._lock)
@@ -699,7 +778,24 @@ class GuiJobService:
                 self.refresh(record.id)
 
     def _persist(self, job: JobRecord, *, retain_owner: bool = False, claim: str | None = None) -> None:
-        payload = job.spec.as_dict()
+        # A failed statement or COMMIT can leave a transaction open. Keep the
+        # shared connection locked until rollback, including an agent reservation.
+        with self._lock:
+            try:
+                self._write_job(job, retain_owner=retain_owner, claim=claim)
+            except sqlite3.Error as error:
+                if self._jobs.get(job.id) is job:
+                    # Mutations precede persistence. Reload on demand, outside contention.
+                    del self._jobs[job.id]
+                    self._invalidated_jobs.add(job.id)
+                try:
+                    self._db.rollback()
+                except sqlite3.Error as rollback_error:
+                    raise error from rollback_error
+                raise
+
+    def _write_job(self, job: JobRecord, *, retain_owner: bool, claim: str | None) -> None:
+        payload = job.spec.durable_dict()
         if job._route is not None:
             payload["_route"] = job._route
         if job._agent_policy.enabled:
@@ -744,6 +840,9 @@ class GuiJobService:
         job._stored_spec = spec_json
         job._stored_state = job.state.value
         job._owner = owner
+        # A reader may have reloaded a different record while this worker continued.
+        self._jobs[job.id] = job
+        self._invalidated_jobs.discard(job.id)
 
     def submit(
         self,
@@ -763,8 +862,9 @@ class GuiJobService:
             if enqueue:
                 self._enqueue(job)
         except Exception:
-            job.error = "Worker failed to start. Check local storage and retry."
-            self._update(job, JobState.FAILED, job.error)
+            with self._lock:
+                job.error = "Worker failed to start. Check local storage and retry."
+                self._update(job, JobState.FAILED, job.error)
             raise
         return job
 
@@ -870,6 +970,7 @@ class GuiJobService:
         elif retry_of and not spec.estimate_only:
             job._resume = copy.deepcopy(retry_of._resume)
             job._resume.pop("publication_failure", None)
+            job._resume.pop("cue_progress", None)
             if selected_retry:
                 job._resume["selected"] = True
             job._resume.pop("includes_previous_usage", None)
@@ -891,7 +992,6 @@ class GuiJobService:
         if launch:
             job._owner = execution.identity(launch=True)
         self._persist(job)
-        self._jobs[job.id] = job
 
     def register(self, job: JobRecord) -> None:
         if not job.spec.estimate_only and normalize_provider_alias(job.dispatch_provider) == "agent_assisted":
@@ -920,6 +1020,7 @@ class GuiJobService:
                 "FROM gui_jobs WHERE id=?",
                 (job_id,),
             ).fetchone()
+            self._invalidated_jobs.discard(job_id)
             if row is None:
                 self._jobs.pop(job_id, None)
                 return None
@@ -966,6 +1067,9 @@ class GuiJobService:
 
     def list(self) -> list[JobRecord]:
         with self._lock:
+            if not self._closed:
+                for job_id in tuple(self._invalidated_jobs):
+                    self.lookup(job_id)
             return sorted(self._jobs.values(), key=lambda job: job.created_at, reverse=True)
 
     def history_page(
@@ -989,12 +1093,12 @@ class GuiJobService:
         if provider:
             clauses.append("json_extract(spec_json, '$.provider')=?")
             values.append(provider)
-        if query:
+        if query.strip():
             clauses.append(
-                "(lower(json_extract(spec_json, '$.input_path')) LIKE ? "
-                "OR lower(message) LIKE ?)"
+                "(instr(nyx_history_fold(json_extract(spec_json, '$.input_path')), ?) > 0 "
+                "OR instr(nyx_history_fold(message), ?) > 0)"
             )
-            needle = f"%{query.casefold()}%"
+            needle = _history_fold(query)
             values.extend((needle, needle))
         where = " AND ".join(clauses)
         offset = (page - 1) * page_size
@@ -1259,7 +1363,8 @@ class GuiJobService:
             original = self._controllable(job_id)
             if original.state not in {JobState.COMPLETED, JobState.COMPLETED_WITH_WARNINGS} or original.spec.estimate_only:
                 raise ValueError("Run again requires a completed translation")
-            spec = replace(original.spec, resume_run=None)
+            spec = replace(original.spec, resume_run=None, contributor_opt_in=False,
+                           translator_note_text=None, translator_note="auto")
         return self.submit(spec, fresh=True, retry_of=original)
 
     def retry(self, job_id: str) -> JobRecord:
@@ -1488,7 +1593,6 @@ class GuiJobService:
         result = copy.deepcopy(cfg)
         result.setdefault("_runtime", {})["encoding_choice"] = spec.input_encoding
         general = result.setdefault("general", {})
-        inherited_translator_note = bool(general.get("add_translator_note", True))
         general.update({
             "default_quality": spec.quality,
             "input_encoding": spec.input_encoding,
@@ -1543,14 +1647,6 @@ class GuiJobService:
             "price_input_per_million": spec.price_input_per_million,
             "price_output_per_million": spec.price_output_per_million,
             "overwrite_existing": spec.overwrite,
-            "add_translator_note": (
-                inherited_translator_note
-                if spec.translator_note == "auto"
-                else spec.translator_note == "on"
-            ),
-            "translator_note_text": spec.translator_note_text or saved_credit_text(
-                general.get("translator_note_text") or DEFAULT_TRANSLATOR_NOTE
-            ),
         })
         existing_ocr = dict(result.get("ocr") or {})
         result["ocr"] = {
@@ -1579,7 +1675,10 @@ class GuiJobService:
             openrouter["provider_order"] = list(spec.openrouter_provider_order)
         openrouter["allow_fallbacks"] = spec.openrouter_allow_fallbacks and openrouter.get("allow_fallbacks", True)
         openrouter["reasoning_effort"] = spec.reasoning_effort
-        return result
+        return core.with_run_credit(
+            result, contributor=(spec.translator_note_text or "").strip() if spec.contributor_opt_in else "",
+            previous_text=spec.translator_note_text,
+        )
 
     @staticmethod
     def preflight_targets(spec: GuiJobSpec, path: Path, cfg: dict[str, Any], provider: str,
@@ -1763,6 +1862,8 @@ class GuiJobService:
     def _target_summary(trace: dict[str, Any]) -> dict[str, Any]:
         # Retain QA and review status without storing cue text or the whole report.
         summary: dict[str, Any] = {}
+        if trace.get("review_incomplete"):
+            summary["review_incomplete"] = trace["review_incomplete"]
         review = trace.get("best_review")
         if review:
             summary["best_review"] = {k: review.get(k) for k in
@@ -1810,9 +1911,6 @@ class GuiJobService:
         def progress(message: str) -> None:
             control_checkpoint()
             with self._control:
-                match = _PROGRESS_RE.search(message)
-                current = int(match.group(1)) if match else None
-                total = int(match.group(2)) if match else None
                 lowered = message.casefold()
                 state = (
                     JobState.OCR if any(term in lowered for term in ("ocr", "recogniz", "sup frame", "image subtitle"))
@@ -1820,7 +1918,7 @@ class GuiJobService:
                     else JobState.EXTRACTING if any(term in lowered for term in ("extract", "selected subtitle"))
                     else JobState.TRANSLATING
                 )
-                self._update(job, state, message, current, total)
+                self._update(job, state, message)
 
         try:
             control_checkpoint()
@@ -1853,19 +1951,25 @@ class GuiJobService:
             used_keys: set[str] = set()
             source_digest = checkpoint.file_sha256(path)
             finished = job._resume.setdefault("targets", {})
-            contracts = {lang: checkpoint.resume_contract(cfg, job.dispatch_provider, job.spec.source_language, lang)
-                         for lang in job.spec.target_languages}
+            previous_credits: dict[str, set[str]] = {lang: set() for lang in finished}
+            contracts = {lang: checkpoint.resume_contract(
+                cfg, job.dispatch_provider, job.spec.source_language, lang, previous_credits=previous_credits.get(lang),
+            ) for lang in job.spec.target_languages}
             for lang, entry in finished.items():
                 if (lang in contracts and entry["contract"] != contracts[lang]
                         and checkpoint.affected_resume(cfg, job.dispatch_provider, lang)
                         and entry["contract"] == checkpoint.resume_contract(
                             cfg, job.dispatch_provider, job.spec.source_language, lang, legacy=True)):
                     raise checkpoint.RetiredCheckpoint(checkpoint.RETIRED_NOTICE)
-                if (entry["source"] != source_digest or entry["contract"] != contracts.get(lang)
+                if (lang not in contracts or entry["source"] != source_digest
+                        or entry["contract"] not in previous_credits[lang]
                         or not checkpoint.verified_file(Path(entry["output"]), entry["sha256"])):
                     raise ValueError("Cannot verify the saved target, input or settings. Check outputs and submit a new job.")
             self.preflight_targets(job.spec, path, cfg, job.dispatch_provider,
                                    [lang for lang in job.spec.target_languages if lang not in finished])
+            if finished:
+                with self._lock:
+                    job.cue_progress()
             for target_index, target_language in enumerate(job.spec.target_languages, 1):
                 control_checkpoint()
                 key = publication.target_key(target_language, used_keys)
@@ -1887,11 +1991,23 @@ class GuiJobService:
                     continue
                 target_trace: dict[str, Any] = {}
                 target_cfg, target_usage = self.target_context(job.spec, cfg)
+                target_work: WorkProgress | None = None
+
+                def work_progress(snapshot: WorkProgress) -> None:
+                    nonlocal target_work
+                    with self._lock:
+                        target_work = snapshot
+                        job.cue_progress(snapshot)
+                        # Persist at a change of accepted batch or phase, not per cue.
+                        self._save_evidence(job)
+
+                target_cfg["_runtime"]["work_progress"] = work_progress
                 with self._lock:
+                    if "cue_progress" in job._resume:
+                        job._resume["cue_progress"]["stage"] = "translating"
                     self._update(
                         job, JobState.TRANSLATING,
                         f"Target {target_index}/{len(job.spec.target_languages)}: {target_language}",
-                        target_index - 1, len(job.spec.target_languages),
                     )
                 safe_target = re.sub(r"[^A-Za-z0-9._-]+", "-", target_language).strip("-.") or f"target-{target_index}"
                 review_csv: bool | Path = job.spec.review_csv
@@ -1907,6 +2023,7 @@ class GuiJobService:
                             "output": str(actual.absolute()), "sha256": digest,
                             "usage": asdict(target_usage), "warnings": list(evidence.warnings),
                             "summary": self._target_summary(target_trace),
+                            **({"work": asdict(target_work)} if target_work else {}),
                         }
                     elif kind in {"review", "glossary"}:
                         job.remember(f"{kind}-{key}", actual, digest)
@@ -1967,8 +2084,8 @@ class GuiJobService:
                     job.output_path = outputs[0]
                     job.usage = usage.as_dict()
                     if target_language in finished:
-                        self._update(job, JobState.TRANSLATING, f"Saved {output.name}", target_index,
-                                     len(job.spec.target_languages), force=True)
+                        saved_notice = (target_trace.get("review_incomplete") or {}).get("message")
+                        self._update(job, JobState.TRANSLATING, saved_notice or f"Saved {output.name}", force=True)
             control_checkpoint()
             output = outputs[0]
             report_path = job.recorded_file("report") if all(
@@ -2034,12 +2151,18 @@ class GuiJobService:
                 )
                 if has_warnings:
                     saved_message += " with QA warnings"
+                incomplete = [notice for notice in notices if notice.startswith(_INCOMPLETE_REVIEW)]
+                if incomplete:
+                    notices = [notice for notice in notices if not notice.startswith(_INCOMPLETE_REVIEW)]
+                    if len(outputs) == 1 and not has_warnings and not notices:
+                        saved_message = ""
                 if notices:
                     saved_message += ". " + " ".join(notices)
-                self._update(
-                    job, final_state, saved_message,
-                    len(outputs), len(outputs),
-                )
+                if incomplete:
+                    saved_message = "\n".join([*incomplete, saved_message]).rstrip()
+                # Keep historical output counts only for adapters with no structured plan.
+                count = None if "cue_progress" in job._resume else len(outputs)
+                self._update(job, final_state, saved_message, count, count)
         except AgentExchangePending as exc:
             with self._lock:
                 job.error = ""
@@ -2217,6 +2340,20 @@ class GuiJobService:
                 if not changed.rowcount:
                     raise JobStopped("Worker no longer owns this job")
 
+        def folder_progress(total: int, excluded: int, result=None) -> None:
+            with self._lock:
+                saved, skipped, _ = job._resume.get("folder_counts", (0, excluded, total))
+                if result is not None:
+                    if result.status in {"completed", "completed-with-warnings"} and result.output_path:
+                        saved += 1
+                    elif result.status == "skipped-existing":
+                        skipped += 1
+                job._resume["folder_counts"] = (saved, skipped, total)
+
+        # A resumed manifest can include earlier results outside this invocation.
+        job._resume.pop("folder_counts", None)
+        if not effective_resume_run:
+            cfg["_runtime"]["folder_progress"] = folder_progress
         cfg["_runtime"].update(batch_started=batch_started, execution_owner=job._owner,
                                retry_selected=job._resume.get("selected", False))
         def batch_saved(kind: str, path: Path, digest: str) -> None:
@@ -2337,6 +2474,15 @@ class GuiJobService:
                 message += ". " + " ".join(run.warnings)
                 if job.output_path:
                     message += f" Saved subtitle at {job.output_path}"
+            # Keep one example of each reason in the summary. Every file keeps its own detail.
+            incomplete: dict[str, str] = {}
+            for row in public_results:
+                if row["status"] == "completed-with-warnings" and row["output_path"]:
+                    for notice in row["detail"].split(" | "):
+                        if notice.startswith(_INCOMPLETE_REVIEW):
+                            incomplete.setdefault(notice.partition(" Saved to ")[0], notice)
+            if incomplete:
+                message = "\n".join([*incomplete.values(), message])
             failed = [item for item in results if item.status == "failed"]
             categories = {item.error_category for item in failed}
             category = (categories.pop() if state == JobState.FAILED and len(categories) == 1
@@ -2347,6 +2493,7 @@ class GuiJobService:
 
     def shutdown(self) -> None:
         with self._control:
+            self._stop_requested.update(self._invalidated_jobs)
             self._stop_requested.update(
                 job_id for job_id, job in self._jobs.items()
                 if job.state not in TERMINAL_JOB_STATES

@@ -124,6 +124,16 @@ class BatchManifest:
                          options: dict[str, Any]) -> None:
         if not previous.get("_route") or not rows:
             raise ValueError("Cannot verify the original run or producing route. Submit a new job.")
+        # The GUI now sends "never", which enables skipping unless the
+        # existing-subtitle policy itself forbids it. Compare an older "always"
+        # run on those terms only when its skip behavior was already identical.
+        # Keep the original manifest and all other resume checks intact.
+        if (previous.get("_contract") and previous.get("overwrite_policy") == "always"
+                and options["overwrite_policy"] == "never" and options["skip_existing"] is True
+                and (previous.get("skip_existing") is True or (
+                    previous.get("skip_existing") is False and previous.get("existing_subtitles") == "never-skip"
+                ))):
+            previous = {**previous, "overwrite_policy": "never", "skip_existing": True}
         keys = ("folder", "source_language", "target_language", "recursive", "track_choice",
                 "preferred_languages", "overwrite_policy", "existing_subtitles", "context_memory")
         if any(previous.get(key) != options[key] for key in keys):
@@ -132,7 +142,10 @@ class BatchManifest:
                 and previous.get("_contract") in (None, options["_retired_contract"])):
             raise RetiredCheckpoint(RETIRED_NOTICE)
         if "_contract" in previous:
-            if previous["_contract"] != options["_contract"] or previous["skip_existing"] != options["skip_existing"]:
+            if (previous["_contract"] != options["_contract"]
+                    and previous["_contract"] not in options.get("_previous_credits", ())):
+                raise ValueError("Translation settings changed. Submit a new job.")
+            if previous["skip_existing"] != options["skip_existing"]:
                 raise ValueError("Translation settings changed. Submit a new job.")
         elif run["status"] == "running" and not run["execution_owner"]:
             # 31c run IDs include the creator PID but no creation time.
@@ -241,11 +254,22 @@ class BatchManifest:
         )
         self.connection.commit()
 
-    def has_translation(self, path: Path, digest: str) -> bool:
-        """Only a completed translation of these exact bytes counts as evidence."""
+    def published_paths(self, run_id: str) -> dict[Path, Path]:
+        """Keep an interrupted run's outputs and companions assigned to their original inputs."""
+        return {Path(row["path"]): Path(row["input_path"]) for row in self.connection.execute(
+            "SELECT a.path, j.input_path FROM jobs j JOIN artifacts a ON a.job_id=j.id "
+            "WHERE j.run_id=? AND a.kind IN ('translated-output','failed-output','review','glossary')",
+            (run_id,),
+        )}
+
+    def has_translation(self, job_id: int, path: Path, digest: str) -> bool:
+        """Match both the recorded source and the completed output bytes."""
         return self.connection.execute(
-            "SELECT 1 FROM artifacts WHERE kind='translated-output' AND path=? AND sha256=? LIMIT 1",
-            (str(path.absolute()), digest),
+            "SELECT 1 FROM artifacts a JOIN jobs prior ON prior.id=a.job_id "
+            "JOIN jobs current ON current.id=? AND current.input_path=prior.input_path "
+            "AND current.input_sha256=prior.input_sha256 "
+            "WHERE a.kind='translated-output' AND a.path=? AND a.sha256=? LIMIT 1",
+            (job_id, str(path.absolute()), digest),
         ).fetchone() is not None
 
     def add_artifact(self, job_id: int, kind: str, path: Path, digest: str | None = None) -> None:
@@ -259,7 +283,7 @@ class BatchManifest:
 
     @contextmanager
     def attempt(self, job_id: int, trace: dict[str, Any], usage: ProviderUsage,
-                valid_output: Callable[[Path], bool]) -> Iterator[publication.Result]:
+                valid_output: Callable[[Path, str], bool]) -> Iterator[publication.Result]:
         """Make the verified subtitle durable before optional exports or review."""
         run = publication.result()
         event_id: int | None = None
@@ -284,7 +308,7 @@ class BatchManifest:
         def saved(kind: str, path: Path, digest: str) -> None:
             if kind not in {"translated-output", "failed-output", "review", "glossary"}:
                 return
-            if kind == "translated-output" and not valid_output(path):
+            if kind == "translated-output" and not valid_output(path, digest):
                 evidence.paths.pop(kind)
                 raise RuntimeError("completed output failed batch promotion QA")
             try:

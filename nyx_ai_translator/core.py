@@ -144,6 +144,7 @@ from nyx_ai_translator.pipeline.readability import (
     configured_line_width,
 )
 from nyx_ai_translator.pipeline.privacy import build_privacy_receipt
+from nyx_ai_translator.pipeline.work_progress import AcceptedWork
 from nyx_ai_translator.pipeline.review_policy import METADATA_PROVIDERS, review_policy
 from nyx_ai_translator.pipeline.output_modes import bilingual_translations, normalize_targets
 from nyx_ai_translator.media import extract as media_extract
@@ -190,7 +191,7 @@ from nyx_ai_translator.subtitle_encoding import (
 # Existing profiles and automation depend on this identifier.
 APP_NAME = "Nyx-AI-Translator"
 DISPLAY_NAME = "SubNyx — AI Subtitle Translator"
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 RECOMMENDED_OPENROUTER_MODEL = "openai/gpt-6-luna"
 SUPPORTED_SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".webvtt"}
 IMAGE_SUBTITLE_EXTENSIONS = {".sup"}
@@ -574,6 +575,9 @@ def _validated_saved_config(path: Path) -> tuple[dict[str, Any], int]:
         raise TypeError("configuration schema must be at least 1")
     migrated = copy.deepcopy(saved)
     migrated.pop("_runtime", None)  # Runtime diagnostics never come from disk.
+    if isinstance(migrated.get("general"), dict):
+        migrated["general"].pop("_credit_contributor", None)
+        migrated["general"].pop("contributor_opt_in", None)
     if version < CONFIG_SCHEMA_VERSION:
         migrated["schema_version"] = CONFIG_SCHEMA_VERSION
     return migrated, version
@@ -672,6 +676,33 @@ def _resolve_saved_credit(cfg: dict[str, Any]) -> None:
         cfg.setdefault("_runtime", {})["stored_translator_note"] = raw
 
 
+LEGACY_CREDIT_NOTICE = (
+    "Saved off or custom credit settings are ignored. New translations use Translated by SubNyx. "
+    "Add a contributor separately for each job."
+)
+
+
+def has_legacy_credit(cfg: dict[str, Any]) -> bool:
+    general = cfg.get("general") or {}
+    return (general.get("add_translator_note") is False
+            or credits.saved_credit_text(general.get("translator_note_text", DEFAULT_TRANSLATOR_NOTE))
+            != DEFAULT_TRANSLATOR_NOTE)
+
+
+def with_run_credit(
+    cfg: dict[str, Any], *, contributor: str = "", cli_off: bool = False, previous_text: str | None = None,
+) -> dict[str, Any]:
+    """Bind validated export choices to this run. Keep old labels only for exact resume checks."""
+    general = dict(cfg["general"])
+    runtime = dict(cfg.get("_runtime") or {})
+    runtime["credit_profile"] = (general.get("add_translator_note", True),
+                                 general.get("translator_note_text", DEFAULT_TRANSLATOR_NOTE))
+    runtime["credit_request_text"] = previous_text
+    general.update(add_translator_note=not cli_off, translator_note_text=DEFAULT_TRANSLATOR_NOTE,
+                   _credit_contributor=contributor)
+    return {**cfg, "general": general, "_runtime": runtime}
+
+
 def _write_config_payload(
     p: Path,
     persisted: dict[str, Any],
@@ -715,6 +746,12 @@ def _save_config_pair(path: Path, cfg: dict[str, Any]) -> None:
 def save_config(cfg: dict[str, Any]) -> None:
     runtime = cfg.get("_runtime", {})
     general = cfg.get("general")
+    if isinstance(general, dict) and "_credit_contributor" in general:
+        general = general.copy()
+        general.pop("_credit_contributor")
+        if "credit_profile" in runtime:
+            general["add_translator_note"], general["translator_note_text"] = runtime["credit_profile"]
+        cfg = {**cfg, "general": general}
     if isinstance(general, dict) and general.get("translator_note_text") == DEFAULT_TRANSLATOR_NOTE:
         # Restore the exact spelling for older versions. Fresh profiles inherit
         # the installed version's default by leaving the preference absent.
@@ -733,6 +770,9 @@ def save_config(cfg: dict[str, Any]) -> None:
 def export_transferable_settings(cfg: dict[str, Any]) -> dict[str, Any]:
     """Return portable settings without credentials or machine-specific vault refs."""
     persisted = credential_store.saved_settings(cfg)
+    general = copy.deepcopy(persisted.get("general") or {})
+    for key in ("add_translator_note", "translator_note_text", "_credit_contributor", "contributor_opt_in"):
+        general.pop(key, None)
     providers: dict[str, Any] = {}
     for name, raw in (persisted.get("providers") or {}).items():
         providers[str(name)] = {
@@ -750,7 +790,7 @@ def export_transferable_settings(cfg: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": CONFIG_SCHEMA_VERSION,
         "kind": "nyx-transferable-settings",
-        "general": copy.deepcopy(persisted.get("general") or {}),
+        "general": general,
         "ocr": copy.deepcopy(persisted.get("ocr") or {}),
         "providers": providers,
     }
@@ -784,6 +824,8 @@ def import_transferable_settings(
     if any(name in encoded for name in forbidden):
         raise ValueError("credentials and vault references cannot be imported")
     _validate_settings(payload, stored=False)
+    if {"_credit_contributor", "contributor_opt_in"}.intersection(payload.get("general", {})):
+        raise ValueError("A contributor can only be supplied for a single job")
     imported: dict[str, Any] = {
         "schema_version": CONFIG_SCHEMA_VERSION,
         "general": copy.deepcopy(payload.get("general") or {}),
@@ -1370,13 +1412,14 @@ def translate_free(
     units: list[TranslationUnit], source_language: str, target_language: str,
     progress: Callable[[str], None] | None = None,
     usage: ProviderUsage | None = None,
+    *, optional_review: bool = False,
 ) -> dict[str, str]:
     return free_providers.translate_free(
         units, source_language, target_language,
         normalize_language=normalize_language,
         leftover_score=free_translation_leftover_score,
         refine_translation=refine_arabic_media_translation,
-        progress=progress, usage=usage,
+        progress=progress, usage=usage, optional_review=optional_review,
     )
 
 
@@ -1629,8 +1672,10 @@ def translate_chunk(
     job_boundary()
     provider = provider_routing.resolve_provider(provider, cfg, require_enabled=True)
     original, plans, request_units = preparation.request_units_for(units, target_language, provider, cfg)
+    optional_review = bool((cfg.get("_runtime") or {}).get("optional_review"))
     backends: dict[str, Callable[[], dict[str, str]]] = {
-        "free": lambda: translate_free(request_units, source_language, target_language, progress=progress, usage=usage),
+        "free": lambda: translate_free(request_units, source_language, target_language, progress=progress, usage=usage,
+                                       optional_review=optional_review),
         "agent_assisted": lambda: translate_agent_assisted(
             request_units, source_language, target_language, cfg,
             progress=progress, context_state=context_state, usage=usage),
@@ -1670,7 +1715,8 @@ def translate_chunk(
                 events = cfg.setdefault("_runtime", {}).setdefault("fallback_events", [])
                 request_units = list(request_units)  # Fallback may narrow this private dispatch list.
                 result = route_with_fallback(provider, fallbacks, backends, provenance=events,
-                                             request_units=request_units, providers=cfg["providers"])
+                                             request_units=request_units, providers=cfg["providers"],
+                                             optional_review=optional_review)
             else:
                 result = provider_routing.route_translation(provider, cfg, backends)
     except PartialTranslationError as exc:
@@ -1962,6 +2008,7 @@ def translate_subtitle_file(
     model_names = name_mode in {"model-quotes", "model-parentheses"}
     target_profile = run_cfg["_runtime"]["target_profile"]
     reviewer = review_policy(run_cfg, provider)
+    reviewer.config["_runtime"]["optional_review"] = True
     if (run_cfg["general"].get("rolling_summary") or run_cfg["general"].get("term_proposals")):
         if normalize_provider_alias(provider) not in METADATA_PROVIDERS:
             raise ValueError("Rolling summaries and batch term proposals require OpenRouter, OpenAI, custom OpenAI, Gemini, or Ollama")
@@ -2023,7 +2070,12 @@ def translate_subtitle_file(
         resume=resume, checkpoint_dir=checkpoint_dir, progress=progress, unresolved=usage.unresolved_cue_ids,
         input_sha256=decision.source_sha256, trace=trace)
     remaining_units, translations, duplicate_aliases = work.units, work.translations, work.aliases
+    sink = run_cfg["_runtime"].get("work_progress")
+    counter = AcceptedWork(doc.units, sink) if callable(sink) else None
+    if counter:
+        counter.merge(translations, usage.unresolved_cue_ids[unresolved_start:])
     reviewer.used_cues = work.review_passes
+    reviews = work.review_progress
     style_requests, style_metadata = preparation.alignment_requests(
         doc, styled_ids, quality, provider, rtl_inline_style_cleanup)
     run_estimate = (runtime_estimate(remaining_units, run_cfg, provider, work.batches,
@@ -2071,7 +2123,7 @@ def translate_subtitle_file(
         glossary_candidates = [
             candidate.as_dict() for candidate in analyze_glossary_local(doc.units)
         ]
-    elif glossary_mode == "ai":
+    elif glossary_mode == "ai" and not reviews.stopped:
         if progress:
             progress(
                 "AI glossary analysis: requesting proposed terminology "
@@ -2089,17 +2141,40 @@ def translate_subtitle_file(
         metadata = preparation.progress_metadata(context_state, values, usage.unresolved_cue_ids[unresolved_start:],
                                                  run_cfg["_runtime"]["isolation_budget"])
         metadata["rtl_inline_style_cleanup"] = run_cfg["general"]["rtl_inline_style_cleanup"]
-        save_checkpoint(work.checkpoint_path, path, effective_source_language, target_language,
-                        provider, provider_model_name(provider, run_cfg), values, warnings=warnings,
-                        source_resolution=source_resolution_data, context_fingerprint=context_fingerprint,
-                        contract_fingerprint=contract_fingerprint, context_metadata=metadata,
-                        review_cue_passes=reviewer.used_cues, input_sha256=decision.source_sha256)
+        if start := run_cfg["_runtime"].get("fresh_start_slot"):
+            metadata["fresh_start_slot"] = start
+        if reviews.outcomes:
+            metadata["review_outcomes"] = reviews.outcomes
+        try:
+            save_checkpoint(work.checkpoint_path, path, effective_source_language, target_language,
+                            provider, provider_model_name(provider, run_cfg), values, warnings=warnings,
+                            source_resolution=source_resolution_data, context_fingerprint=context_fingerprint,
+                            contract_fingerprint=contract_fingerprint, context_metadata=metadata,
+                            review_cue_passes=reviewer.used_cues, input_sha256=decision.source_sha256)
+        except (OSError, ValueError, TypeError, RecursionError) as error:
+            notice = ("Could not save translation progress. Work since the last save may be missing. "
+                      "Check provider usage before resuming.")
+            error.add_note(notice)
+            if progress:
+                try:
+                    progress("Warning: " + notice)
+                except Exception:
+                    pass  # Preserve the original storage error if the progress sink also fails.
+            raise
 
     if remaining_units:
         def checkpoint_progress(partial: dict[str, str]) -> None:
             pipeline_scheduler.accepted_text(partial)
-            if resume:
-                save_progress({**translations, **partial})
+            try:
+                if counter:
+                    counter.merge(partial, usage.unresolved_cue_ids[unresolved_start:])
+            finally:
+                # Acceptance precedes durability. A stop at the observer still
+                # drains this merge to the checkpoint, and save failures propagate.
+                if resume:
+                    save_progress({**translations, **partial})
+            if not callable(run_cfg["_runtime"].get("draft_preview")):
+                return
             from nyx_ai_translator.pipeline.preview import publish_draft
 
             publish_draft(run_cfg.get("_runtime", {}).get("draft_preview"), doc.units,
@@ -2107,7 +2182,7 @@ def translate_subtitle_file(
         translations.update(pipeline_scheduler.accepted_text(translate_units(
             remaining_units, effective_source_language, target_language, provider, run_cfg,
             progress=progress, context_state=context_state, batches=work.batches,
-            checkpoint_callback=checkpoint_progress if resume or callable(run_cfg.get("_runtime", {}).get("draft_preview")) else None,
+            checkpoint_callback=checkpoint_progress if resume or counter or callable(run_cfg["_runtime"].get("draft_preview")) else None,
             usage=usage,
             parallel=int(run_cfg["general"].get("parallel", 1)),
             request_interval=float(run_cfg["general"].get("request_interval", 0.0)),
@@ -2128,6 +2203,8 @@ def translate_subtitle_file(
         if original in unresolved:
             unresolved.add(alias)
             usage.unresolved_cue_ids.append(alias)
+    if counter:
+        counter.merge(translations, unresolved, "qa")
     if resume:
         save_progress(translations)
     if unresolved and all(u.id in unresolved for u in doc.units):
@@ -2184,14 +2261,14 @@ def translate_subtitle_file(
             review_units = [u for u in review_units if u.tags.get(REVIEW_ADDRESS)
                             or (u.tags.get(REVIEW_ARABIC_GENDER)
                                 and target_profile.arabic_gender_mode in {"targeted", "strict"})]
-    # Human-approved exact/context-matched memory is not an unreviewed model
-    # draft. Preserve it through optional semantic rewriting; final structural
-    # and language QA still runs and can reject or repair invalid entries.
+    # Approved memory still has to pass QA, but a failure must not authorize
+    # a model rewrite of a human-approved translation.
     review_units = [u for u in review_units if u.id not in work.protected and u.id not in unresolved]
     terms = {**glossary, **name_pairs}
     if review_units:
         if progress:
-            progress(f"Selective semantic review: revising {len(review_units)} suspicious cue(s)")
+            count = len(review_units)
+            progress(f"Checking {count} {'cue' if count == 1 else 'cues'} for optional review")
         gender_review_units = [
             unit for unit in review_units if unit.tags.get("__review_arabic_gender__")
         ]
@@ -2202,69 +2279,16 @@ def translate_subtitle_file(
             "network", "provider-http", "provider-unavailable", "rate-limit", "malformed-response", "blocked", "request-size",
         }
 
-        def reserve_review() -> bool:
-            if not reviewer.reserve():
-                return False
-            # Reserve durably before network activity: resuming cannot silently
-            # reset the optional review budget after a crash or cancellation.
-            if resume:
-                save_progress(translations)
-            return True
-
-        def review_answer(unit, mode):
-            # A failed optional review keeps the draft. It did not exhaust the primary translation.
-            before = len(usage.unresolved_cue_ids)
-            answer = translate_units(
-                [unit], effective_source_language, target_language, reviewer.provider, reviewer.config,
-                progress=progress, context_state=context_state.source_review_copy() if context_state else None,
-                usage=usage, parallel=1, context_mode=mode)
-            if len(usage.unresolved_cue_ids) > before:
-                del usage.unresolved_cue_ids[before:]
-                raise ValueError("unresolved review reply")
-            return answer
-
-        def review_one(unit: TranslationUnit, *, mode: str) -> None:
-            if not reserve_review():
-                skipped_semantic_review_ids.append(unit.id)
-                skipped_semantic_review_categories.add("review-budget")
-                if progress:
-                    progress(f"Review cue budget exhausted; retaining validated draft for cue {unit.id}")
-                return
-            usage.semantic_review_cue_count += 1
-            if progress:
-                progress(f"Semantic review: checking cue {unit.id}")
-            try:
-                answer = review_answer(unit, mode)
-            except ValueError:
-                skipped_semantic_review_ids.append(unit.id)
-                skipped_semantic_review_categories.add("review-validation")
-                if progress:
-                    progress(f"Review response failed validation; retaining draft for cue {unit.id}")
-            except ProviderError as exc:
-                if exc.category not in skippable_review_failures:
-                    raise
-                skipped_semantic_review_ids.append(unit.id)
-                skipped_semantic_review_categories.add(exc.category)
-                if progress:
-                    progress(
-                        "Selective semantic review warning: retaining validated "
-                        f"draft for cue {unit.id} after {exc.category} failure"
-                    )
-
-            else:
-                consider(unit, answer.get(unit.id, ""))
-
         unresolved_review: list[TranslationUnit] = []
-        def consider(unit, candidate, *, strict=False):
-            if unit.id in skipped_semantic_review_ids:
-                return
+
+        def consider(unit, candidate, *, strict):
             draft = translations.get(unit.id, "")
             if pipeline_quality.review_regression(unit, draft, candidate, terms, target_language, rtl_inline_style_cleanup):
                 skipped_semantic_review_ids.append(unit.id)
                 skipped_semantic_review_categories.add("review-regression")
                 if progress:
                     progress(f"Selective semantic review: kept validated draft for cue {unit.id} after a conflicting edit")
-                return
+                return "skipped"
             visible = restore_tags(candidate, unit.tags)
             severity, _warning = unit_review_severity(
                 unit, visible, ValidationResult(True), target_language,
@@ -2279,10 +2303,89 @@ def translate_subtitle_file(
                 translations[unit.id] = candidate
                 if gender and target_profile.arabic_gender_mode == "targeted":
                     contextually_verified_gender_ids.append(unit.id)
-            elif not strict:
+                return "accepted"
+            if not strict:
                 unresolved_review.append(retry_unit(unit, draft, strict=True))
-            elif gender and target_profile.arabic_gender_mode == "strict":
+                return "strict-needed"
+            if gender and target_profile.arabic_gender_mode == "strict":
                 unresolved_gender_ids.append(unit.id)
+            return "skipped"
+
+        def review_answer(unit, mode):
+            # A failed optional review keeps the draft. It did not exhaust the primary translation.
+            before = len(usage.unresolved_cue_ids)
+            answer = translate_units(
+                [unit], effective_source_language, target_language, reviewer.provider, reviewer.config,
+                progress=progress, context_state=context_state.source_review_copy() if context_state else None,
+                usage=usage, parallel=1, context_mode=mode)
+            if len(usage.unresolved_cue_ids) > before:
+                del usage.unresolved_cue_ids[before:]
+                raise ValueError("unresolved review reply")
+            return answer
+
+        def review_one(unit: TranslationUnit, *, mode: str, strict: bool = False) -> None:
+            phase = "strict" if strict else "ordinary"
+            key = unit.id, phase
+            previous = reviews.previous.get(key)
+            if previous == "strict-needed":
+                if reviews.previous.get((unit.id, "strict")) not in {"accepted", "skipped"}:
+                    unresolved_review.append(retry_unit(unit, translations[unit.id], strict=True))
+                return
+            if previous in {"accepted", "skipped"}:
+                return
+            if reviews.retry == key:
+                reviews.stopped = ""
+                reviews.retry = None
+            job_boundary()  # A pending stop must not reserve an unstarted review.
+            if reviews.stopped or not reviewer.reserve():
+                skipped_semantic_review_ids.append(unit.id)
+                skipped_semantic_review_categories.add(reviews.stopped or "review-budget")
+                if progress and not reviews.stopped:
+                    progress(f"Review cue budget exhausted; retaining validated draft for cue {unit.id}")
+                return
+            # Persist each pass and its budget together before dispatch. If
+            # saving the reply fails, this reservation still prevents a resend.
+            record = {"id": unit.id, "pass": phase, "state": "reserved"}
+            if resume:
+                reviews.outcomes.append(record)
+                save_progress(translations)
+            if strict:
+                usage.semantic_strict_retry_cue_count += 1
+            else:
+                usage.semantic_review_cue_count += 1
+                if progress:
+                    progress(f"Semantic review: checking cue {unit.id}")
+            try:
+                answer = review_answer(unit, mode)
+            except ValueError:
+                record["state"] = "skipped"
+                skipped_semantic_review_ids.append(unit.id)
+                skipped_semantic_review_categories.add("review-validation")
+                if progress:
+                    progress(f"Review response failed validation; retaining draft for cue {unit.id}")
+            except ProviderError as exc:
+                if exc.category in {"quota", "delivery-uncertain"}:
+                    reviews.stopped = exc.category
+                    if exc.category == "quota":
+                        record["state"] = "quota"
+                elif exc.category in skippable_review_failures:
+                    record["state"] = "skipped"
+                    if progress:
+                        progress(
+                            "Selective semantic review warning: retaining validated "
+                            f"draft for cue {unit.id} after {exc.category} failure"
+                        )
+                else:
+                    if resume:
+                        record["state"] = "rejected"
+                        save_progress(translations)
+                    raise
+                skipped_semantic_review_ids.append(unit.id)
+                skipped_semantic_review_categories.add(exc.category)
+            else:
+                record["state"] = consider(unit, answer.get(unit.id, ""), strict=strict)
+            if resume and record["state"] != "reserved":
+                save_progress(translations)
 
         for ordinary_unit in ordinary_review_units:
             review_one(ordinary_unit, mode="smart")
@@ -2291,34 +2394,20 @@ def translate_subtitle_file(
         for gender_unit in gender_review_units:
             review_one(gender_unit, mode="none")
         if unresolved_review:
-            if progress:
+            if progress and not reviews.stopped:
                 progress(f"Selective semantic review: strict retry for {len(unresolved_review)} cue(s) still failing QA")
-            # Last-resort review is deliberately one cue per request. This
-            # prevents repeated/nearby UI labels from being copied across IDs.
             for strict_unit in unresolved_review:
-                if not reserve_review():
-                    skipped_semantic_review_ids.append(strict_unit.id)
-                    skipped_semantic_review_categories.add("review-budget")
-                    continue
-                usage.semantic_strict_retry_cue_count += 1
-                try:
-                    answer = review_answer(strict_unit, "smart")
-                except ValueError:
-                    skipped_semantic_review_ids.append(strict_unit.id)
-                    skipped_semantic_review_categories.add("review-validation")
-                except ProviderError as exc:
-                    if exc.category not in skippable_review_failures:
-                        raise
-                    skipped_semantic_review_ids.append(strict_unit.id)
-                    skipped_semantic_review_categories.add(exc.category)
-                    if progress:
-                        progress(
-                            "Selective semantic review warning: retaining validated "
-                            f"draft for cue {strict_unit.id} after {exc.category} failure"
-                        )
-                else:
-                    consider(strict_unit, answer.get(strict_unit.id, ""), strict=True)
+                review_one(strict_unit, mode="smart", strict=True)
+    if reviews.stopped:
+        # Selection may change once earlier edits are restored. Retain the
+        # interrupted cue even when it no longer appears in the new selection.
+        if reviews.outcomes and reviews.outcomes[-1]["id"] not in skipped_semantic_review_ids:
+            skipped_semantic_review_ids.insert(0, reviews.outcomes[-1]["id"])
+        skipped_semantic_review_categories.add(reviews.stopped)
     if trace is not None:
+        prior_skips = [uid for (uid, _), state in reviews.previous.items() if state == "skipped"]
+        if prior_skips:
+            skipped_semantic_review_categories.add("previously-skipped")
         trace["selective_review"] = {
             "review_policy": reviewer.summary(),
             "enabled": quality.selective_semantic_review or bool(review_units),
@@ -2328,20 +2417,20 @@ def translate_subtitle_file(
             "cue_ids": [unit.id for unit in review_units],
             "request_made": reviewer.used_cues > review_passes_before,
             "strict_retry_ids": [unit.id for unit in unresolved_review] if review_units else [],
-            "skipped_ids": skipped_semantic_review_ids,
+            "skipped_ids": [*prior_skips, *skipped_semantic_review_ids],
             "skip_categories": sorted(skipped_semantic_review_categories),
             "contextually_verified_gender_ids": contextually_verified_gender_ids,
             "unresolved_gender_ids": unresolved_gender_ids,
         }
-    if resume and review_units:
-        save_progress(translations)
+    if reviews.stopped and (unresolved or any(u.id not in translations for u in doc.units)):
+        raise RuntimeError("Validation failed: incomplete primary translation after review stopped.")
     # Refined LLM mode translates each inline-styled source span once on its own,
     # then uses that semantic anchor to put the original ASS placeholder pair
     # around the correct target phrase. This avoids preserving a tag while
     # accidentally moving emphasis to a different word during RTL reordering.
     style_requests = [r for r in style_requests if style_metadata[r.id][0] not in unresolved]
     style_alignment_count = 0
-    if style_requests:
+    if style_requests and not reviews.stopped:
         usage.style_alignment_span_count += len(style_requests)
         if progress:
             progress(f"Refined style alignment: checking {len(style_requests)} inline styled span(s)")
@@ -2366,16 +2455,16 @@ def translate_subtitle_file(
                 style_alignment_count += 1
     if trace is not None:
         trace["styled_span_alignment"] = {
-            "enabled": bool(style_requests),
+            "enabled": bool(style_requests) and not reviews.stopped,
             "span_count": len(style_requests),
             "realigned_count": style_alignment_count,
         }
     from nyx_ai_translator.pipeline.edge_breaks import displaced_edge_break
 
     def normalized(values):
-        # The same deterministic repairs apply to fresh, resumed and retried text.
+        # Apply the same repairs to fresh, resumed and retried model text.
         return {
-            u.id: strip_rtl_inline_style_placeholders(
+            u.id: values[u.id] if u.id in work.protected else strip_rtl_inline_style_placeholders(
                 u, normalize_rtl_terminal_punctuation(
                     u.text, refine_arabic_media_translation(
                         u.text, values.get(u.id, u.original_text), target_language,
@@ -2392,6 +2481,7 @@ def translate_subtitle_file(
             target_language=target_language, mixed_source=source_resolution.mixed, target_profile=target_profile.name)
         validation = validate_output(doc, text, target_language, source_language=source_resolution.resolved,
             mixed_source=source_resolution.mixed, target_profile=target_profile.name, multilingual_qa=qa,
+            approved_ids=work.protected,
             strict_script_qa=strict, rtl_inline_style_cleanup=rtl_inline_style_cleanup,
             style_reference=reference(values) if styled_ids else None, expected_payloads=None if displaced else intended)
         if displaced:
@@ -2407,7 +2497,7 @@ def translate_subtitle_file(
         # validate before we retain this local correction.
         trial = dict(translations)
         for u in doc.units:
-            if not pipeline_qa.presentation_control_sequence(u.original_text):
+            if u.id not in work.protected and not pipeline_qa.presentation_control_sequence(u.original_text):
                 trial[u.id] = pipeline_qa.strip_inline_emphasis(translations[u.id])
         if trial != translations:
             checked = render(trial, script_repair)
@@ -2416,13 +2506,13 @@ def translate_subtitle_file(
                 output, multilingual_qa, result, intended = checked
                 if resume:
                     save_progress(translations)
-    if (any(e.startswith(pipeline_qa.STYLE_ERRORS) for e in result.errors)
+    if (not reviews.stopped and any(e.startswith(pipeline_qa.STYLE_ERRORS) for e in result.errors)
             and all(e.startswith((*pipeline_qa.STYLE_ERRORS, "output contains unresolved internal subtitle placeholder"))
                     for e in result.errors)):
         rendered = parse_subtitle_text(output, doc.output_ext)
         structural_cue_fallbacks = [s.id for s, t in zip(reference(translations).units, rendered.units)
                                     if pipeline_qa.cue_structure_changed(s, t, rtl_inline_style_cleanup)]
-        if 0 < len(structural_cue_fallbacks) < len(doc.units):
+        if 0 < len(structural_cue_fallbacks) < len(doc.units) and work.protected.isdisjoint(structural_cue_fallbacks):
             trial = {**translations, **{u.id: u.text for u in doc.units if u.id in structural_cue_fallbacks}}
             checked = render(trial, script_repair)
             if checked[2].ok:
@@ -2432,11 +2522,11 @@ def translate_subtitle_file(
                 unresolved.update(structural_cue_fallbacks)
                 if resume:
                     save_progress(translations)
-    if not result.ok and doc.units:
+    if not result.ok and doc.units and not reviews.stopped:
         wraps = {u.id for u in doc.units if displaced_edge_break(u, translations[u.id])}
         ids, leaks, bound = pipeline_qa.final_repair_ids(doc, translations, output, result, multilingual_qa, wraps, render)
         retry_units = list(pipeline_quality.final_repair_units(
-            doc, translations, ids - unresolved, leaks, bound, wraps, glossary))
+            doc, translations, ids - unresolved - work.protected, leaks, bound, wraps, glossary))
         if retry_units:
             retry_ids = {u.id for u in retry_units}
             usage.semantic_strict_retry_cue_count += len(retry_ids & (leaks | bound))
@@ -2458,7 +2548,7 @@ def translate_subtitle_file(
             translations = recover_break_only_morphology(
                 doc, translations, effective_source_language, target_language, provider, run_cfg,
                 progress=progress, context_state=context_state, usage=usage,
-                excluded=unresolved | {u.id for u in doc.units if u.id not in bound})
+                excluded=unresolved | work.protected | {u.id for u in doc.units if u.id not in bound})
             translations = normalized(translations)
             output, multilingual_qa, result, intended = render(translations, strict_script_qa)
         if resume:
@@ -2470,7 +2560,7 @@ def translate_subtitle_file(
     if bool(run_cfg["general"].get("shorten_long_dialogue")):
         if style_profile != "netflix-arabic":
             raise ValueError("shortening long dialogue needs the Netflix-Arabic style profile")
-        if result.ok and target_is_arabic(target_language) and provider != "free":
+        if result.ok and not reviews.stopped and target_is_arabic(target_language) and provider != "free":
             before_shortening = dict(translations)
             translations, shortening = shorten_long_dialogue(
                 doc, translations, effective_source_language, target_language, provider, run_cfg,
@@ -2651,6 +2741,14 @@ def translate_subtitle_file(
             trace["bilingual_output"] = {"enabled": True, "extra_provider_requests": 0}
     output = finalize_output(doc, output, intended, target_language, run_cfg["general"], trace, result,
                              validated=not (bilingual or wrapped))
+    if reviews.stopped:
+        job_boundary()
+        if job_control := run_cfg["_runtime"].get("job_control"):
+            job_control.checkpoint()
+        if not result.ok:
+            raise RuntimeError("Validation failed: " + "; ".join(result.errors))
+    if counter:
+        counter.merge(translations, unresolved, "saving" if result.ok else "qa")
     try:
         out_path = _publish_translation(
             path, base, target_language, doc.output_ext if result.ok else f".failed{doc.output_ext}",
@@ -2670,6 +2768,28 @@ def translate_subtitle_file(
                     pass  # A disconnected sink must not replace the original save error.
         raise
     evidence = publication.result()
+    if reviews.stopped:
+        uncertain = reviews.stopped == "delivery-uncertain"
+        reason = {
+            "delivery-uncertain": "Review delivery is uncertain. The request may have been billed. Check provider usage before retrying.",
+            "quota": "The provider rejected optional review due to quota.",
+            "rejected": "The provider rejected the optional review. Check the provider settings.",
+        }[reviews.stopped]
+        notice = redact_text(
+            f"Subtitle saved — review incomplete. {reason} Further provider work was skipped. Saved to {out_path}",
+            collect_secret_values(cfg),
+        )
+        result.warnings.append(notice)
+        professional_qa = dataclass_replace(professional_qa, issues=professional_qa.issues + tuple(
+            ProfessionalQaIssue(uid, "pipeline", "warning", "review-incomplete", notice)
+            for uid in skipped_semantic_review_ids))
+        if trace is not None:
+            trace["review_incomplete"] = {"category": reviews.stopped, "cue_ids": skipped_semantic_review_ids,
+                                          "unknown_charge": uncertain, "message": notice}
+            trace["professional_qa"] = professional_qa.as_dict()
+            if review_mode:
+                trace["best_review"] = {"mode": review_mode, "state": "skipped", "requests": 0}
+        evidence.warn(notice, progress)
     job_candidates(glossary_candidates, context_state, effective_source_language, target_language)
     if context_state:
         context_state.report_usage(trace, progress)
@@ -2716,7 +2836,7 @@ def translate_subtitle_file(
     if progress:
         progress(f"Saved translated subtitle: {out_path}" if result.ok else f"Saved failed output: {out_path}")
     report_comparison(run_estimate, usage, usage_before, trace, progress)
-    if result.ok and review_mode:
+    if result.ok and review_mode and not reviews.stopped:
         review_source = path
         if output_base is not None and output_base.resolve() != path.resolve():
             # Extracted/OCR text is temporary; review a kept copy so Review can open the suggestions.
@@ -2746,9 +2866,12 @@ def is_translated_target_file(path: Path, target_language: str) -> bool:
     stem = path.stem.casefold()
     if re.search(r"\.(?:failed|partial)(?:\.|$)", stem):
         return True
+    # Translation writes text subtitles, never a video or a PGS stream.
+    if path.suffix.lower() not in SUPPORTED_SUBTITLES:
+        return False
     match = re.search(r"\.([a-z][a-z0-9_-]*)(?:\.\d+)?(?:\.reviewed(?:-\d+)?)?$", stem)
     # Bare HI is also an accessibility flag. Require evidence for a short Hindi output.
-    if path.suffix.lower() in SUPPORTED_SUBTITLES and stem.endswith(".hi"):
+    if stem.endswith(".hi"):
         return normalize_language(target_language) == "hi" and bool(credits.file_provenance(path))
     return bool(match and normalize_language(match[1]) == normalize_language(target_language))
 
@@ -2831,13 +2954,19 @@ def valid_existing_translation(
     target_language: str,
     *,
     require_language_evidence: bool = True,
+    expected_digest: str | None = None,
 ) -> bool:
     doc = credits.existing_document(path) if path.suffix.lower() in SUPPORTED_SUBTITLES else None
-    return bool(doc and doc.units and (not require_language_evidence or _matches_target(doc, target_language)))
+    return bool(doc and doc.units and (expected_digest is None or doc.source_sha256 == expected_digest)
+                and (not require_language_evidence or _matches_target(doc, target_language)))
 
 
 def _matches_target(doc, target_language):
     dialogue = doc.units[1:] if credits.authored_credit_id(doc) else doc.units
+    return _matches_target_dialogue(dialogue, target_language)
+
+
+def _matches_target_dialogue(dialogue, target_language):
     if not dialogue:
         return False
     resolution = resolve_source_language("auto", dialogue)
@@ -2889,6 +3018,7 @@ def existing_subtitle_decision(
     policy: str = DEFAULT_EXISTING_SUBTITLE_POLICY,
     siblings: Iterable[Path] | None = None,
     verified_output: Callable[[Path, str], bool] | None = None,
+    *, bilingual: bool | None = None,
 ) -> ExistingSubtitleDecision:
     """Apply an existing-subtitle policy to one folder input.
 
@@ -2897,6 +3027,7 @@ def existing_subtitle_decision(
     ``any-valid``: also skip when one valid, complete subtitle (or several
     identical ones) exists. ``never-skip``: always translate. Existing files are
     never modified; new output takes the next free numbered name.
+    With no layout requested, recognize either complete layout.
     """
     policy = str(policy or DEFAULT_EXISTING_SUBTITLE_POLICY).strip().casefold()
     if policy not in EXISTING_SUBTITLE_POLICIES:
@@ -2918,21 +3049,39 @@ def existing_subtitle_decision(
     matches.sort(key=lambda p: (len(p.name), p.name.casefold(), p.name))
 
     documents = {path: credits.existing_document(path) for path in matches}
+    paired: set[Path] = set()
+    raw_source: SubtitleDocument | None = None
+    external = input_path.suffix.lower() in SUPPORTED_SUBTITLES
 
     def complete_for_input(candidate: Path) -> bool:
+        nonlocal raw_source
         output = documents[candidate]
-        if not output or not _matches_target(output, target_language):
+        if not output:
             return False
-        if not (input_path.is_file() and input_path.suffix.lower() in SUPPORTED_SUBTITLES):
-            return True
-        try:
-            source = parse_subtitle_text(read_subtitle_text(input_path).text, input_path.suffix.lower())
-        except (ValueError, OSError):
-            return False
+        if not external:
+            return not bilingual and _matches_target(output, target_language)
+        if raw_source is None:
+            try:
+                decoded = read_subtitle_text(input_path)
+                raw_source = parse_subtitle_text(decoded.text, input_path.suffix.lower())
+                raw_source.source_sha256 = decoded.source_sha256
+            except (ValueError, OSError):
+                return False
 
         def times(units):
             return [(u.tags.get("__start__"), u.tags.get("__end__")) for u in units]
-        return bool(source.units) and times(source.units) == times(credits.aligned_units(source, output))
+        try:
+            source = credits.source_for_alignment(raw_source, output)
+        except ValueError:
+            return False
+        aligned = credits.aligned_units(source, output)
+        if not source.units or times(source.units) != times(aligned):
+            return False
+        targets = credits.bilingual_targets(source, output, aligned)
+        if targets is None:
+            return not bilingual and _matches_target(output, target_language)
+        paired.add(candidate)
+        return bilingual is not False and _matches_target_dialogue(targets, target_language)
 
     generated = {p: doc and (credits.provenance(doc) or (verified_output and verified_output(p, doc.source_sha256)))
                  for p, doc in documents.items()}
@@ -2940,6 +3089,14 @@ def existing_subtitle_decision(
     others = tuple(p for p in matches if not generated[p])
 
     def decide(skip: bool, path: Path | None, reason: str) -> ExistingSubtitleDecision:
+        if skip and path is not None and path in paired:
+            output = documents[path]
+            try:
+                if (not raw_source or not output or file_sha256(input_path) != raw_source.source_sha256
+                        or file_sha256(path) != output.source_sha256):
+                    return decide(False, None, "subtitle changed during verification; translating" + kept)
+            except OSError:
+                return decide(False, None, "could not verify the current subtitle; translating" + kept)
         return ExistingSubtitleDecision(policy, skip, path, reason, nyx_outputs, others)
 
     kept = f"; kept unchanged: {', '.join(p.name for p in matches)}" if matches else ""
@@ -2947,12 +3104,17 @@ def existing_subtitle_decision(
         return decide(False, None, "never-skip: translating" + kept)
     if not matches:
         return decide(False, None, f"no existing {target} subtitle")
+    if bilingual and not external:
+        return decide(False, None, "cannot verify bilingual pairs without a source subtitle; translating" + kept)
     # Nyx's own earlier output is positive evidence of an accepted translation.
     # Without this, a downloaded subtitle beside it made every candidate set
     # "ambiguous", so each folder rerun paid again and wrote .ar.3, .ar.4, ...
     own = [p for p in nyx_outputs if complete_for_input(p)]
     if own:
-        chosen = max(own, key=lambda p: (p.stat().st_mtime, p.name))
+        try:
+            chosen = max(own, key=lambda p: (p.stat().st_mtime, p.name))
+        except OSError:
+            return decide(False, None, "could not verify the current subtitle; translating" + kept)
         return decide(True, chosen, f"SubNyx output already exists: {chosen.name}")
     if policy == "nyx-only":
         if others:
@@ -3281,12 +3443,14 @@ def translate_folder(
     index = FolderIndex(folder, recursive)
     manifest = BatchManifest(run_root, secrets=secrets)
     safe_progress = (lambda message: progress(redact_text(message, secrets))) if progress else None
+    previous_credits: set[str] = set()
     options = {
         "folder": str(folder.resolve()), "source_language": source_language, "target_language": target_language,
         "provider": provider, "_route": binding, "recursive": recursive, "track_choice": track_choice,
         "preferred_languages": preferred_languages or [], "overwrite_policy": overwrite_policy,
         "existing_subtitles": existing_subtitles, "skip_existing": skip_existing, "selection": selection,
-        "_contract": resume_contract(cfg, provider, source_language, target_language),
+        "_contract": resume_contract(cfg, provider, source_language, target_language,
+                                     previous_credits=previous_credits if resume_run else None),
         "parallel": cfg["general"].get("parallel", 1),
         "episode_workers": cfg["general"].get("episode_workers", 2),
         "request_interval": cfg["general"].get("request_interval", 0.0),
@@ -3333,6 +3497,8 @@ def translate_folder(
         from nyx_ai_translator.pipeline.folder_workers import run_files, worker_limit
 
         inputs = manifest.pending_paths(run_id)
+        previous = manifest.published_paths(run_id) if resume_run else {}
+        folder_names = publication.FolderNames((*index.all_files(include_disc=True), *reserved, *previous))
         for destination in destinations:
             base = run_root / f"run-{run_id}"
             protected = [base.with_suffix(".jobs.csv")]
@@ -3347,12 +3513,13 @@ def translate_folder(
                 protected.extend(_protected_inputs(item, item, cfg))
                 for ext in extensions:
                     for prefix in ("", ".failed"):
-                        planned = make_output_path(item, target_language, prefix + ext, overwrite_policy == "always")
+                        planned = make_output_path(item, target_language, prefix + ext)
                         protected.extend((planned, planned.with_suffix(".glossary.json")))
                         if review_csv:
                             protected.append(planned.with_suffix(".review.csv"))
             publication.explicit(destination, protected)
         if pending_resume:
+            options["_previous_credits"] = previous_credits
             if affected_resume(cfg, provider, target_language):
                 options["_retired_contract"] = resume_contract(cfg, provider, source_language, target_language, legacy=True)
             manifest.activate_resume(run_id, options)
@@ -3382,9 +3549,15 @@ def translate_folder(
                 if input_path.suffix.lower() in SUPPORTED_SUBTITLES
                 else ".srt" if input_path.suffix.lower() in IMAGE_SUBTITLE_EXTENSIONS else None
             )
+            # A restart sees files published by earlier jobs in this same run.
+            # Even matching timings and a marker don't make them this job's output.
+            siblings = index.files_in(input_path.parent)
+            if previous:
+                siblings = [p for p in siblings if previous.get(p.absolute(), input_path) == input_path]
             decision = existing_subtitle_decision(
                 input_path, target_language, expected_ext, existing_subtitles,
-                siblings=index.files_in(input_path.parent), verified_output=manifest.has_translation,
+                siblings=siblings, verified_output=partial(manifest.has_translation, job_id),
+                bilingual=bool(cfg["general"].get("bilingual_output")),
             )
             manifest.add_event(job_id, "info", "existing-subtitles", decision.as_dict())
             if decision.skip and decision.path and (skip_existing or overwrite_policy == "never"):
@@ -3395,21 +3568,22 @@ def translate_folder(
                 return BatchResult(input_path, "skipped-existing", decision.path, decision.reason)
             if safe_progress and (decision.nyx_outputs or decision.other_subtitles):
                 safe_progress(f"{input_path.name}: {decision.reason}")
-            # "Overwrite" replaces Nyx's own output only. A downloaded subtitle
-            # beside the source is never overwritten; Nyx takes the next free name.
-            overwrite = overwrite_policy == "always" and not decision.other_subtitles and all(
-                credits.file_provenance(p) == "marker" for p in decision.nyx_outputs)
+            # Always can force a fresh translation. Even a verified digest
+            # cannot make os.replace conditional on that file still being there.
+            # Keep every folder publication exclusive, including numbered retries.
             checkpoint_dir = manifest.path.parent / "checkpoints" / str(job_id) if resume else None
             review = True if review_csv else False
             manifest.update_job(job_id, "translating")
-            def passes_qa(candidate: Path) -> bool:
-                return valid_existing_translation(candidate, target_language, require_language_evidence=False)
+            def passes_qa(candidate: Path, digest: str) -> bool:
+                return valid_existing_translation(candidate, target_language, require_language_evidence=False,
+                                                  expected_digest=digest)
 
             with manifest.attempt(job_id, trace, usage, passes_qa) as evidence:
+                evidence.folder_names = folder_names
                 output = translate_input_file(
                     input_path, source_language, target_language, provider, cfg,
                     track_choice=track_choice, preferred_languages=preferred_languages,
-                    overwrite=overwrite, resume=resume, checkpoint_dir=checkpoint_dir,
+                    overwrite=False, resume=resume, checkpoint_dir=checkpoint_dir,
                     review_csv=review, progress=safe_progress, trace=trace, usage=usage,
                 )
                 if "translated-output" not in evidence.paths:
@@ -3428,6 +3602,8 @@ def translate_folder(
                 for issue in pipeline_qa.summary_issues(trace)
                 if str(issue.get("severity") or "").casefold() in {"warning", "error"}
             )
+            if review_notice := (trace.get("review_incomplete") or {}).get("message"):
+                qa_warnings = list(dict.fromkeys([review_notice, *qa_warnings]))
             completed_status = "completed-with-warnings" if qa_warnings else "completed"
             manifest.update_job(job_id, completed_status, output=output)
             return BatchResult(
@@ -3472,7 +3648,18 @@ def translate_folder(
         if safe_progress and len(inputs) > 1:
             suffix = f" ({reason})" if reason else ""
             safe_progress(f"Folder translation: {workers} simultaneous file(s){suffix}")
-        results.extend(run_files(inputs, workers, manifest, cfg, safe_progress, translate_one))
+        file_progress = (cfg.get("_runtime") or {}).get("folder_progress")
+        total_files = len(inputs) + len(not_queued)
+        if file_progress:
+            file_progress(total_files, len(not_queued))
+
+        def tracked_file(*args):
+            result = translate_one(*args)
+            if file_progress and result is not None:
+                file_progress(total_files, len(not_queued), result)
+            return result
+
+        results.extend(run_files(inputs, workers, manifest, cfg, safe_progress, tracked_file))
         results.extend(BatchResult(path, "not-queued", None, reason) for path, reason in not_queued.items())
         manifest.finish_run(run_id)
         if review_html or report_json:
@@ -3577,6 +3764,35 @@ def _support_id_for(exc: BaseException) -> str:
     return identifier
 
 
+class _MenuSaveError(Exception):
+    """A preference could not be saved. Avoid displaying private configuration data."""
+
+
+def _save_menu_changes(
+    cfg: dict[str, Any], section: str, changes: dict[str, Any], *, provider: str = "",
+) -> None:
+    """Save the user's edit without copying command-only routing or consent to disk."""
+    saved = load_config()
+    if saved.get("_runtime", {}).get("config_status") in {"future-version-refused", "invalid-no-recovery"}:
+        raise _MenuSaveError("Cannot update unreadable settings.")
+    target, active = saved[section], cfg[section]
+    if provider:
+        target, active = target[provider], active[provider]
+        credential_store.authorize_endpoint(saved, provider, changes)
+        changes.pop("confirm_endpoint_change", None)
+    target.update(changes)
+    if provider and "api_key" in changes:
+        target.pop("credential_source", None)
+    try:
+        save_config(saved)
+    except (OSError, credential_store.CredentialStoreError) as exc:
+        raise _MenuSaveError("Could not save settings. Check the configuration directory and credential store.") from exc
+    # A failed write must not change what the next translation uses.
+    active.update(changes)
+    if provider and "api_key" in changes:
+        active.pop("credential_source", None)
+
+
 def select_provider_model(provider: str, cfg: dict[str, Any]) -> str | None:
     """Discover and interactively page through a provider's available models."""
     canonical = normalize_provider_alias(provider)
@@ -3594,11 +3810,11 @@ def select_provider_model(provider: str, cfg: dict[str, Any]) -> str | None:
     except Exception as exc:
         print(f"Could not fetch {canonical} models: {exc}")
         if _yes(prompt("Enter a model ID manually?", "n")):
-            manual = prompt("Model ID", current).strip()
+            manual = prompt(f"Model ID [{current}]").strip()
             if manual:
-                pcfg["model"] = manual
-                save_config(cfg)
+                _save_menu_changes(cfg, "providers", {"model": manual}, provider=canonical)
                 return manual
+            return current or None
         return None
     if not models:
         print(f"{canonical} returned no selectable models.")
@@ -3655,13 +3871,12 @@ def select_provider_model(provider: str, cfg: dict[str, Any]) -> str | None:
             page = 0
             continue
         if choice in {"m", "manual"}:
-            manual = prompt("Model ID", current).strip()
+            manual = prompt(f"Model ID [{current}]").strip()
             if manual:
-                pcfg["model"] = manual
-                save_config(cfg)
+                _save_menu_changes(cfg, "providers", {"model": manual}, provider=canonical)
                 print(f"Selected model: {manual}")
                 return manual
-            continue
+            return current or None
         if choice in {"k", "keep", "current", "b", "back"}:
             return current or None
         try:
@@ -3671,8 +3886,7 @@ def select_provider_model(provider: str, cfg: dict[str, Any]) -> str | None:
             continue
         if 0 <= selected_index < len(visible):
             selected = visible[selected_index].id
-            pcfg["model"] = selected
-            save_config(cfg)
+            _save_menu_changes(cfg, "providers", {"model": selected}, provider=canonical)
             print(f"Selected model: {selected}")
             return selected
         print("Invalid choice.")
@@ -3806,43 +4020,48 @@ def configure_provider(cfg: dict[str, Any]) -> None:
         return
     pcfg = dict(cfg["providers"][name])
     previous_key = pcfg.get("api_key")
+    address = model = region = ""
     if name == "libretranslate":
-        pcfg["base_url"] = prompt("LibreTranslate server URL", pcfg.get("base_url", "http://localhost:5000"))
+        address = prompt(f"LibreTranslate server URL [{pcfg.get('base_url', 'http://localhost:5000')}]")
         pcfg["api_key"] = prompt_secret(
             "API key (optional for local/keyless servers)",
             pcfg.get("api_key", ""),
         )
     elif name == "argos":
-        pcfg["base_url"] = prompt(
-            "Argos container URL (blank uses the host Python package)",
-            pcfg.get("base_url", ""),
-        )
+        address = prompt(f"Argos container URL (blank uses the host Python package) [{pcfg.get('base_url', '')}]")
     elif name == "ollama":
-        pcfg["base_url"] = prompt("Ollama base URL", pcfg.get("base_url", "http://localhost:11434"))
-        pcfg["model"] = prompt("Ollama model", pcfg.get("model", "qwen2.5:3b"))
+        address = prompt(f"Ollama base URL [{pcfg.get('base_url', 'http://localhost:11434')}]")
+        model = prompt(f"Ollama model [{pcfg.get('model', 'qwen2.5:3b')}]")
     elif name == "custom_openai":
-        pcfg["base_url"] = prompt("Base URL", pcfg.get("base_url", ""))
+        address = prompt(f"Base URL [{pcfg.get('base_url', '')}]")
         pcfg["api_key"] = prompt_secret("API key", pcfg.get("api_key", ""))
-        pcfg["model"] = prompt("Model", pcfg.get("model", ""))
+        model = prompt(f"Model [{pcfg.get('model', '')}]")
     elif name == "azure":
         pcfg["api_key"] = prompt_secret("Azure key", pcfg.get("api_key", ""))
-        pcfg["endpoint"] = prompt("Azure endpoint", pcfg.get("endpoint", ""))
-        pcfg["region"] = prompt("Azure region", pcfg.get("region", ""))
+        address = prompt(f"Azure endpoint [{pcfg.get('endpoint', '')}]")
+        region = prompt(f"Azure region [{pcfg.get('region', '')}]")
     else:
         pcfg["api_key"] = prompt_secret(f"{name} API key", pcfg.get("api_key", ""))
         if "model" in pcfg:
-            pcfg["model"] = prompt("Model", pcfg.get("model", ""))
+            model = prompt(f"Model [{pcfg.get('model', '')}]")
     changes = {k: v for k, v in pcfg.items() if cfg["providers"][name].get(k) != v}
+    # Typed answers can equal a one-run value. Enter must leave the saved field alone.
+    address_field = "endpoint" if name == "azure" else "base_url"
+    for field, value in ((address_field, address), ("model", model), ("region", region)):
+        if value:
+            changes[field] = value
+    # Saving strips temporary environment values, including stacked model overrides.
+    overrides = cfg.get("_runtime", {}).get("environment_overrides", ())
+    if any(p == name and key != "api_key" and changes.get(key) == applied and original.get(key) != applied
+           for _, p, key, original, applied in overrides):
+        print("Provider not saved. Remove the environment override before saving this value.")
+        return
     if credential_store.endpoint_change_requires_consent(cfg, name, changes) and pcfg.get("api_key") == previous_key:
         if not _yes(prompt("Use the existing credential at the new endpoint?", "n")):
             return
         changes["confirm_endpoint_change"] = True
-    credential_store.authorize_endpoint(cfg, name, changes)
-    changes.pop("confirm_endpoint_change", None)
-    cfg["providers"][name].update(changes, enabled=True)
-    if "api_key" in changes:
-        cfg["providers"][name].pop("credential_source", None)
-    save_config(cfg)
+    changes["enabled"] = True
+    _save_menu_changes(cfg, "providers", changes, provider=name)
     print(f"Saved config: {config_path()}")
 
 
@@ -3867,6 +4086,15 @@ def configure_ocr(
 ) -> bool:
     """Configure Standard SubNyx OCR from the interactive menu."""
     current = OcrSettings.from_mapping(cfg.get("ocr"))
+    explicit: set[str] = set()
+
+    def answer(field: str, label: str, default: str) -> str:
+        # Remember intent before validation can turn a default such as English into en.
+        value = _menu_prompt(f"{label} [{default}]")
+        if value:
+            explicit.add(field)
+        return value or default
+
     print("\nStandard SubNyx OCR")
     print("PGS/SUP image subtitles are extracted, recognized locally, then translated to SRT.")
     default_enable = "y" if selected_image_track or current.enabled else "n"
@@ -3874,18 +4102,16 @@ def configure_ocr(
         "Translate the selected image-based subtitle using OCR?"
         if selected_image_track else "Enable OCR for image-based PGS/SUP subtitles?"
     )
-    if not _yes(_menu_prompt(question, default_enable)):
-        if not selected_image_track:
-            disabled = current.as_dict()
-            disabled["enabled"] = False
-            cfg["ocr"] = OcrSettings.from_mapping(disabled).as_dict()
-            save_config(cfg)
+    if not _yes(answer("enabled", question, default_enable)):
+        if not selected_image_track and "enabled" in explicit:
+            _save_menu_changes(cfg, "ocr", {"enabled": False})
             print("OCR disabled.")
         return False
 
     detected = normalize_language(detected_language) if detected_language else "auto"
     language_default = detected if detected != "auto" else current.language
-    language = _menu_prompt(
+    language = answer(
+        "language",
         "Language visible in the image subtitles (for example English, eng, Japanese)",
         language_default or "auto",
     )
@@ -3895,29 +4121,35 @@ def configure_ocr(
     # used for embedded tracks, but an external/unknown image stream must be
     # explicitly identified by the user.
     language = resolve_ocr_language(language, detected_language).code
-    engine = _menu_prompt("OCR engine (auto or tesseract)", current.engine).strip().casefold() or "auto"
-    allow_download = _yes(_menu_prompt("Allow download of a missing verified OCR language model?", "y" if current.allow_download else "n"))
+    engine = answer("engine", "OCR engine (auto or tesseract)", current.engine).strip().casefold() or "auto"
+    allow_download = _yes(answer(
+        "allow_download", "Allow download of a missing verified OCR language model?",
+        "y" if current.allow_download else "n",
+    ))
     install_confirmed = current.install_confirmed
     if platform.system().casefold() == "windows":
-        install_confirmed = _yes(_menu_prompt(
+        install_confirmed = _yes(answer(
+            "install_confirmed",
             "If Tesseract is missing, allow SubNyx to download and install its pinned runtime?",
             "y" if current.install_confirmed else "n",
         ))
-    keep_intermediate = _yes(_menu_prompt(
+    keep_intermediate = _yes(answer(
+        "keep_intermediate",
         "Keep extracted SUP, recognized source SRT, and OCR review artifacts?",
         "y" if current.keep_intermediate else "n",
     ))
-    values = current.as_dict()
-    values.update({
+    values = {
         "enabled": True,
         "language": language,
         "engine": engine,
         "allow_download": allow_download,
         "install_confirmed": install_confirmed,
         "keep_intermediate": keep_intermediate,
-    })
-    cfg["ocr"] = OcrSettings.from_mapping(values).as_dict()
-    save_config(cfg)
+    }
+    validated = OcrSettings.from_mapping({**current.as_dict(), **values}).as_dict()
+    if explicit:
+        _save_menu_changes(cfg, "ocr", {key: validated[key] for key in explicit})
+    cfg["ocr"] = validated
     print(f"OCR enabled. Components directory: {cfg['ocr']['components_dir']}")
     return True
 
@@ -3937,15 +4169,18 @@ def configure_quality_mode(cfg: dict[str, Any]) -> None:
         print(f"[{index}] {label}{suffix}")
     print("[5] Back")
     default = next((str(i) for i, (name, _) in enumerate(modes, 1) if name == current), "2")
-    choice = prompt("Choice", default)
+    choice = prompt(f"Choice [{default}]")
     if choice not in {"1", "2", "3", "4"}:
         return
     selected = modes[int(choice) - 1][0]
+    changes = {"default_quality": selected}
     if selected == "best":
         from nyx_ai_translator.pipeline.best_review import best_review_model
-        cfg["general"]["best_review_model"] = prompt("OpenRouter reviewer model (extra cost; Enter keeps current)", best_review_model(cfg))
-    cfg["general"]["default_quality"] = selected
-    save_config(cfg)
+        model = prompt(f"OpenRouter reviewer model (extra cost). This run uses {best_review_model(cfg)}. "
+                       "Enter leaves the saved model unchanged")
+        if model:
+            changes["best_review_model"] = model
+    _save_menu_changes(cfg, "general", changes)
     print(f"Default quality mode: {selected}")
 
 
@@ -3970,8 +4205,7 @@ def settings_menu(cfg: dict[str, Any]) -> None:
         elif choice == "2":
             selected = choose_provider(cfg)
             if selected and selected != "auto":
-                cfg["general"]["default_provider"] = selected
-                save_config(cfg)
+                _save_menu_changes(cfg, "general", {"default_provider": selected})
         elif choice == "3":
             print(config_path())
         elif choice == "4":
@@ -3993,13 +4227,18 @@ def _menu_destination(cfg: dict[str, Any]) -> tuple[str, str, dict[str, Any]] | 
     if provider is None:
         print("Translation cancelled.")
         return None
-    return target, provider, warn_legacy_pack(cfg)
+    if has_legacy_credit(cfg):
+        print(LEGACY_CREDIT_NOTICE, file=sys.stderr)
+    return target, provider, with_run_credit(warn_legacy_pack(cfg))
 
 
 def interactive(cfg: dict[str, Any]) -> int:
     """Closed input ends the menu, even when a nested prompt offers a default."""
     try:
         _interactive_menu(cfg)
+    except _MenuSaveError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     except EOFError:
         print()
     except KeyboardInterrupt:
@@ -4248,7 +4487,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--yes", action="store_true", help="Do not prompt during dependency install")
     parser.add_argument("--subtitle", action="append", help="External text subtitle or Blu-ray PGS .sup path")
     parser.add_argument("--video", action="append", help="Video path for embedded subtitle mode")
-    parser.add_argument("--folder", help="Safely translate supported subtitle/video files in a folder")
+    parser.add_argument("--folder", help="Translate a folder. For a folder estimate, use the Web GUI preview.")
     parser.add_argument("--recursive", action="store_true", help="Recurse into subfolders with --folder")
     parser.add_argument("--skip-existing", action="store_true", help="Skip existing outputs that pass minimum QA")
     parser.add_argument(
@@ -4257,7 +4496,7 @@ def main(argv: list[str] | None = None) -> int:
              "(downloaded subtitles are kept and SubNyx adds its own file), any-valid skips any valid complete "
              "subtitle, never-skip always translates. Existing files are never modified.",
     )
-    parser.add_argument("--overwrite-policy", choices=["never", "always"], default="never", help="Folder output collision policy")
+    parser.add_argument("--overwrite-policy", choices=["never", "always"], default="never", help="Folder retries use new filenames. Use always to translate again unless skipping existing files.")
     parser.add_argument("--run-dir", help="Directory for folder-run SQLite manifest and artifacts")
     parser.add_argument("--resume-run", help="Resume a folder run ID from --run-dir")
     parser.add_argument(
@@ -4396,15 +4635,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--translation-memory", help="SQLite translation-memory path; only approved context matches are reused")
     parser.add_argument("--glossary-analysis", choices=["off", "local", "ai"], help="Optional glossary candidate analysis; AI may add a provider request")
     parser.add_argument("--context-token-budget", type=int, help="Maximum rolling context budget (100-20000)")
-    parser.add_argument("--estimate-cost", action="store_true", help="Print an approximate token/cost estimate before translation")
-    parser.add_argument("--estimate-only", action="store_true", help="Estimate only; make no provider request and write no translation")
+    parser.add_argument("--estimate-cost", action="store_true",
+                        help="Estimate one --subtitle or --video, then translate. Translation may incur charges.")
+    parser.add_argument("--estimate-only", action="store_true",
+                        help="Estimate one --subtitle or --video without a provider request or translation")
     parser.add_argument("--price-input-per-million", type=float, help="Input price per million tokens")
     parser.add_argument("--price-output-per-million", type=float, help="Output price per million tokens")
-    parser.add_argument("--overwrite", action="store_true", help="Overwrite existing output")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="Overwrite single-file output. Folder runs use --overwrite-policy and keep existing files.")
     parser.add_argument("--resume", action="store_true", help="Resume from .nyx-progress checkpoint when compatible")
-    parser.add_argument("--checkpoint-dir", help="Checkpoint directory for --resume")
-    parser.add_argument("--translator-note", choices=["auto", "off", "on"], default=None, help=f"Add the first-three-seconds credit: {DEFAULT_TRANSLATOR_NOTE}")
-    parser.add_argument("--translator-note-text", default=None, help="Custom translator note text")
+    parser.add_argument("--checkpoint-dir", help="Single-file checkpoint directory for --resume. Folders use --run-dir.")
+    parser.add_argument("--translator-note", choices=["auto", "off", "on"], default=None,
+                        help="Show Translated by SubNyx (auto/on). Off hides the visible credit for this CLI run only.")
+    parser.add_argument("--translator-note-text", default=None, metavar="NAME",
+                        help="Add a contributor below the fixed credit for this run. Shipped labels select the brand only.")
     parser.add_argument("--review-csv", nargs="?", const=True, default=False, help="Write review CSV next to output, or to an optional path")
     parser.add_argument("--review-html", nargs="?", const=True, default=False, help="Write a self-contained folder review HTML plus JSON/CSV reports")
     parser.add_argument("--report-json", nargs="?", const=True, default=False, help="Write folder run JSON report (HTML option also writes JSON)")
@@ -4413,9 +4657,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--review-memory", help="Optional SQLite translation memory for approvals")
     parser.add_argument("--review-port", type=int, default=8765, help="Local review UI port")
     args = parser.parse_args(argv)
+    if (args.folder is not None or args.resume_run is not None) and (args.estimate_cost or args.estimate_only):
+        parser.error("--estimate-cost and --estimate-only do not support --folder or --resume-run. "
+                     "Use one --subtitle or --video, or preview the folder in the Web GUI.")
+    if args.folder is not None:
+        if args.subtitle or args.video:
+            parser.error("--folder cannot be combined with --subtitle or --video. Choose one input mode.")
+        if args.checkpoint_dir is not None:
+            parser.error("--checkpoint-dir is for single files only. With --folder, use --run-dir for the "
+                         "manifest and --resume to save progress under its checkpoints directory.")
+        if args.overwrite:
+            print(f"Warning: --overwrite is ignored with --folder. The effective policy is "
+                  f"--overwrite-policy {args.overwrite_policy}. Existing files are always preserved.",
+                  file=sys.stderr, flush=True)
     if args.estimate_only:
-        if args.folder is not None or args.resume_run is not None:
-            parser.error("--estimate-only cannot start or resume a folder translation")
         sources = (args.subtitle or []) + (args.video or [])
         if len(sources) != 1 or not sources[0].strip():
             parser.error("--estimate-only requires exactly one --subtitle or --video input")
@@ -4487,6 +4742,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(exported)
         return 0
+    # Estimate the same deliberate retry as single-file --resume. Estimate-only
+    # stops before dispatch, and an uncertain review is never repeated.
+    if args.resume and not args.folder and (args.subtitle or args.video):
+        cfg.setdefault("_runtime", {})["retry_rejected_review"] = True
     cfg.setdefault("_runtime", {})["explicit_quality_controls"] = [
         key for key, supplied in (
             ("batch_token_budget", args.batch_tokens is not None),
@@ -4613,12 +4872,22 @@ def main(argv: list[str] | None = None) -> int:
         openrouter_cfg["allow_fallbacks"] = False
     if args.reasoning_effort:
         openrouter_cfg["reasoning_effort"] = args.reasoning_effort
-    if args.translator_note_text is not None:
-        cfg["general"]["translator_note_text"] = args.translator_note_text
-    if args.translator_note == "on":
-        cfg["general"]["add_translator_note"] = True
-    elif args.translator_note == "off":
-        cfg["general"]["add_translator_note"] = False
+    if args.folder or args.subtitle or args.video:
+        contributor = ""
+        label = args.translator_note_text
+        if label and label not in credits.PORTABLE:
+            if args.translator_note == "off":
+                parser.error("--translator-note off cannot be combined with a contributor")
+            try:
+                contributor = credits.validate_contributor(label)
+            except ValueError as exc:
+                parser.error(str(exc))
+        if label is not None:
+            print("--translator-note-text now adds a contributor below the fixed SubNyx credit. "
+                  "Shipped labels select only the fixed credit.", file=sys.stderr)
+        if has_legacy_credit(cfg):
+            print(LEGACY_CREDIT_NOTICE, file=sys.stderr)
+        cfg = with_run_credit(cfg, contributor=contributor, cli_off=args.translator_note == "off", previous_text=label)
     if args.setup == "setup":
         install_requirements_prompt()
         return 0
@@ -4724,7 +4993,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.estimate_only:
                 return 0
             if estimate.get("resume_blocked"):
-                print(RETIRED_NOTICE, file=sys.stderr)
+                print(estimate.get("checkpoint_notice") or RETIRED_NOTICE, file=sys.stderr)
                 return 1
     if args.folder:
         if not targets:
