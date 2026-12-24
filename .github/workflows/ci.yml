@@ -59,7 +59,7 @@ jobs:
       - name: Static security and dependency audit
         run: |
           python -m bandit -q -r nyx_ai_translator -lll
-          python -m pip_audit
+          python scripts/audit_dependencies.py
           python scripts/scan_release_secrets.py --source-root .
       - name: JavaScript syntax and OCR consent
         run: |

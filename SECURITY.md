@@ -5,6 +5,19 @@
 Security fixes are prepared for the latest released SubNyx version. Older local
 milestones are rollback references, not supported public releases.
 
+## Temporary OCR dependency exception for 0.22.0
+
+The dependency audit still reports [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+in Pillow 13.0.0. The affected integer operations in ImageMath can crash a
+process. SubNyx builds RGBA images from decoded subtitle data and uses Image
+and ImageOps for OCR. We found no call to the affected operations. A regression
+test checks the application source and exercises preprocessing without ImageMath.
+
+For SubNyx 0.22.0 only, CI may accept this single finding on Pillow 13.0.0
+until the audit reports a fix or 2027-01-23 00:00 UTC, whichever comes first.
+All other findings still block the build. This exception does not patch Pillow.
+Upgrade the pin and remove the exception when a fix becomes available.
+
 ## Reporting a vulnerability
 
 Do not post credentials, private subtitle text, media, logs, support bundles,

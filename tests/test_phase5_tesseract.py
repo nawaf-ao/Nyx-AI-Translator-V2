@@ -9,7 +9,7 @@ from PIL import Image
 from nyx_ai_translator.ocr.components import ComponentSpec, InstalledComponent, TesseractRuntime
 from nyx_ai_translator.ocr.languages import resolve_ocr_language
 from nyx_ai_translator.ocr.pgs import PgsCrop
-from nyx_ai_translator.ocr.render import RenderedPgsComposition
+from nyx_ai_translator.ocr.render import RenderedPgsComposition, preprocessing_variants
 from nyx_ai_translator.ocr.tesseract import (
     OcrRecognitionError,
     parse_tesseract_tsv,
@@ -34,6 +34,22 @@ def fixture():
     spec = ComponentSpec("eng.traineddata", "1", "https://example", 1, "0" * 40, "git-sha1")
     model = InstalledComponent(spec, Path("tessdata/eng.traineddata"), "0" * 64)
     return rendered, runtime, model, resolve_ocr_language("English")
+
+
+def test_ocr_avoids_pillow_imagemath(monkeypatch):
+    # Reassess the CVE-2026-137940 exception before introducing either module.
+    import sys
+
+    package = Path(__file__).resolve().parents[1] / "nyx_ai_translator"
+    for path in package.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        assert "ImageMath" not in source and "_imagingmath" not in source, path
+
+    for module in ("PIL.ImageMath", "PIL._imagingmath"):
+        monkeypatch.setitem(sys.modules, module, None)
+    rendered, *_ = fixture()
+    variants = preprocessing_variants(rendered)
+    assert [variant.image.mode for variant in variants] == ["RGB", "L", "1"]
 
 
 def runner_for(outputs):

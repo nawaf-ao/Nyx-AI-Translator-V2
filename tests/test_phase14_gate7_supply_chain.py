@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tomllib
 import zipfile
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -34,6 +35,7 @@ def load_script(name: str):
 
 
 staging = load_script("build_publish_staging")
+audit = load_script("audit_dependencies")
 scanner = load_script("scan_release_secrets")
 builder = load_script("build_release_candidate")
 verifier = load_script("verify_release_candidate")
@@ -183,7 +185,7 @@ def test_public_ci_matrix_covers_windows_linux_and_representative_macos() -> Non
         "ruff check",
         "mypy nyx_ai_translator",
         "bandit -q",
-        "pip_audit",
+        "scripts/audit_dependencies.py",
         "scan_release_secrets.py",
         "node --check",
         "twine check",
@@ -198,13 +200,102 @@ def test_ci_matrix_stops_on_failed_commands_including_dependency_audit() -> None
     matrix = workflow.split("\n  test:\n", 1)[1].split("\n  package:\n", 1)[0]
     defaults, steps = matrix.split("\n    steps:\n", 1)
     assert "    defaults:\n      run:\n        shell: bash\n" in defaults
-    assert "          python -m pip_audit" in steps.splitlines()
+    assert (
+        "          python -m bandit -q -r nyx_ai_translator -lll\n"
+        "          python scripts/audit_dependencies.py\n"
+        "          python scripts/scan_release_secrets.py --source-root .\n"
+    ) in steps
     assert "continue-on-error: true" not in matrix
     for step in steps.split("      - ")[1:]:
         if "run: |" in step:
             shell = next((line.split(":", 1)[1].strip() for line in step.splitlines()
                           if line.startswith("        shell:")), "bash")
             assert shell == ("powershell" if "::ParseFile(" in step else "bash")
+
+
+def audit_report(version="0.22.0"):
+    skipped = f"Dependency not found on PyPI and could not be audited: nyx-ai-translator ({version})"
+    advisory = {"id": "CVE-2026-137940", "aliases": ["GHSA-rr9w-vmjp-9cg9"], "fix_versions": []}
+    return {"fixes": [], "dependencies": [
+        {"name": "nyx-ai-translator", "skip_reason": skipped},
+        {"name": "pillow", "version": "13.0.0", "vulns": [advisory]},
+        {"name": "certifi", "version": "2026.11.20", "vulns": []},
+    ]}
+
+
+def test_audit_invokes_unfiltered_scanner_and_checks_status(monkeypatch, capsys):
+    report = audit_report(project_version())
+    report["dependencies"][1]["vulns"].clear()
+    result = subprocess.CompletedProcess([], 0, json.dumps(report).encode())
+
+    def run(command, *, stdout, check):
+        assert command == [sys.executable, "-m", "pip_audit", "--format", "json", "--aliases"]
+        assert stdout == subprocess.PIPE and check is False
+        return result
+
+    monkeypatch.setattr(audit.subprocess, "run", run)
+    assert audit.main() == 0
+    assert "::warning::" not in capsys.readouterr().out
+    result.returncode = 1
+    assert audit.main() == 1
+    result.returncode = 0
+    duplicate = result.stdout.replace(b'"fixes":', b'"fixes":[],"fixes":')
+    for invalid in (b"", b"not json", b"{}", b'{"dependencies":[],"fixes":[]}', duplicate):
+        result.stdout = invalid
+        assert audit.main() == 1
+
+
+def test_audit_warns_for_only_the_approved_exception(capsys):
+    result = subprocess.CompletedProcess([], 1, json.dumps(audit_report()))
+    audit.check_audit(result, "0.22.0", date(2027, 1, 22))
+    warning = capsys.readouterr().out.split("::warning::")[1]
+    for detail in ("0.22.0", "Pillow 13.0.0", "CVE-2026-137940", "GHSA-rr9w-vmjp-9cg9", "2027-01-23 UTC"):
+        assert detail in warning
+
+
+@pytest.mark.parametrize("defect", [
+    "expired", "release", "package", "version", "fix", "missing fix", "alias", "other CVE",
+    "second CVE", "other dependency", "skip", "wrong local skip", "missing vulns", "duplicate",
+    "success with findings", "scanner failure",
+])
+def test_audit_rejects_any_deviation_from_exception(defect, capsys):
+    version = "0.22.1" if defect == "release" else "0.22.0"
+    today = date(2027, 1, 23 if defect == "expired" else 22)
+    status = {"success with findings": 0, "scanner failure": 2}.get(defect, 1)
+    report = audit_report(version)
+    local, pillow, other = report["dependencies"]
+    vuln = pillow["vulns"][0]
+    second = {"id": "CVE-2026-999999", "aliases": [], "fix_versions": []}
+    if defect == "package":
+        pillow["name"], other["name"] = other["name"], "pillow"
+    elif defect == "version":
+        pillow["version"] = "13.0.1"
+    elif defect == "fix":
+        vuln["fix_versions"] = ["13.0.1"]
+    elif defect == "missing fix":
+        del vuln["fix_versions"]
+    elif defect == "alias":
+        vuln["aliases"].append(second["id"])
+    elif defect == "other CVE":
+        vuln["id"] = second["id"]
+    elif defect == "second CVE":
+        pillow["vulns"].append(second)
+    elif defect == "other dependency":
+        other["vulns"].append(second)
+    elif defect == "skip":
+        report["dependencies"].append({"name": "unavailable", "skip_reason": "not found"})
+    elif defect == "wrong local skip":
+        local["skip_reason"] = "network failure"
+    elif defect == "missing vulns":
+        del other["vulns"]
+    elif defect == "duplicate":
+        report["dependencies"].append(other)
+    with pytest.raises((KeyError, ValueError)):
+        audit.check_audit(subprocess.CompletedProcess([], status, json.dumps(report)), version, today)
+    output = capsys.readouterr().out
+    assert "::warning::" not in output
+    if defect in {"second CVE", "other dependency"}:
+        assert second["id"] in output
 
 
 def test_release_candidate_workflow_cannot_publish_or_upload() -> None:
