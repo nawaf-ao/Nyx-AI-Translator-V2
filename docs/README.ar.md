@@ -298,9 +298,9 @@
 
 **شاهد الحلقة وصحّح أي خطأ فور ملاحظته.** افتح الفيديو، واختر **الترجمة المراد تحريرها** وحدّد الأصل في **المقارنة مع**. ستجد المشغّل والنص الأصلي والترجمة القابلة للتعديل في المكان نفسه.
 
-[شاهد شرح المراجعة المباشرة أو نزّله بصيغة MP4](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
+https://github.com/user-attachments/assets/cba602c1-d9a4-458e-b44f-0bd315dc3f95
 
-[![شاهد كيف ينتقل SubNyx إلى المقطع ويعرض الأصل والترجمة ويتيح تعديلها وحفظ نسخة](../assets/nyx/subnyx-review.jpg)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
+[تنزيل فيديو المراجعة المباشرة (MP4، 15 ثانية)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
 
 **مراجعة حلقة.** تظهر في اللقطة الأصلية أدناه علامة Nyx السابقة.
 
