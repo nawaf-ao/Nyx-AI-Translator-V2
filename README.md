@@ -296,7 +296,7 @@ SubNyx keeps the timing, styles and positions on your computer. It gives each li
 
 **Watch the episode and fix a line as soon as you spot a mistake.** Open the video, choose the translation under **Subtitle to edit** and the original under **Compare with**. The player, original line and editable translation share one view.
 
-https://github.com/user-attachments/assets/cba602c1-d9a4-458e-b44f-0bd315dc3f95
+https://github.com/user-attachments/assets/79b333c4-a641-40e0-b898-8b0f406c9610
 
 [Download the Live Review video (MP4, 15 seconds)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
 

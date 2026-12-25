@@ -298,7 +298,7 @@
 
 **شاهد الحلقة وصحّح أي خطأ فور ملاحظته.** افتح الفيديو، واختر **الترجمة المراد تحريرها** وحدّد الأصل في **المقارنة مع**. ستجد المشغّل والنص الأصلي والترجمة القابلة للتعديل في المكان نفسه.
 
-https://github.com/user-attachments/assets/cba602c1-d9a4-458e-b44f-0bd315dc3f95
+https://github.com/user-attachments/assets/79b333c4-a641-40e0-b898-8b0f406c9610
 
 [تنزيل فيديو المراجعة المباشرة (MP4، 15 ثانية)](https://github.com/nawaf-ao/subnyx-ai-subtitle-translator/releases/download/v0.21.0/Live-Review.mp4)
 
